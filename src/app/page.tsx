@@ -1,9 +1,10 @@
+import Hero from "./components/landing_page/hero";
 
 
 export default function Home() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      app in progress
+    <div className="">
+     <Hero/>
     </div>
   );
 }
