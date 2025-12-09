@@ -12,7 +12,7 @@ const config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["Geist", "Geist Fallback"],
+        sans: ['Ubuntu', 'sans-serif'], // <-- Ubuntu as default
         mono: ["Geist Mono", "Geist Mono Fallback"],
       },
 
@@ -76,9 +76,9 @@ const config = {
     },
   },
 
- plugins: {
-  "tailwindcss-animate": {},
-},
+  plugins: {
+    "tailwindcss-animate": {},
+  },
 };
 
 export default config;
