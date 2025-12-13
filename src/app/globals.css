@@ -124,3 +124,22 @@ html, body {
     @apply bg-background text-foreground;
   }
 }
+/* @layer utilities {
+  .testimonials-grid {
+    display: grid;
+    grid-template-columns: 200px 200px 200px;
+    grid-template-rows: repeat(10, 300px);
+    grid-template-areas:
+      "box-1 box-2 box-3"
+      "box-1 box-2 box-3"
+      "box-4 box-2 box-6"
+      "box-4 box-5 box-6"
+      "box-4 box-5 box-6"
+      "box-7 box-5 box-9"
+      "box-7 box-5 box-9"
+      "box-7 box-8 box-9"
+      "box-10 box-8 box-12"
+      "box-10 box-8 box-12";
+    gap: 1rem;
+  }
+} */
