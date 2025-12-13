@@ -49,7 +49,7 @@ export default function Benefits() {
   ];
 
   return (
-    <section className="mt-30 h-[1044px] w-full bg-[url('/mobile_bg.png')] bg-contain bg-center px-4 py-16 pt-15 lg:h-[600px] lg:bg-[url('/desktop_bg.png')]">
+    <section className="mt-30 h-[1044px] w-full bg-[url('/mobile_bg.png')] bg-contain bg-center px-4 py-16 pt-15 lg:h-[650px] lg:bg-[url('/desktop_bg.png')]">
       {/* Title */}
       <h2 className="mb-10 text-center text-[17.92px] font-medium text-black md:text-[32px]">
         Exclusive Benefits of Using Fetchit
