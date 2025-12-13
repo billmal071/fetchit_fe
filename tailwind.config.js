@@ -79,6 +79,10 @@ const config = {
   plugins: {
     "tailwindcss-animate": {},
   },
+//   plugins: [
+//   require('@tailwindcss/line-clamp'),
+// ],
+
 };
 
 export default config;
