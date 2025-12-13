@@ -5,7 +5,7 @@ import { testimonials } from './testimonial_data';
 
 export function TestimonialsGrid() {
   return (
-    <div className='flex justify-center flex-col items-center w-full'> 
+    <div className='flex justify-center flex-col lg:mt-[100px] lg:pb-10 items-center w-full'> 
       <h1>Testimonials - Meet Our Experts</h1>
     <div className="flex w-full justify-center mt-30 bg-contain bg-center px-4 py-16 pt-15 lg:h-[1500px] lg:bg-[url('/Testimonial_bg.png')]">
       <div
@@ -40,6 +40,7 @@ export function TestimonialsGrid() {
               name={item.name}
               text={item.text}
               image={item.image}
+              bio={item.bio}
               gridArea={item.gridArea}
             />
           ) : (
