@@ -1,36 +1,220 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Fetchit Frontend
+
+A modern web application built with Next.js 16, React 19, and TypeScript.
+
+## Tech Stack
+
+- **Framework:** Next.js 16 (App Router)
+- **Language:** TypeScript
+- **Styling:** TailwindCSS 4
+- **UI Components:** Radix UI / shadcn/ui
+- **State Management:** Zustand
+- **Data Fetching:** TanStack React Query
+- **Forms:** React Hook Form + Zod
+- **Testing:** Jest + React Testing Library + Playwright
+- **Package Manager:** pnpm
 
 ## Getting Started
 
-First, run the development server:
+### Prerequisites
+
+- Node.js 18+
+- pnpm
+
+### Installation
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+# Clone the repository
+git clone <repository-url>
+cd fetchit_fe
+
+# Install dependencies
+pnpm install
+
+# Copy environment variables
+cp .env.example .env.local
+
+# Start development server
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) to view the application.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Available Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | Description |
+|---------|-------------|
+| `pnpm dev` | Start development server |
+| `pnpm build` | Build for production |
+| `pnpm start` | Start production server |
+| `pnpm lint` | Run ESLint |
 
-## Learn More
+## Project Structure
 
-To learn more about Next.js, take a look at the following resources:
+```
+src/
+├── app/              # Next.js App Router pages and layouts
+│   ├── api/          # API routes
+│   └── components/   # Page-specific components
+├── components/       # Shared UI components
+│   └── ui/           # Base UI components (shadcn/ui)
+├── config/           # Application configuration
+├── constants/        # Constants and enums
+├── hooks/            # Custom React hooks
+├── lib/              # Utility libraries
+├── services/         # API services
+├── stores/           # Zustand stores
+├── types/            # TypeScript type definitions
+└── utils/            # Utility functions
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Contributing
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Conventional Commits
 
-## Deploy on Vercel
+This project follows the [Conventional Commits](https://www.conventionalcommits.org/) specification. All commit messages **must** adhere to this format:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```
+<type>[optional scope]: <description>
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+[optional body]
+
+[optional footer(s)]
+```
+
+#### Commit Types
+
+| Type | Description |
+|------|-------------|
+| `feat` | A new feature |
+| `fix` | A bug fix |
+| `docs` | Documentation changes |
+| `style` | Code style changes (formatting, semicolons, etc.) |
+| `refactor` | Code refactoring without feature changes |
+| `perf` | Performance improvements |
+| `test` | Adding or updating tests |
+| `build` | Build system or dependency changes |
+| `ci` | CI/CD configuration changes |
+| `chore` | Other changes that don't modify src or test files |
+| `revert` | Reverting a previous commit |
+
+#### Examples
+
+```bash
+# Feature
+feat: add user authentication flow
+feat(auth): implement OAuth2 login
+
+# Bug fix
+fix: resolve navigation menu z-index issue
+fix(api): handle null response from user endpoint
+
+# Documentation
+docs: update API usage examples
+
+# Breaking change
+feat!: redesign user profile API
+
+feat(api)!: change authentication response format
+
+BREAKING CHANGE: Auth response now returns user object instead of token string
+```
+
+#### Why Conventional Commits?
+
+1. **Automatic changelog generation** - Generate release notes from commit history
+2. **Semantic versioning** - Automatically determine version bumps
+3. **Clear history** - Easy to understand what changed and why
+4. **Better collaboration** - Team members can quickly scan commit history
+5. **CI/CD integration** - Trigger workflows based on commit types
+
+### Branch Naming Convention
+
+All branches **must** follow this naming pattern:
+
+```
+<type>/<ticket-id>-<short-description>
+```
+
+or without ticket:
+
+```
+<type>/<short-description>
+```
+
+#### Branch Types
+
+| Prefix | Purpose |
+|--------|---------|
+| `feat/` | New feature development |
+| `fix/` | Bug fixes |
+| `hotfix/` | Urgent production fixes |
+| `docs/` | Documentation updates |
+| `refactor/` | Code refactoring |
+| `test/` | Test additions or updates |
+| `chore/` | Maintenance tasks |
+| `release/` | Release preparation |
+
+#### Examples
+
+```bash
+# Good branch names
+feat/FET-123-user-authentication
+fix/FET-456-login-button-not-working
+hotfix/critical-security-patch
+docs/update-readme
+refactor/improve-api-error-handling
+feat/landing-page
+
+# Bad branch names
+new-feature           # Missing type prefix
+feature/login         # Wrong prefix (use 'feat/')
+feat/FET123LoginAuth  # Not kebab-case, hard to read
+my-branch             # Non-descriptive
+```
+
+#### Why Branch Naming Matters?
+
+1. **Clarity** - Instantly understand the purpose of a branch
+2. **Organization** - Easy to filter and search branches
+3. **Automation** - CI/CD can trigger different workflows based on branch type
+4. **Traceability** - Link branches to tickets/issues
+5. **Cleanup** - Identify stale branches by type
+
+### Development Workflow
+
+1. **Create a branch** from `dev` following the naming convention
+   ```bash
+   git checkout dev
+   git pull origin dev
+   git checkout -b feat/FET-123-new-feature
+   ```
+
+2. **Make changes** and commit using conventional commits
+   ```bash
+   git add .
+   git commit -m "feat: implement new feature"
+   ```
+
+3. **Push** and create a pull request
+   ```bash
+   git push -u origin feat/FET-123-new-feature
+   ```
+
+4. **Request review** and address feedback
+
+5. **Merge** after approval (squash merge recommended)
+
+## Testing
+
+```bash
+# Run unit tests
+pnpm test
+
+# Run e2e tests
+pnpm exec playwright test
+```
+
+## License
+
+Private - All rights reserved
