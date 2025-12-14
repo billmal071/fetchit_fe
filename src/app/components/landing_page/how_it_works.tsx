@@ -1,14 +1,17 @@
-
-import HiwCard from "./hiw_card";
+import HiwCard from './hiw_card';
 
 const HowItWorks = () => {
   return (
-    <div id="features" className="mt-5 md:mt-20 lg:mt-[100px] lg:px-[48x] px-12 mb-12 md:mb-0 p-12 rounded-3xl max-w-screen-2xl mx-auto">    
-      <div className="text-center justify-center ">
-        <h3 className="font-medium lg:text-[32px] lg:mb-10 text-[22.4px] mb-[20.04px]">How It Works</h3>
-        
+    <div
+      id="features"
+      className="mt-5 md:mt-20 lg:mt-[100px] lg:px-[48x] px-12 mb-12 md:mb-0 p-12 rounded-3xl max-w-screen-2xl mx-auto"
+    >
+      <div className="text-center justify-center">
+        <h3 className="font-medium lg:text-[32px] lg:mb-10 text-[22.4px] mb-[20.04px]">
+          How It Works
+        </h3>
       </div>
-      <div className="grid lg:grid-cols-3 gap-[38px] container grid-cols-1 ">
+      <div className="grid lg:grid-cols-3 gap-[38px] container grid-cols-1">
         <HiwCard
           tagLine="REQUEST"
           image="/faq1.png"
@@ -37,4 +40,5 @@ const HowItWorks = () => {
     </div>
   );
 };
+
 export default HowItWorks;
