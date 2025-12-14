@@ -26,20 +26,20 @@ export function TestimonialCard({
   const handleMouseEnter = () => {
     if (!cardRef.current) return;
     gsap.to(cardRef.current, {
-      scale: 1.02,
-      boxShadow: '0 20px 40px rgba(102, 57, 202, 0.3)',
-      duration: 0.3,
-      ease: 'power2.out',
+      y: -4,
+      boxShadow: '0 12px 24px rgba(102, 57, 202, 0.25)',
+      duration: 0.4,
+      ease: 'expo.out',
     });
   };
 
   const handleMouseLeave = () => {
     if (!cardRef.current) return;
     gsap.to(cardRef.current, {
-      scale: 1,
+      y: 0,
       boxShadow: '0 0 0 rgba(102, 57, 202, 0)',
-      duration: 0.3,
-      ease: 'power2.out',
+      duration: 0.4,
+      ease: 'expo.out',
     });
   };
 
