@@ -15,46 +15,30 @@ gsap.registerPlugin(ScrollTrigger);
 
 export function TestimonialsGrid() {
   const gridRef = useRef<HTMLDivElement>(null);
-  const hasAnimated = useRef(false);
 
-  // GSAP scroll-triggered entrance animation
   useEffect(() => {
-    if (!gridRef.current || hasAnimated.current) return;
+    const ctx = gsap.context(() => {
+      const cards = gsap.utils.toArray('.testimonial-card');
 
-    const cards = gridRef.current.querySelectorAll('.testimonial-card');
-
-    // Set initial state
-    gsap.set(cards, {
-      opacity: 0,
-      y: 60,
-      scale: 0.9,
-    });
-
-    // Create staggered entrance animation
-    ScrollTrigger.create({
-      trigger: gridRef.current,
-      start: 'top 80%',
-      onEnter: () => {
-        if (hasAnimated.current) return;
-        hasAnimated.current = true;
-
-        gsap.to(cards, {
+      gsap.fromTo(
+        cards,
+        { opacity: 0, y: 15 },
+        {
           opacity: 1,
           y: 0,
-          scale: 1,
           duration: 0.6,
-          stagger: {
-            amount: 0.8,
-            from: 'random',
+          stagger: 0.08,
+          ease: 'power1.out',
+          scrollTrigger: {
+            trigger: gridRef.current,
+            start: 'top 80%',
+            toggleActions: 'play none none none',
           },
-          ease: 'back.out(1.2)',
-        });
-      },
-    });
+        }
+      );
+    }, gridRef);
 
-    return () => {
-      ScrollTrigger.getAll().forEach(trigger => trigger.kill());
-    };
+    return () => ctx.revert();
   }, []);
 
   const gridAreas = generateGridAreas(defaultRowSpans);
@@ -81,7 +65,7 @@ export function TestimonialsGrid() {
                 image={item.image}
                 bio={item.bio}
                 gridArea={item.gridArea}
-                className="testimonial-card"
+                className="testimonial-card opacity-0"
               />
             ) : (
               <div
