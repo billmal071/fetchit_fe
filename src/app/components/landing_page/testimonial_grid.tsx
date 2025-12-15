@@ -44,7 +44,7 @@ export function TestimonialsGrid() {
   const gridAreas = generateGridAreas(defaultRowSpans);
 
   return (
-    <div className="flex w-full flex-col items-center justify-center lg:mt-[100px] lg:pb-10">
+    <div className="flex w-full flex-col items-center justify-center lg:mt-[100px] lg:pb-10" id='testimonials'>
       <h1>Testimonials - Meet Our Experts</h1>
       <div className="mt-30 flex w-full justify-center bg-contain bg-center px-4 py-16 pt-15 lg:h-[1500px] lg:bg-[url('/Testimonial_bg.png')]">
         <div
