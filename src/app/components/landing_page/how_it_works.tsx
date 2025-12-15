@@ -3,7 +3,7 @@ import HiwCard from './hiw_card';
 const HowItWorks = () => {
   return (
     <div
-      id="features"
+      id="how-it-works"
       className="mt-5 md:mt-20 lg:mt-[100px] lg:px-[48x] px-12 mb-12 md:mb-0 p-12 rounded-3xl max-w-screen-2xl mx-auto"
     >
       <div className="text-center justify-center">

@@ -95,7 +95,7 @@ export function FAQSection() {
   }, []);
 
   return (
-    <div ref={sectionRef} className="mx-auto w-[350px] max-w-screen-2xl px-4 py-12 lg:w-[1092px]">
+    <div ref={sectionRef} className="mx-auto w-[350px] max-w-screen-2xl px-4 py-12 lg:w-[1092px]" id='faqs'>
       <h2
         ref={titleRef}
         className="mb-5 text-center text-[22.4px] font-medium text-black lg:mb-10 lg:text-[32px] opacity-0"

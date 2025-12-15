@@ -97,6 +97,7 @@ export default function About() {
     <section
       ref={sectionRef}
       className="mx-auto w-full max-w-screen-2xl px-6 md:px-12 lg:px-20 md:mb-[74px] mb-[25px]"
+      id='about'
     >
       {/* Top Caption */}
       <p
