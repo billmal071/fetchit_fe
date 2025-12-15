@@ -31,10 +31,10 @@ export default function Navbar() {
 
             {/* Links */}
             <div className="flex items-center gap-8 md:gap-[30px] md:text-[22px] md:font-normal">
-              <Link href="/about">About</Link>
-              <Link href="/how-it-works">How it works</Link>
-              <Link href="/testimonials">Testimonials</Link>
-              <Link href="/faqs">FAQs</Link>
+              <Link href="#about">About</Link>
+              <Link href="#how-it-works">How it works</Link>
+              <Link href="#testimonials">Testimonials</Link>
+              <Link href="#faqs">FAQs</Link>
             </div>
 
             {/* Auth */}
