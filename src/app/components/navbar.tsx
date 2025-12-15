@@ -17,7 +17,7 @@ export default function Navbar() {
             {/* Logo */}
             <Link href="/" className="flex items-center gap-2">
               <Image
-                src="/logo-icon.png"
+                src="/F_logo.svg"
                 alt="Fetchit logo"
                 width={26}
                 height={26}
@@ -55,7 +55,7 @@ export default function Navbar() {
           {/* Logo (LEFT) */}
           <Link href="/" className="flex items-center gap-2">
             <Image
-              src="/logo-icon.png"
+              src="/F_logo.svg"
               alt="Fetchit logo"
               width={24}
               height={24}
