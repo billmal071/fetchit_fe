@@ -100,6 +100,7 @@ export default function HeroCircles() {
         className="w-full h-full"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
+        style={{ overflow: 'visible' }} 
       >
         {/* BACKGROUND PATHS */}
         <path
