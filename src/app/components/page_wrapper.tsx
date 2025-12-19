@@ -2,6 +2,7 @@ import Footer from "./landing_page/footer";
 import Navbar from "./navbar";
 
 
+
 export default function PageWrapper({
   children,
 }: {
