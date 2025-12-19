@@ -64,27 +64,27 @@ export default function FetchitWaitlistPage() {
       </section>
 
       {/* WHY JOIN SECTION */}
-      <section className="bg-white py-20 px-6">
-        <div className="max-w-7xl mx-auto">
-          <h2 className="text-3xl md:text-4xl font-bold text-center mb-12">
+      <section className="bg-white py-30 px-6">
+        <div className="max-w-screen-2xl mx-auto">
+          <h2 className="text-3xl md:text-4xl font-bold text-center mb-22">
             Why join Fetchit?
           </h2>
           <div className="grid md:grid-cols-3 gap-8">
-            <div className="p-6 rounded-2xl border">
-              <h3 className="font-semibold text-lg mb-3">For Users</h3>
-              <p className="text-gray-600">
+            <div className="p-10 rounded-2xl border bg-[#6639CA]/65">
+              <h3 className="font-bold text-[30px] mb-3 text-white">For Users</h3>
+              <p className="text-white text-[20px] leading-8">
                 Stop chasing unreliable contacts. Find verified handymen and personal shoppers, see clear pricing, and pay securely through the app.
               </p>
             </div>
-            <div className="p-6 rounded-2xl border">
-              <h3 className="font-semibold text-lg mb-3">For Handymen</h3>
-              <p className="text-gray-600">
+            <div className="p-10 rounded-2xl border bg-[#6639CA]/65">
+              <h3 className="font-bold text-[30px] mb-3 text-white">For Handymen</h3>
+              <p className="text-white text-[20px] leading-8">
                 Get visibility, steady jobs, and serious customers without stress. Pay only to be listed and keep 100% of what you earn.
               </p>
             </div>
-            <div className="p-6 rounded-2xl border">
-              <h3 className="font-semibold text-lg mb-3">For Personal Shoppers</h3>
-              <p className="text-gray-600">
+            <div className="p-10 rounded-2xl border bg-[#6639CA]/65">
+              <h3 className="font-bold text-[30px] mb-3 text-white">For Personal Shoppers</h3>
+              <p className="text-white text-[20px] leading-8">
                 Accept shopping requests confidently. Customer payments are secured upfront and released immediately after delivery confirmation.
               </p>
             </div>
@@ -135,7 +135,7 @@ export default function FetchitWaitlistPage() {
                     <option>Personal shopper</option>
                     <option>Both</option>
                   </select>
-                  <textarea className="border rounded-lg px-4 py-3 h-28" placeholder="What frustrates you most with your current option?" />
+                  <textarea className="border w-full rounded-lg px-4 py-3 h-28" placeholder="What frustrates you most with your current option?" />
                 </>
               )}
 
@@ -181,7 +181,7 @@ export default function FetchitWaitlistPage() {
                 </>
               )}
 
-              <button className="w-full bg-black text-white py-4 rounded-xl font-semibold">
+              <button className="w-full bg-[#FFD101] text-black py-4 rounded-xl font-semibold">
                 Join Waitlist
               </button>
             </form>
