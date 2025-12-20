@@ -16,7 +16,7 @@ export default function FetchitWaitlistPage() {
   return (
     <div className="w-full min-h-screen bg-white ">
       {/* HERO SECTION */}
-      <section className="relative bg-linear-to-br from-black via-[#6639CA] to-black text-white md:h-[815px]">
+      <section className="relative bg-linear-to-br from-black via-[#6639CA] to-black text-white md:h-[815px] ">
         <div className="max-w-screen-2xl mx-auto px-6 py-24 md:pt-[250px] grid md:grid-cols-2 gap-12 items-center">
           {/* Left */}
           <div>
@@ -71,20 +71,20 @@ export default function FetchitWaitlistPage() {
           </h2>
           <div className="grid md:grid-cols-3 gap-8">
             <div className="p-10 rounded-2xl border bg-[#6639CA]/65">
-              <h3 className="font-bold text-[30px] mb-3 text-white">For Users</h3>
-              <p className="text-white text-[20px] leading-8">
+              <h3 className="font-bold lg:text-[30px] text-[25px] mb-3 text-white">For Users</h3>
+              <p className="text-white lg:text-[20px] text-[19px] leading-8">
                 Stop chasing unreliable contacts. Find verified handymen and personal shoppers, see clear pricing, and pay securely through the app.
               </p>
             </div>
             <div className="p-10 rounded-2xl border bg-[#6639CA]/65">
-              <h3 className="font-bold text-[30px] mb-3 text-white">For Handymen</h3>
-              <p className="text-white text-[20px] leading-8">
+              <h3 className="font-bold lg:text-[30px] text-[25px] mb-3 text-white">For Handymen</h3>
+              <p className="text-white lg:text-[20px] text-[19px] leading-8">
                 Get visibility, steady jobs, and serious customers without stress. Pay only to be listed and keep 100% of what you earn.
               </p>
             </div>
             <div className="p-10 rounded-2xl border bg-[#6639CA]/65">
-              <h3 className="font-bold text-[30px] mb-3 text-white">For Personal Shoppers</h3>
-              <p className="text-white text-[20px] leading-8">
+              <h3 className="font-bold lg:text-[30px] text-[25px] mb-3 text-white">For Personal Shoppers</h3>
+              <p className="text-white lg:text-[20px] text-[19px] leading-8">
                 Accept shopping requests confidently. Customer payments are secured upfront and released immediately after delivery confirmation.
               </p>
             </div>
