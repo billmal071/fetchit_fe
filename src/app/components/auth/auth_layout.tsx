@@ -1,0 +1,73 @@
+"use client"
+
+import type { ReactNode } from "react"
+import Image from "next/image"
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+
+interface AuthLayoutProps {
+  children: ReactNode
+}
+
+const authSteps = [
+  { path: "/sign-up", index: 0 },
+  { path: "/login", index: 0 },
+  { path: "/forgot-password", index: 1 },
+  { path: "/otp-verification", index: 1 },
+  { path: "/reset-password", index: 2 },
+  { path: "/new-password", index: 2 },
+]
+
+export function AuthLayout({ children }: AuthLayoutProps) {
+  const pathname = usePathname()
+  const currentStep = authSteps.find((step) => step.path === pathname)?.index ?? 0
+
+  return (
+    <div className="relative min-h-screen w-full flex items-center justify-center p-4 overflow-hidden">
+      {/* Background Image */}
+      <div className="absolute inset-0 z-0">
+        <Image src="/woman-in-green-sweater-sitting-on-gray-couch-moder.jpg" alt="Background" fill className="object-cover" priority />
+        <div className="absolute inset-0 bg-black/20" />
+      </div>
+
+      <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-[1] flex items-center gap-4">
+        <div
+          className={`w-16 h-16 rounded-full transition-all duration-500 ${
+            currentStep === 0 ? "bg-white/90 shadow-[0_0_30px_10px_rgba(255,255,255,0.4)]" : "bg-white/30"
+          }`}
+        />
+        <div
+          className={`w-16 h-16 rounded-full transition-all duration-500 ${
+            currentStep === 1 ? "bg-white/90 shadow-[0_0_30px_10px_rgba(255,255,255,0.4)]" : "bg-white/30"
+          }`}
+        />
+        <div
+          className={`w-16 h-16 rounded-full transition-all duration-500 ${
+            currentStep === 2 ? "bg-white/90 shadow-[0_0_30px_10px_rgba(255,255,255,0.4)]" : "bg-white/30"
+          }`}
+        />
+      </div>
+
+      {/* Auth Card */}
+      <div className="relative z-10 w-full max-w-md">
+        <div className="bg-card rounded-2xl shadow-2xl p-6 sm:p-8">
+          {/* Logo */}
+           <Link href="/" className="flex items-center gap-2">
+              <Image
+                src="/F_logo.svg"
+                alt="Fetchit logo"
+                width={48}
+                height={48}
+                className="lg:h-[51.84px] lg:w-[51.84px]"
+              />
+              <span className="text-lg sm:text-xl lg:text-[32px] font-medium text-black">
+                Fetchit
+              </span>
+            </Link>
+
+          {children}
+        </div>
+      </div>
+    </div>
+  )
+}
