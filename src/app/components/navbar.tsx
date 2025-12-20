@@ -12,7 +12,7 @@ export default function Navbar() {
     <header className="fixed inset-x-0 top-0 z-50">
       {/* ================= DESKTOP + TABLET ================= */}
       <div className="hidden sm:block px-4 sm:px-8 lg:px-[102px] pt-6 sm:pt-8 lg:pt-[50px]">
-        <div className="mx-auto max-w-screen-2xl rounded-full border border-[#666666] bg-[#FAF7FF]/95 backdrop-blur px-6 sm:px-8 lg:px-[51px] py-3 sm:py-4 lg:py-[25.5px]">
+        <div className="mx-auto max-w-screen-2xl rounded-full bg-[#FAF7FF]/95 backdrop-blur px-6 sm:px-8 lg:px-[51px] py-3 sm:py-4 lg:py-[25.5px]">
           <nav className="flex items-center justify-between">
             {/* Logo */}
             <Link href="/" className="flex items-center gap-2">
@@ -42,7 +42,7 @@ export default function Navbar() {
                 Login
               </Link>
               <Link
-                href="/signup"
+                href="/register"
                 className="flex items-center justify-center rounded-full bg-[#6639CA] px-4 py-2 text-sm lg:h-[55px] lg:w-[137px] lg:text-[22px] text-white"
               >
                 Sign Up
@@ -82,7 +82,7 @@ export default function Navbar() {
                   Login
                 </Link>
                 <Link
-                  href="/signup"
+                  href="/register"
                   className="rounded-full bg-purple-600 py-2 text-center text-white"
                 >
                   Sign Up
