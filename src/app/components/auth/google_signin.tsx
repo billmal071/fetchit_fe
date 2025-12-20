@@ -40,8 +40,8 @@ const GoogleSignIn: React.FC<GoogleSignInProps> = ({
         <Image
           src="/Google.svg"
           alt="Google"
-          width={20}
-          height={20}
+          width={35}
+          height={35}
           className={isLoading ? "opacity-50" : ""}
         />
       }

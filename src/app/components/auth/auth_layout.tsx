@@ -30,27 +30,27 @@ export function AuthLayout({ children }: AuthLayoutProps) {
         <div className="absolute inset-0 bg-black/20" />
       </div>
 
-      <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-[1] flex items-center gap-4">
+      <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-[1] flex items-center gap-0.5">
         <div
-          className={`w-16 h-16 rounded-full transition-all duration-500 ${
-            currentStep === 0 ? "bg-white/90 shadow-[0_0_30px_10px_rgba(255,255,255,0.4)]" : "bg-white/30"
+          className={`w-5 h-5 rounded-full transition-all duration-500 ${
+            currentStep === 0 ? "bg-white/90 shadow-[0_0_30px_10px_rgba(255,255,255,0.4)]" : "bg-white/30 h-4 w-4"
           }`}
         />
         <div
-          className={`w-16 h-16 rounded-full transition-all duration-500 ${
-            currentStep === 1 ? "bg-white/90 shadow-[0_0_30px_10px_rgba(255,255,255,0.4)]" : "bg-white/30"
+          className={`w-5 h-5 rounded-full transition-all duration-500 ${
+            currentStep === 1 ? "bg-white/90 shadow-[0_0_30px_10px_rgba(255,255,255,0.4)]" : "bg-white/30 h-4 w-4"
           }`}
         />
         <div
-          className={`w-16 h-16 rounded-full transition-all duration-500 ${
-            currentStep === 2 ? "bg-white/90 shadow-[0_0_30px_10px_rgba(255,255,255,0.4)]" : "bg-white/30"
+          className={`w-5 h-5 rounded-full transition-all duration-500 ${
+            currentStep === 2 ? "bg-white/90 shadow-[0_0_30px_10px_rgba(255,255,255,0.4)]" : "bg-white/30 h-4 w-4"
           }`}
         />
       </div>
 
       {/* Auth Card */}
-      <div className="relative z-10 w-full max-w-md">
-        <div className="bg-card rounded-2xl shadow-2xl p-6 sm:p-8">
+      <div className="relative z-10 w-full max-w-[556px]">
+        <div className="bg-card rounded-2xl shadow-2xl p-6 sm:p-8 md:py-12 md:px-16">
           {/* Logo */}
            <Link href="/" className="flex items-center gap-2">
               <Image
