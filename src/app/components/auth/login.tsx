@@ -55,7 +55,7 @@ export default function LoginPage() {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="email" className="text-sm text-muted-foreground">
+          <Label htmlFor="email" className="text-sm text-muted-foreground mb-2">
             Email Address
           </Label>
           <div className="relative">
@@ -72,14 +72,11 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
+        <div className="space-y-2 mb-8">
+          <div className="flex items-center justify-between mb-2">
             <Label htmlFor="password" className="text-sm text-muted-foreground">
               Password
             </Label>
-            <Link href="/forgot-password" className="text-xs text-primary hover:underline">
-              Forgot password?
-            </Link>
           </div>
           <div className="relative">
             <Input
@@ -104,6 +101,9 @@ export default function LoginPage() {
         <Button type="submit" className="w-full h-11 bg-primary hover:bg-primary/90" disabled={isLoading}>
           {isLoading ? "Signing in..." : "Sign In"}
         </Button>
+         <Link href="/forgot-password" className="text-xs text-primary hover:underline flex items-end justify-end">
+              Forgot password?
+            </Link>
       </form>
 
       <p className="text-center text-sm text-muted-foreground">
