@@ -17,9 +17,12 @@ const authSteps = [
   { path: "/new-password", index: 2 },
 ]
 
+const hideLogoPaths = ["/forgot_password", "/reset_password", "/otp_verification", "/new_password"]
+
 export function AuthLayout({ children }: AuthLayoutProps) {
   const pathname = usePathname()
   const currentStep = authSteps.find((step) => step.path === pathname)?.index ?? 0
+  const shouldHideLogo = hideLogoPaths.includes(pathname)
 
   return (
     <div className="relative min-h-screen w-full flex items-center justify-center p-4 overflow-hidden">
@@ -50,7 +53,8 @@ export function AuthLayout({ children }: AuthLayoutProps) {
       {/* Auth Card */}
       <div className="relative z-10 w-full max-w-[556px]">
         <div className="bg-card rounded-2xl shadow-2xl p-6 sm:p-8 md:py-12 md:px-16">
-          <div className="flex gap-1">
+          {!shouldHideLogo && (
+            <div className="flex gap-1">
               <Image
                 src="/F_logo.svg"
                 alt="Fetchit logo"
@@ -61,7 +65,8 @@ export function AuthLayout({ children }: AuthLayoutProps) {
               <span className="text-lg sm:text-xl lg:text-[32px] font-medium text-black">
                 Fetchit
               </span>
-              </div>
+            </div>
+          )}
 
           {children}
         </div>

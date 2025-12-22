@@ -106,7 +106,7 @@ export default function LoginPage() {
           {isLoading ? 'Signing in...' : 'Sign In'}
         </Button>
         <Link
-          href="/forgot-password"
+          href="/forgot_password"
           className="text-primary flex items-end justify-end text-xs hover:underline"
         >
           Forgot password?
