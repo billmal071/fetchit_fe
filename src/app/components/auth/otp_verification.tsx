@@ -1,0 +1,82 @@
+"use client"
+
+import type React from "react"
+
+import { useState, Suspense } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
+import { Button } from "@/components/ui/button"
+import { SuccessModal } from "../success_modal"
+import { OtpInput } from "./otp_input"
+
+
+function OtpVerificationContent() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const type = searchParams.get("type") || "signup"
+  const [isLoading, setIsLoading] = useState(false)
+  const [otp, setOtp] = useState("")
+  const [showSuccess, setShowSuccess] = useState(false)
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (otp.length !== 6) return
+    setIsLoading(true)
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    setIsLoading(false)
+    setShowSuccess(true)
+  }
+
+  const handleResend = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 500))
+  }
+
+  const handleContinue = () => {
+    setShowSuccess(false)
+    router.push("/login")
+  }
+
+  return (
+    <div className="space-y-5">
+      
+
+      <div className="space-y-2 md:mb-12">
+        <h1 className="text-xl font-semibold text-gray-900 mb-4">Reset password?</h1>
+        <p className="text-gray-500 text-sm">Enter the code we sent to <span className="text-[#6639CA]">davetalks4@gmail.com</span></p>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-5  ">
+        <OtpInput value={otp} onChange={setOtp} />
+
+        <Button
+          type="submit"
+          className="w-full h-11 bg-primary hover:bg-primary/90 text-white md:mt-12 md:mb-6"
+          disabled={isLoading || otp.length !== 6}
+        >
+          {isLoading ? "Verifying..." : "Continue"}
+        </Button>
+      </form>
+
+      <p className="text-center text-sm text-gray-600">
+        Didnt&apos; receive the code?{" "}
+        <button onClick={handleResend} className="text-[#FFD101] hover:underline font-medium">
+          Resend
+        </button>
+      </p>
+
+      <SuccessModal
+        open={showSuccess}
+        onOpenChange={setShowSuccess}
+        type="account-created"
+        onContinue={handleContinue}
+      />
+    </div>
+  )
+}
+
+export default function OtpVerificationPage() {
+  return (
+    <Suspense fallback={<div className="flex items-center justify-center h-40">Loading...</div>}>
+      <OtpVerificationContent />
+    </Suspense>
+  )
+}
