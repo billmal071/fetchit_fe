@@ -4,7 +4,6 @@ import type React from "react"
 
 import { useState, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Mail } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { SuccessModal } from "../success_modal"
 import { OtpInput } from "./otp_input"
@@ -54,18 +53,16 @@ function OtpVerificationContent() {
   }
 
   const getButtonText = () => {
-    return type === "signup" ? "Verify & Create Account" : "Verify & Reset Password"
+    return type === "signup" ? "Verify" : "Continue"
   }
 
   return (
     <div className="space-y-5">
       <div className="space-y-2 md:mb-12">
         <h1 className="text-xl font-semibold text-gray-900 mb-4">{getTitle()}</h1>
-        <div className="flex items-center gap-2 mb-3">
-          <Mail className="w-5 h-5 text-[#6639CA]" />
-          <p className="text-gray-500 text-sm">{email}</p>
-        </div>
-        <p className="text-gray-500 text-sm">{getDescription()}</p>
+     
+         
+        <p className="text-gray-500 text-sm">{getDescription()} <span className="text-gray-500 text-sm">{email}</span></p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-5">
