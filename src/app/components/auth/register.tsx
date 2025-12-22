@@ -26,7 +26,7 @@ export default function SignUpPage() {
     setIsLoading(true);
     await new Promise((resolve) => setTimeout(resolve, 1000));
     setIsLoading(false);
-    router.push('/otp-verification?type=signup');
+    router.push('/otp_verification?type=signup');
   };
 
   const handleGoogleSignIn = () => {
