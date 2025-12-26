@@ -110,7 +110,7 @@ export function FAQSection() {
               onClick={() => toggleExpand(item.id)}
               className="flex w-full items-center justify-between bg-[#6639CA]/60 py-[16.45px] pl-[13.74] text-white transition-colors hover:bg-[#6639CA] lg:pr-[72.92px] lg:pl-[50px]"
             >
-              <span className="text-left text-[17.32px] font-medium text-white lg:py-[60px] lg:text-[25px]">
+              <span className="text-left text-[17.32px] font-medium text-white lg:py-7 lg:text-[25px]">
                 {item.question}
               </span>
               <div className="mr-5 ml-4 shrink-0">

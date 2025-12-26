@@ -118,6 +118,7 @@ export const CardItem = ({
   const [isMouseEntered] = useMouseEnter();
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/immutability
     handleAnimations();
   }, [isMouseEntered]);
 
