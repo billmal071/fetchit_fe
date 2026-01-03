@@ -5,31 +5,55 @@ import type React from 'react';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Eye, EyeOff, Mail } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import GoogleSignIn from '@/app/components/auth/google_signin';
+import { loginSchema, type LoginFormData } from '@/lib/validations/auth';
+import { authService } from '@/lib/auth';
+import { ApiError } from '@/lib/api-client';
 
 export default function LoginPage() {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [formData, setFormData] = useState({
-    email: '',
-    password: '',
+  const [error, setError] = useState<string | null>(null);
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<LoginFormData>({
+    resolver: zodResolver(loginSchema),
+    mode: 'onChange',
   });
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onSubmit = async (data: LoginFormData) => {
+    setError(null);
     setIsLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    setIsLoading(false);
-    router.push('/');
+
+    try {
+      const response = await authService.login(data);
+      if (response.tokens.accessToken) {
+        localStorage.setItem('accessToken', response.tokens.accessToken);
+        localStorage.setItem('refreshToken', response.tokens.refreshToken);
+      }
+      router.push('/');
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(err.message);
+      } else {
+        setError('An unexpected error occurred. Please try again.');
+      }
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleGoogleSignIn = () => {
-    console.log('Google sign in clicked');
   };
 
   return (
@@ -43,7 +67,6 @@ export default function LoginPage() {
         onClick={handleGoogleSignIn}
       />
 
-      {/* Divider */}
       <div className="relative">
         <div className="absolute inset-0 flex items-center">
           <div className="border-border w-full border-t" />
@@ -53,7 +76,11 @@ export default function LoginPage() {
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        {error && (
+          <div className="rounded-md bg-red-50 p-3 text-sm text-red-600">{error}</div>
+        )}
+
         <div className="space-y-2">
           <Label htmlFor="email" className="text-black mb-2 text-sm">
             Email Address
@@ -63,13 +90,12 @@ export default function LoginPage() {
               id="email"
               type="email"
               placeholder="davetalks4@gmail.com"
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              required
-              className="border-border h-11 pr-10"
+              {...register('email')}
+              className={`border-border h-11 pr-10 ${errors.email ? 'border-red-500' : ''}`}
             />
             <Mail className="text-muted-foreground absolute top-1/2 right-3 h-5 w-5 -translate-y-1/2" />
           </div>
+          {errors.email && <p className="text-sm text-red-600">{errors.email.message}</p>}
         </div>
 
         <div className="mb-8 space-y-2">
@@ -83,10 +109,8 @@ export default function LoginPage() {
               id="password"
               type={showPassword ? 'text' : 'password'}
               placeholder="Enter your password"
-              value={formData.password}
-              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-              required
-              className="border-border h-11 pr-10"
+              {...register('password')}
+              className={`border-border h-11 pr-10 ${errors.password ? 'border-red-500' : ''}`}
             />
             <button
               type="button"
@@ -96,6 +120,9 @@ export default function LoginPage() {
               {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
             </button>
           </div>
+          {errors.password && (
+            <p className="text-sm text-red-600">{errors.password.message}</p>
+          )}
         </div>
 
         <Button
