@@ -32,7 +32,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
         <div className="absolute inset-0 bg-black/20" />
       </div>
 
-      <div className="absolute bottom-10 left-1/2 -translate-x-1/2 z-[1] flex items-center gap-0.5">
+      <div className="absolute bottom-10 left-1/2 -translate-x-1/2 z-1 flex items-center gap-0.5">
         <div
           className={`w-5 h-5 rounded-full transition-all duration-500 ${
             currentStep === 0 ? "bg-white/90 shadow-[0_0_30px_10px_rgba(255,255,255,0.4)]" : "bg-white/30 h-4 w-4"
