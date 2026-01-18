@@ -5,32 +5,72 @@ import type React from 'react';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Eye, EyeOff, User, Mail } from 'lucide-react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Eye, EyeOff, User, Mail, Phone, Check, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import GoogleSignIn from './google_signin';
+import { registerSchema, type RegisterFormData } from '@/lib/validations/auth';
+import { authService } from '@/lib/auth';
+import { ApiError } from '@/lib/api-client';
+import { checkPasswordRequirements, getPasswordStrength } from '@/lib/utils/password-strength';
+import { normalizePhoneNumber } from '@/lib/utils/phone';
 
 export default function SignUpPage() {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [formData, setFormData] = useState({
-    username: '',
-    email: '',
-    password: '',
+  const [error, setError] = useState<string | null>(null);
+
+  const {
+    register,
+    handleSubmit,
+    watch,
+    formState: { errors },
+  } = useForm<RegisterFormData>({
+    resolver: zodResolver(registerSchema),
+    mode: 'onChange',
   });
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const password = watch('password', '');
+  const passwordRequirements = checkPasswordRequirements(password);
+  const passwordStrength = getPasswordStrength(password);
+
+  const onSubmit = async (data: RegisterFormData) => {
+    setError(null);
     setIsLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    setIsLoading(false);
-    router.push('/otp_verification?type=signup');
+
+    try {
+      const normalizedData = {
+        ...data,
+        phone: normalizePhoneNumber(data.phone),
+      };
+      const response = await authService.register(normalizedData);
+      if (response.tokens.accessToken) {
+        localStorage.setItem('accessToken', response.tokens.accessToken);
+        localStorage.setItem('refreshToken', response.tokens.refreshToken);
+      }
+      router.push('/otp_verification?type=signup');
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(err.message);
+      } else {
+        setError('An unexpected error occurred. Please try again.');
+      }
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleGoogleSignIn = () => {
-    console.log('Google sign in clicked');
+  };
+
+  const getStrengthColor = () => {
+    if (passwordStrength === 'weak') return 'bg-red-500';
+    if (passwordStrength === 'medium') return 'bg-yellow-500';
+    return 'bg-green-500';
   };
 
   return (
@@ -44,7 +84,6 @@ export default function SignUpPage() {
         onClick={handleGoogleSignIn}
       />
 
-      {/* Divider */}
       <div className="relative">
         <div className="absolute inset-0 flex items-center">
           <div className="border-border w-full border-t" />
@@ -54,7 +93,11 @@ export default function SignUpPage() {
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        {error && (
+          <div className="rounded-md bg-red-50 p-3 text-sm text-red-600">{error}</div>
+        )}
+
         <div className="space-y-2">
           <Label htmlFor="username" className="text-black text-sm">
             Username
@@ -63,13 +106,14 @@ export default function SignUpPage() {
             <Input
               id="username"
               placeholder="@david"
-              value={formData.username}
-              onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-              required
-              className="border-border h-11 pr-10"
+              {...register('username')}
+              className={`border-border h-11 pr-10 ${errors.username ? 'border-red-500' : ''}`}
             />
             <User className="text-muted-foreground absolute top-1/2 right-3 h-5 w-5 -translate-y-1/2" />
           </div>
+          {errors.username && (
+            <p className="text-sm text-red-600">{errors.username.message}</p>
+          )}
         </div>
 
         <div className="space-y-2">
@@ -81,13 +125,29 @@ export default function SignUpPage() {
               id="email"
               type="email"
               placeholder="davetalks4@gmail.com"
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              required
-              className="border-border h-11 pr-10"
+              {...register('email')}
+              className={`border-border h-11 pr-10 ${errors.email ? 'border-red-500' : ''}`}
             />
             <Mail className="text-muted-foreground absolute top-1/2 right-3 h-5 w-5 -translate-y-1/2" />
           </div>
+          {errors.email && <p className="text-sm text-red-600">{errors.email.message}</p>}
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="phone" className="text-black text-sm">
+            Phone Number
+          </Label>
+          <div className="relative">
+            <Input
+              id="phone"
+              type="tel"
+              placeholder="08135987576 or +2348135987576"
+              {...register('phone')}
+              className={`border-border h-11 pr-10 ${errors.phone ? 'border-red-500' : ''}`}
+            />
+            <Phone className="text-muted-foreground absolute top-1/2 right-3 h-5 w-5 -translate-y-1/2" />
+          </div>
+          {errors.phone && <p className="text-sm text-red-600">{errors.phone.message}</p>}
         </div>
 
         <div className="mb-8 space-y-2">
@@ -99,10 +159,8 @@ export default function SignUpPage() {
               id="password"
               type={showPassword ? 'text' : 'password'}
               placeholder="Create password"
-              value={formData.password}
-              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-              required
-              className="border-border h-11 pr-10"
+              {...register('password')}
+              className={`border-border h-11 pr-10 ${errors.password ? 'border-red-500' : ''}`}
             />
             <button
               type="button"
@@ -112,6 +170,51 @@ export default function SignUpPage() {
               {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
             </button>
           </div>
+          {errors.password && (
+            <p className="text-sm text-red-600">{errors.password.message}</p>
+          )}
+
+          {password && (
+            <div className="mt-3 space-y-2 rounded-md bg-gray-50 p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-gray-700">Password Strength</span>
+                <div className="flex items-center gap-2">
+                  <div className="h-2 w-20 rounded-full bg-gray-200">
+                    <div
+                      className={`h-2 rounded-full transition-all ${getStrengthColor()}`}
+                      style={{
+                        width:
+                          passwordStrength === 'weak'
+                            ? '33%'
+                            : passwordStrength === 'medium'
+                              ? '66%'
+                              : '100%',
+                      }}
+                    />
+                  </div>
+                  <span className="text-xs capitalize text-gray-600">{passwordStrength}</span>
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                {passwordRequirements.map((requirement, index) => (
+                  <div key={index} className="flex items-center gap-2">
+                    {requirement.met ? (
+                      <Check className="h-4 w-4 text-green-600" />
+                    ) : (
+                      <X className="h-4 w-4 text-gray-400" />
+                    )}
+                    <span
+                      className={`text-xs ${
+                        requirement.met ? 'text-green-600' : 'text-gray-500'
+                      }`}
+                    >
+                      {requirement.label}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <Button
