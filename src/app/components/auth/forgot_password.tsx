@@ -5,7 +5,7 @@ import type React from 'react';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Mail, Eye, EyeOff } from 'lucide-react';
+import { Mail } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,12 +14,8 @@ export default function ForgotPasswordPage() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [email, setEmail] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
 
-  const passwordsMatch = newPassword && confirmPassword && newPassword === confirmPassword;
-  const isFormValid = email && passwordsMatch;
+  const isFormValid = email;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,13 +30,13 @@ export default function ForgotPasswordPage() {
       <div className="space-y-2 md:mb-8">
         <h1 className="text-card-foreground text-xl font-semibold md:mb-4">Forgot password?</h1>
         <p className="text-muted-foreground text-sm">
-          Please enter your email address, we will send you an instruction. 
+          Please enter your email address, we will send you an instruction.
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4 md:mb-12">
         <div className="space-y-2 md:mb-8">
-          <Label htmlFor="email" className="text-black text-sm">
+          <Label htmlFor="email" className="text-sm text-black">
             Email Address
           </Label>
           <div className="relative">
@@ -57,65 +53,6 @@ export default function ForgotPasswordPage() {
           </div>
         </div>
 
-        <div className="space-y-2 md:mb-8">
-          <Label htmlFor="newPassword" className="text-black text-sm">
-            New Password
-          </Label>
-          <div className="relative">
-            <Input
-              id="newPassword"
-              type={showPassword ? 'text' : 'password'}
-              placeholder="Enter new password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              required
-              className="border-border h-11 pr-10"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute top-1/2 right-3 -translate-y-1/2"
-            >
-              {showPassword ? (
-                <EyeOff className="text-muted-foreground h-5 w-5" />
-              ) : (
-                <Eye className="text-muted-foreground h-5 w-5" />
-              )}
-            </button>
-          </div>
-        </div>
-
-        <div className="space-y-2 md:mb-8">
-          <Label htmlFor="confirmPassword" className="text-black text-sm">
-            Confirm Password
-          </Label>
-          <div className="relative">
-            <Input
-              id="confirmPassword"
-              type={showPassword ? 'text' : 'password'}
-              placeholder="Confirm password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              required
-              className="border-border h-11 pr-10"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute top-1/2 right-3 -translate-y-1/2"
-            >
-              {showPassword ? (
-                <EyeOff className="text-muted-foreground h-5 w-5" />
-              ) : (
-                <Eye className="text-muted-foreground h-5 w-5" />
-              )}
-            </button>
-          </div>
-          {confirmPassword && !passwordsMatch && (
-            <p className="text-red-500 text-xs">Passwords do not match</p>
-          )}
-        </div>
-
         <Button
           type="submit"
           className="bg-primary hover:bg-primary/90 h-11 w-full"
@@ -125,11 +62,13 @@ export default function ForgotPasswordPage() {
         </Button>
       </form>
       <div className="border-b border-[#E5E5E5]"></div>
-  
-        <Link href="/login" className="text-black font-medium underline flex justify-center items-center">
-          Back to login
-        </Link>
-     
+
+      <Link
+        href="/login"
+        className="flex items-center justify-center font-medium text-black underline"
+      >
+        Back to login
+      </Link>
     </div>
   );
 }
