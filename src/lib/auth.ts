@@ -4,6 +4,8 @@ import type {
   RegisterRequest,
   ApiSuccessResponse,
   AuthResponseData,
+  OtpRequest,
+  VerifyEmailRequest,
 } from '@/types/auth';
 
 export const authService = {
@@ -20,6 +22,24 @@ export const authService = {
     const response = await apiClient.post<ApiSuccessResponse<AuthResponseData>>(
       '/auth/register',
       userData,
+      { auth: false }
+    );
+    return response.data;
+  },
+
+  async otp(userData: OtpRequest): Promise<AuthResponseData> {
+    const response = await apiClient.post<ApiSuccessResponse<AuthResponseData>>(
+      '/auth/send-verification',
+      userData,
+      { auth: false }
+    );
+    return response.data;
+  },
+
+  async verifyEmail(data: { token: string }): Promise<AuthResponseData> {
+    const response = await apiClient.post<ApiSuccessResponse<AuthResponseData>>(
+      '/auth/verify-email',
+      data,
       { auth: false }
     );
     return response.data;

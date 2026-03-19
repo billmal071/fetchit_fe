@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { mouseTextEffect } from '@/lib/utils';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -96,13 +97,13 @@ export default function About() {
   return (
     <section
       ref={sectionRef}
-      className="mx-auto w-full max-w-screen-2xl px-6 md:px-12 lg:px-20 md:mb-[74px] mb-[25px]"
-      id='about'
+      className="mx-auto mb-[25px] w-full max-w-screen-2xl px-6 md:mb-[74px] md:px-12 lg:px-20"
+      id="about"
     >
       {/* Top Caption */}
       <p
         ref={captionRef}
-        className="mb-10 text-center text-sm font-medium md:text-[32px] opacity-0"
+        className="mb-10 text-center text-sm font-medium opacity-0 md:text-[32px]"
       >
         Committed to simplifying <span className="text-[#6639CA]">everyday life.</span>
       </p>
@@ -110,15 +111,17 @@ export default function About() {
       <div className="grid grid-cols-1 items-center gap-12 md:grid-cols-2">
         <div className="lg:max-w-[700px]">
           <h2
+            onMouseEnter={(e) => mouseTextEffect(e, { speed: 20 })}
+            data-value="We are Fetchitqa"
             ref={headingRef}
-            className="mb-5 text-[26px] leading-10 font-medium sm:text-5xl lg:text-[52px] lg:leading-20 opacity-0"
+            className="mb-5 text-[26px] leading-10 font-medium opacity-0 sm:text-5xl lg:text-[52px] lg:leading-20"
           >
             We are Fetchit
           </h2>
 
           <p
             ref={paragraphRef}
-            className="mb-[25px] text-[11px] leading-[17.5px] font-light text-black sm:text-[20px] lg:mb-5 lg:leading-[35px] opacity-0"
+            className="mb-[25px] text-[11px] leading-[17.5px] font-light text-black opacity-0 sm:text-[20px] lg:mb-5 lg:leading-[35px]"
           >
             Fetchit is a lifestyle service platform built to simplify everyday living. We connect
             people to personal shoppers who help them buy essentials, and trusted handymen who
@@ -129,30 +132,24 @@ export default function About() {
           <a
             ref={linkRef}
             href="#"
-            className="text-[18px] font-normal text-[#6639CA] underline underline-offset-4 opacity-0 inline-block"
+            className="inline-block text-[18px] font-normal text-[#6639CA] underline underline-offset-4 opacity-0"
           >
             Learn More →
           </a>
         </div>
 
-        <div className="relative flex w-full lg:min-h-[465px] justify-center">
+        <div className="relative flex w-full justify-center lg:min-h-[465px]">
           <div
             ref={frontImageRef}
-            className="relative lg:-bottom-35 lg:left-30 -bottom-20 left-15 lg:h-[337.5px] lg:w-[337.5px] w-[202.5px] h-[202.5px] overflow-hidden rounded-xl shadow-md z-20 opacity-0"
+            className="relative -bottom-20 left-15 z-20 h-[202.5px] w-[202.5px] overflow-hidden rounded-xl opacity-0 shadow-md lg:-bottom-35 lg:left-30 lg:h-[337.5px] lg:w-[337.5px]"
           >
             <Image src="/Frame 9.png" alt="Items" fill className="object-cover" />
           </div>
           <div
             ref={backImageRef}
-            className="absolute lg:h-[337.5px] lg:w-[337.5px] w-[202.5px] h-[202.5px] overflow-hidden rounded-xl shadow-md opacity-0"
+            className="absolute h-[202.5px] w-[202.5px] overflow-hidden rounded-xl opacity-0 shadow-md lg:h-[337.5px] lg:w-[337.5px]"
           >
-            <Image
-              src="/Rectangle 8.png"
-              alt="Driver"
-              fill
-              className="object-cover"
-              priority
-            />
+            <Image src="/Rectangle 8.png" alt="Driver" fill className="object-cover" priority />
           </div>
         </div>
       </div>
