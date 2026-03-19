@@ -12,13 +12,11 @@ function VerifyEmailContent() {
   const router = useRouter()
   const token = searchParams.get("token")
 
-  const [status, setStatus] = useState<"loading" | "success" | "error">("loading")
-  const [errorMessage, setErrorMessage] = useState("")
+  const [status, setStatus] = useState<"loading" | "success" | "error">(token ? "loading" : "error")
+  const [errorMessage, setErrorMessage] = useState(token ? "" : "No verification token provided. Please use the link sent to your email.")
 
   useEffect(() => {
     if (!token) {
-      setStatus("error")
-      setErrorMessage("No verification token provided. Please use the link sent to your email.")
       return
     }
 
@@ -26,9 +24,9 @@ function VerifyEmailContent() {
       try {
         await authService.verifyEmail({ token })
         setStatus("success")
-      } catch (err: any) {
+      } catch (err: unknown) {
         setStatus("error")
-        setErrorMessage(err.message || "Failed to verify email. The link might be expired or invalid.")
+        setErrorMessage(err instanceof Error ? err.message : "Failed to verify email. The link might be expired or invalid.")
       }
     }
 

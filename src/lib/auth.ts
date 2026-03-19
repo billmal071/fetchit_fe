@@ -36,7 +36,7 @@ export const authService = {
     return response.data;
   },
 
-  async verifyEmail(data: { token: string }): Promise<AuthResponseData> {
+  async verifyEmail(data: VerifyEmailRequest): Promise<AuthResponseData> {
     const response = await apiClient.post<ApiSuccessResponse<AuthResponseData>>(
       '/auth/verify-email',
       data,

@@ -6,7 +6,6 @@ import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { ArrowLeft, Mail } from "lucide-react"
 import { toast } from "sonner"
-import { Button } from "@/components/ui/button"
 import { authService } from "@/lib/auth"
 
 function EmailVerificationContent() {
@@ -27,8 +26,8 @@ function EmailVerificationContent() {
     try {
       await authService.otp({ email })
       toast.success("Verification email resent successfully. Please check your inbox.")
-    } catch (err: any) {
-      toast.error(err.message || "Failed to resend verification email. Please try again.")
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to resend verification email. Please try again.")
     } finally {
       setIsResending(false)
     }

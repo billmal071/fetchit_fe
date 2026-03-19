@@ -13,7 +13,7 @@ export function isSameArray<T>(arr1: T[], arr2: T[]): boolean {
 }
 
 export const mouseTextEffect = (
-  event: any,
+  event: React.MouseEvent<HTMLElement> | MouseEvent,
   { speed = 5 }: { speed?: number } = {}
 ) => {
   const target = (event.target as HTMLElement).closest(
@@ -35,7 +35,7 @@ export const mouseTextEffect = (
   target.style.whiteSpace = 'nowrap'
 
   // Cancel any existing animation on this specific element
-  const existingId = (target as any)._mouseTextAnimId
+  const existingId = (target as HTMLElement & { _mouseTextAnimId?: number | null })._mouseTextAnimId
   if (existingId) cancelAnimationFrame(existingId)
 
   let iteration = 0
@@ -70,7 +70,7 @@ export const mouseTextEffect = (
         target.style.textAlign = '' // Revert text-align
         target.style.overflow = '' // Revert overflow
         target.style.whiteSpace = '' // Revert white-space
-        ;(target as any)._mouseTextAnimId = null
+        ;(target as HTMLElement & { _mouseTextAnimId?: number | null })._mouseTextAnimId = null
         return
       }
 
@@ -78,8 +78,8 @@ export const mouseTextEffect = (
       lastTimestamp = timestamp
     }
 
-    ;(target as any)._mouseTextAnimId = requestAnimationFrame(animate)
+    ;(target as HTMLElement & { _mouseTextAnimId?: number | null })._mouseTextAnimId = requestAnimationFrame(animate)
   }
 
-  ;(target as any)._mouseTextAnimId = requestAnimationFrame(animate)
+  ;(target as HTMLElement & { _mouseTextAnimId?: number | null })._mouseTextAnimId = requestAnimationFrame(animate)
 }

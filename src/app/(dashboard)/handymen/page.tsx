@@ -14,7 +14,7 @@ import { Request } from '@/types/dashboard';
 
 
 export default function DashboardPage() {
-  const [isVerified, setIsVerified] = useState(false);
+  const [isVerified] = useState(false);
   const [activeTab, setActiveTab] = useState<'new' | 'ongoing' | 'completed'>('new');
   const [selectedRequest, setSelectedRequest] = useState<Request | null>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
