@@ -1,5 +1,7 @@
+"use client"
 import { Button } from "@/components/ui/button"
 import HeroCircles from "./hero_circles"
+
 
 
 export default function Hero() {

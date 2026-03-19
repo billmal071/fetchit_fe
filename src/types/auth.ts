@@ -10,6 +10,14 @@ export interface RegisterRequest {
   phone: string;
 }
 
+export interface OtpRequest {
+  email: string;
+}
+
+export interface VerifyEmailRequest {
+  token: string;
+}
+
 export enum UserRole {
   USER = 'USER',
   ADMIN = 'ADMIN',

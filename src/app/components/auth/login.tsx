@@ -40,8 +40,9 @@ export default function LoginPage() {
       if (response.tokens.accessToken) {
         localStorage.setItem('accessToken', response.tokens.accessToken);
         localStorage.setItem('refreshToken', response.tokens.refreshToken);
+        document.cookie = `accessToken=${response.tokens.accessToken}; path=/; max-age=86400`;
       }
-      router.push('/');
+      router.push('/onboarding');
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);

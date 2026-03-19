@@ -52,7 +52,7 @@ export default function SignUpPage() {
         localStorage.setItem('accessToken', response.tokens.accessToken);
         localStorage.setItem('refreshToken', response.tokens.refreshToken);
       }
-      router.push('/otp_verification?type=signup');
+      router.push(`/otp_verification?type=signup&email=${encodeURIComponent(data.email)}`);
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
