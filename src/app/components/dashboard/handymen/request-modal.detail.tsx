@@ -4,6 +4,7 @@ import { Request } from '@/types/dashboard';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ArrowLeft, MapPin, Star } from 'lucide-react';
+import Image from 'next/image';
 
 interface RequestDetailModalProps {
   request: Request;
@@ -91,12 +92,13 @@ export function RequestDetailModal({
               {images.map((image, index) => (
                 <div
                   key={index}
-                  className="aspect-square rounded-lg overflow-hidden bg-gray-100"
+                  className="aspect-square rounded-lg overflow-hidden bg-gray-100 relative"
                 >
-                  <img
+                  <Image
                     src={image}
                     alt={`Job image ${index + 1}`}
-                    className="w-full h-full object-cover hover:scale-105 transition-transform"
+                    fill
+                    className="object-cover hover:scale-105 transition-transform"
                   />
                 </div>
               ))}
