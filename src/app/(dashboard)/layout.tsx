@@ -18,12 +18,12 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en">
-      <body className="font-sans antialiased">
+    <>
+      <div className="font-sans antialiased">
         {children}
-        <Toaster />
-        <Analytics />
-      </body>
-    </html>
+      </div>
+      <Toaster />
+      <Analytics />
+    </>
   )
 }
