@@ -128,10 +128,15 @@ class ApiClient {
       });
     }
 
+    const isFormData = typeof FormData !== 'undefined' && data instanceof FormData;
+
     const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
       ...(config?.headers as Record<string, string>),
     };
+
+    if (!isFormData && !headers['Content-Type']) {
+      headers['Content-Type'] = 'application/json';
+    }
 
     if (isAuthRequired) {
       const accessToken = getAccessToken();
@@ -143,7 +148,7 @@ class ApiClient {
     const response = await fetch(url.toString(), {
       method,
       headers,
-      body: data ? JSON.stringify(data) : undefined,
+      body: data ? (isFormData ? (data as FormData) : JSON.stringify(data)) : undefined,
       ...config,
     });
 

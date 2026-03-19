@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { SuccessModal } from '../success_modal';
-import { OtpInput } from './otp_input';
+// import { OtpInput } from './otp_input';
 
 function OtpVerificationContent() {
   const router = useRouter();
@@ -118,7 +118,7 @@ function OtpVerificationContent() {
         {/* OTP Input - Show for signup or first step of password reset */}
         {!otpVerified && (
           <>
-            <OtpInput value={otp} onChange={setOtp} />
+            {/* <OtpInput value={otp} onChange={setOtp} /> */}
 
             <Button
               type="submit"
