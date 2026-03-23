@@ -3,14 +3,15 @@
 import { useState, useEffect } from 'react';
 import { MessageCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
 import { RequestCard } from '@/app/components/dashboard/handymen/request-card';
 import { RequestDetailModal } from '@/app/components/dashboard/handymen/request-modal.detail';
 import { RequestTabs } from '@/app/components/dashboard/handymen/request-tab';
 import { VerificationBanner } from '@/app/components/dashboard/handymen/verifiction-banner';
-import { EmptyState } from '@/app/components/dashboard/nav-bar';
+import { EmptyState } from '@/app/components/dashboard/handymen/empty-state';
+import { ChatModal } from '@/app/components/dashboard/handymen/chat-modal';
 import { mockRequests } from '@/lib/mock-data';
 import { Request } from '@/types/dashboard';
+
  
 
 export default function DashboardPage() {
@@ -19,6 +20,7 @@ export default function DashboardPage() {
   const [selectedRequest, setSelectedRequest] = useState<Request | null>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [requests, setRequests] = useState<Request[]>(mockRequests);
+  const [isChatOpen, setIsChatOpen] = useState(false);
 
  
 
@@ -158,13 +160,17 @@ export default function DashboardPage() {
       </div>
 
       {/* Floating Chat Button */}
-      <Button
-        className="fixed bottom-8 right-8 h-16 w-16 rounded-full bg-purple-600 hover:bg-purple-700 text-white shadow-lg flex items-center justify-center"
-        size="icon"
-        onClick={() => toast.success('Opening chat...')}
+      <div
+        className="fixed bottom-24 md:bottom-14 right-4 md:right-10 translate-x-[-20px] translate-y-[-20px] h-14 w-14 md:h-16 md:w-16 rounded-full bg-[#6639CA] hover:bg-purple-700 text-white shadow-[0_4px_14px_0_rgba(102,57,202,0.39)] flex flex-col items-center justify-center cursor-pointer z-[45] transition-transform hover:scale-105 md:h-[120px] md:w-[120px]"
+        onClick={() => setIsChatOpen(!isChatOpen)}
       >
-        <MessageCircle className="h-8 w-8" />
-      </Button>
+        <MessageCircle className="h-7 w-7 md:h-[67px] md:w-[72px]" />
+      </div>
+
+      {/* Chat Modal Overlay */}
+      {isChatOpen && (
+        <ChatModal onClose={() => setIsChatOpen(false)} />
+      )}
     </div>
   );
 }

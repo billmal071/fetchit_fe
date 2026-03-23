@@ -42,7 +42,17 @@ export default function LoginPage() {
         localStorage.setItem('refreshToken', response.tokens.refreshToken);
         document.cookie = `accessToken=${response.tokens.accessToken}; path=/; max-age=86400`;
       }
-      router.push('/onboarding');
+
+      const role = response.user.role;
+      if (role === 'CUSTOMER') {
+        router.push('/customer');
+      } else if (role === 'HANDYMAN') {
+        router.push('/handymen');
+      } else if (role === 'PERSONAL_SHOPPER') {
+        router.push('/personal-shopper');
+      } else {
+        router.push('/onboarding');
+      }
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);

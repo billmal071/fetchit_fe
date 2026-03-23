@@ -30,7 +30,7 @@ export const mouseTextEffect = (
   const originalWidth = rect.width
   target.style.width = `${originalWidth}px`
   target.style.display = 'inline-block' // Ensure width is respected
-  target.style.textAlign = 'center'
+  target.style.textAlign = 'start'
   target.style.overflow = 'hidden'
   target.style.whiteSpace = 'nowrap'
 
