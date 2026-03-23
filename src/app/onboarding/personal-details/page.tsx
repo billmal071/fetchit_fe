@@ -128,14 +128,8 @@ function PersonalDetailsForm() {
 
     setIsSubmitting(true);
     try {
-      // Create FormData if sending files natively, or just JSON if API handles it differently
-      const payload = new FormData();
-      Object.entries(formData).forEach(([key, value]) => {
-        payload.append(key, typeof value === 'object' ? JSON.stringify(value) : String(value));
-      });
-
-      // Submit endpoint using the abstracted service
-      const response = await handymanService.submitDocuments(payload);
+      // Trigger document submission (backend reviews the already-stored profile)
+      await handymanService.submitDocuments();
 
       toast.success('Documents submitted successfully!');
       
@@ -143,7 +137,9 @@ function PersonalDetailsForm() {
       localStorage.setItem('handyman_verification_status', 'pending');
       localStorage.removeItem(DRAFT_KEY);
       
-      proceedToDashboard();
+      setTimeout(() => {
+        proceedToDashboard();
+      }, 1500);
     } catch (err: any) {
       toast.error(err.message || 'Failed to submit documents. Please try again.');
     } finally {
@@ -362,7 +358,19 @@ function PersonalDetailsForm() {
             </div>
           )}
 
-          <div className="pt-8 flex justify-end">
+          <div className="pt-8 flex justify-between items-center">
+            {currentStep > 1 ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setCurrentStep(prev => prev - 1)}
+                className="px-8 py-5 border-gray-300 text-gray-700 hover:bg-gray-50 rounded-md transition-colors"
+              >
+                Back
+              </Button>
+            ) : (
+              <div />
+            )}
             <Button 
               type="submit" 
               disabled={isSubmitting || (currentStep === 3 && !formData.agreedToTerms)}

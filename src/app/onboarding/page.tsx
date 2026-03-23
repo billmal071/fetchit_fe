@@ -5,6 +5,10 @@ import { useRouter } from 'next/navigation';
 import { User, Package, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { userService, UserRole } from '@/lib/user';
+import { handymanService } from '@/lib/handyman';
+import { toast } from 'sonner';
+import { ApiError } from '@/lib/api-client';
 
 type Role = 'customer' | 'shopper' | 'handyman';
 
@@ -39,16 +43,36 @@ const roles: RoleOption[] = [
 export default function OnboardingPage() {
   const router = useRouter();
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleContinue = () => {
+  const roleMap: Record<Role, UserRole> = {
+    customer: UserRole.CUSTOMER,
+    shopper: UserRole.PERSONAL_SHOPPER,
+    handyman: UserRole.HANDYMAN,
+  };
+
+  const handleContinue = async () => {
     if (!selectedRole) return;
 
-    if (selectedRole === 'customer') {
-      router.push('/customer');
-    } else if (selectedRole === 'shopper') {
-      router.push('/onboarding/personal-details?type=shopper');
-    } else if (selectedRole === 'handyman') {
-      router.push('/onboarding/personal-details?type=handyman');
+    setIsLoading(true);
+    try {
+      await userService.onboard(roleMap[selectedRole]);
+
+      if (selectedRole === 'customer') {
+        router.push('/customer');
+      } else if (selectedRole === 'shopper') {
+        router.push('/onboarding/personal-details?type=shopper');
+      } else if (selectedRole === 'handyman') {
+        router.push('/onboarding/personal-details?type=handyman');
+      }
+    } catch (err) {
+      if (err instanceof ApiError) {
+        toast.error(err.message || 'Failed to set role. Please try again.');
+      } else {
+        toast.error('Something went wrong. Please try again.');
+      }
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -114,10 +138,10 @@ export default function OnboardingPage() {
 
         <Button 
           onClick={handleContinue}
-          disabled={!selectedRole}
+          disabled={!selectedRole || isLoading}
           className="w-full max-w-md bg-purple-600 hover:bg-purple-700 text-white font-medium py-6 rounded-md text-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          Continue
+          {isLoading ? 'Setting up your account...' : 'Continue'}
         </Button>
       </main>
     </div>

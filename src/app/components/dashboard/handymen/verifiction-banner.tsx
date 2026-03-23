@@ -12,31 +12,40 @@ export function VerificationBanner({
   onBannerClick,
 }: VerificationBannerProps) {
   return (
-    <div className="rounded-2xl bg-linear-to-r from-purple-600 to-purple-500 p-6 text-white mb-6 flex items-center justify-between gap-4">
-      <div className="flex-1">
-        <h2 className="text-lg font-semibold mb-1">
+    <div
+      className="relative rounded-2xl mb-6 flex-col items-center justify-between p-[30px] text-white lg:w-[854px] lg:h-[200px] bg-cover bg-center bg-no-repeat"
+      style={{
+        backgroundImage: "url('/banner-bg.png')",
+      }}
+    >
+    
+      <div className="absolute inset-0 rounded-2xl bg-black/30" />
+
+      {/* Content */}
+      <div className="relative z-10 lg:max-w-[600px]">
+        <h2 className="lg:text-[30px] text-[20px] font-medium">
           {status === 'verified'
             ? 'Boost your profile to get discovered faster and attract more customers'
             : status === 'pending'
             ? 'Verification in progress'
             : 'Complete your verification to start receiving service requests.'}
         </h2>
-        <p className="text-sm opacity-90">
-          {status === 'verified'
-            ? 'Fill in all your details and upload your portfolio'
-            : status === 'pending'
-            ? 'We are reviewing your details. You will be notified once complete.'
-            : 'Verify your identity and complete your profile'}
-        </p>
       </div>
 
-      <Button
-        onClick={onBannerClick}
-        disabled={status === 'pending'}
-        className="bg-yellow-400 hover:bg-yellow-500 text-purple-900 font-semibold px-8 whitespace-nowrap shrink-0 disabled:opacity-75 disabled:cursor-not-allowed"
-      >
-        {status === 'verified' ? 'Complete Profile' : status === 'pending' ? 'Pending Review' : 'Complete Verification'}
-      </Button>
+      {/* Button */}
+      <div className="relative z-10 flex justify-end">
+        <Button
+          onClick={onBannerClick}
+          disabled={status === 'pending'}
+          className="!bg-[#FFD101] hover:bg-[#FFD101] text-white font-medium lg:text-[20px] text-[15px] px-8 whitespace-nowrap shrink-0 disabled:opacity-75 disabled:cursor-not-allowed !rounded-full lg:h-[68px]"
+        >
+          {status === 'verified'
+            ? 'Complete Profile'
+            : status === 'pending'
+            ? 'Pending Review'
+            : 'Complete Verification'}
+        </Button>
+      </div>
     </div>
   );
 }

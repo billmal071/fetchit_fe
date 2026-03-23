@@ -17,22 +17,30 @@ export function RequestTabs({ activeTab, onTabChange }: RequestTabsProps) {
   ];
 
   return (
-    <div className="flex flex-col gap-0">
+    <div className="flex flex-col">
       <div className="flex gap-8 border-b border-gray-200">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => onTabChange(tab.id)}
-            className={cn(
-              'py-4 px-1 font-semibold text-base transition-all duration-200',
-              activeTab === tab.id
-                ? 'text-black border-b-2 border-black'
-                : 'text-gray-600 border-b-2 border-transparent hover:text-gray-900'
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.id;
+
+          return (
+            <button
+              key={tab.id}
+              onClick={() => onTabChange(tab.id)}
+              className={cn(
+                'relative py-4 px-1 text-[20px] transition-all duration-200',
+                isActive
+                  ? 'text-black font-semibold'
+                  : 'text-black hover:text-gray-900'
+              )}
+            >
+              {tab.label}
+
+              {isActive && (
+                <span className="absolute bottom-0 left-0 w-full h-[4px] bg-black rounded-t-md" />
+              )}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

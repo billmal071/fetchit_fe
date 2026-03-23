@@ -112,7 +112,7 @@ export default function About() {
         <div className="lg:max-w-[700px]">
           <h2
             onMouseEnter={(e) => mouseTextEffect(e, { speed: 20 })}
-            data-value="We are Fetchitqa"
+            data-value="We are Fetchit"
             ref={headingRef}
             className="mb-5 text-[26px] leading-10 font-medium opacity-0 sm:text-5xl lg:text-[52px] lg:leading-20"
           >
