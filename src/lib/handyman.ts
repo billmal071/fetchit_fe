@@ -52,4 +52,15 @@ export const handymanService = {
     );
     return response.data;
   },
+
+  /**
+   * Get all service categories.
+   * GET /api/v1/service-categories
+   */
+  async getCategories(): Promise<any> {
+    const response = await apiClient.get<ApiSuccessResponse<any>>(
+      '/service-categories'
+    );
+    return response.data;
+  },
 };
