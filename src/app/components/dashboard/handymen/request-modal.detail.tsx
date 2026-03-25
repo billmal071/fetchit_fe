@@ -29,7 +29,7 @@ export function RequestDetailModal({
     .toUpperCase();
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-40 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 bg-opacity-40 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
       <div className="bg-white rounded-lg shadow-lg max-w-2xl w-full my-8">
         {/* Header with Back Button */}
         <div className="border-b border-gray-200 p-6">

@@ -14,11 +14,11 @@ export function ImageGalleryModal({ images, initialIndex = 0, onClose }: ImageGa
   if (!images || images.length === 0) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/30 backdrop-blur-md">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 backdrop-blur-md bg-black/40">
       {/* Close button at top right */}
       <button
         onClick={onClose}
-        className="absolute top-6 right-6 text-white hover:text-gray-300 transition-colors z-[70]"
+        className="absolute top-6 right-6 text-white hover:text-gray-300 transition-colors z-[70] lg:mr-[250px] lg:mt-20"
       >
         <X className="h-8 w-8" />
       </button>
