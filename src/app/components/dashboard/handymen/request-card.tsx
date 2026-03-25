@@ -3,7 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Request } from '@/types/dashboard';
-import { MapPin, Star, MessageCircle, Trash2 } from 'lucide-react';
+import { MessageCircle, Trash2, ArrowRight } from 'lucide-react';
 
 interface RequestCardProps {
   request: Request;
@@ -37,28 +37,33 @@ export function RequestCard({
     <div className="border border-gray-200 rounded-lg p-4 flex items-center justify-between hover:shadow-md transition-shadow">
       {/* Left - User Info */}
       <div className="flex items-center gap-4 flex-1">
-        <Avatar className="h-16 w-16 border-2 border-purple-200">
+        <Avatar className={`h-16 w-16 border-2 ${user.isOnline ? 'border-[#00FF00]' : 'border-transparent'}`}>
           <AvatarImage src={user.avatar} alt={user.name} />
           <AvatarFallback>{initials}</AvatarFallback>
         </Avatar>
 
         <div className="flex-1">
           <h3 className="font-semibold text-gray-900">{user.name}</h3>
-          <p className="text-sm text-gray-600 mb-2">{user.role}</p>
+          <p className="text-sm text-gray-800 mb-2">Service requested: <span className="font-medium text-gray-900">{user.role}</span></p>
 
-          <div className="flex items-center gap-4 text-xs text-gray-500">
-            <div className="flex items-center gap-1">
-              <MapPin className="h-3.5 w-3.5" />
-              <span>{user.location}</span>
-            </div>
+          <div className="flex items-center text-xs text-gray-500">
+            <span>{user.location}</span>
+            <span className="mx-2">•</span>
+            <span>{new Date(request.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit' })}</span>
             {user.distance && (
-              <span>{user.distance} km away</span>
+              <>
+                <span className="mx-2">•</span>
+                <span>{user.distance}km away</span>
+              </>
             )}
-            {user.rating && (
-              <div className="flex items-center gap-1">
-                <Star className="h-3.5 w-3.5 fill-yellow-400 text-yellow-400" />
-                <span>{user.rating}</span>
-              </div>
+            
+            {tabType === 'new' && onViewDetails && (
+              <button
+                onClick={onViewDetails}
+                className="ml-4 flex items-center text-red-500 hover:text-red-600 transition-colors bg-transparent border-none p-0"
+              >
+                View details <ArrowRight className="h-3 w-3 ml-1" />
+              </button>
             )}
           </div>
         </div>
@@ -75,14 +80,6 @@ export function RequestCard({
               className="text-red-600 border-red-200 hover:bg-red-50"
             >
               Decline
-            </Button>
-            <Button
-              variant="default"
-              size="sm"
-              onClick={onViewDetails}
-              className="bg-purple-600 hover:bg-purple-700 text-white mr-2"
-            >
-              View Details
             </Button>
             <Button
               size="sm"

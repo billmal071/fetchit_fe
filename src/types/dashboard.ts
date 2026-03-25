@@ -6,6 +6,7 @@ export interface User {
   location: string;
   distance?: number;
   rating?: number;
+  isOnline?: boolean;
 }
 
 export interface Request {

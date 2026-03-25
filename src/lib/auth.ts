@@ -44,5 +44,14 @@ export const authService = {
     );
     return response.data;
   },
+
+  async logout(): Promise<void> {
+    await apiClient.post<ApiSuccessResponse<void>>(
+      '/auth/logout',
+      {},
+      { auth: true }
+    );
+    // Client-side cleanup like removing tokens happens in the component or a global auth store
+  },
 };
 

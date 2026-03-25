@@ -105,19 +105,19 @@ export default function DashboardPage() {
   return (
     <div className="relative">
       <div className="max-w-7xl mx-auto px-6">
-        {/* Verification Banner */}
+      
         <div className="py-6">
           <VerificationBanner status={verificationStatus} onBannerClick={handleBannerClick} />
         </div>
 
-        {/* Tabs */}
+       
         <div className="mt-8 mb-6">
           <RequestTabs activeTab={activeTab} onTabChange={setActiveTab} />
         </div>
 
-        {/* Requests List */}
+   
         <div className="space-y-4 pb-6">
-          {verificationStatus !== 'verified' ? (
+          {verificationStatus == 'verified' ? (
             <div className="py-6">
               <EmptyState />
             </div>
