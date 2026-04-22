@@ -54,15 +54,23 @@ function EmailVerificationContent() {
         </p>
       </div>
 
-      <div className="pt-4 text-center text-sm text-muted-foreground">
-        Didn&apos;t receive the email?{" "}
-        <button 
-          onClick={handleResend} 
-          disabled={isResending}
-          className="text-primary hover:underline font-medium disabled:opacity-50"
+      <div className="pt-6 space-y-4">
+        <Link 
+          href="/login" 
+          className="block w-full text-center bg-primary hover:bg-primary/90 text-primary-foreground font-medium py-3 rounded-md transition-colors"
         >
-          {isResending ? "Resending..." : "Resend link"}
-        </button>
+          Proceed to Login
+        </Link>
+        <div className="text-center text-sm text-muted-foreground">
+          Didn&apos;t receive the email?{" "}
+          <button 
+            onClick={handleResend} 
+            disabled={isResending}
+            className="text-primary hover:underline font-medium disabled:opacity-50"
+          >
+            {isResending ? "Resending..." : "Resend link"}
+          </button>
+        </div>
       </div>
     </div>
   )
