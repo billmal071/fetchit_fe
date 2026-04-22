@@ -1,10 +1,12 @@
+"use client"
 import { Button } from "@/components/ui/button"
 import HeroCircles from "./hero_circles"
 
 
+
 export default function Hero() {
   return (
-    <main className="lg:min-h-[610px] min-h-[440px] bg-white max-w-screen-2xl mx-auto">
+    <main className="lg:min-h-[610px] min-h-[440px] bg-white max-w-screen-2xl mx-auto lg:mt-48">
       <div className="flex flex-col lg:flex-row items-center justify-between gap-8 lg:gap-12 px-6 sm:px-8 lg:px-[77px] py-12 sm:py-16 lg:py-24 ">
         {/* Left content */}
         <div className="flex-1 w-full lg:w-auto lg:max-w-[650px]">

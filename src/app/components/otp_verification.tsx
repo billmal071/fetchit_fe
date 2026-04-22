@@ -1,39 +1,36 @@
 "use client"
 
 import type React from "react"
-
 import { useState, Suspense } from "react"
 import Link from "next/link"
-import { useRouter, useSearchParams } from "next/navigation"
-import { ArrowLeft } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { OtpInput } from "./auth/otp_input"
-import { SuccessModal } from "./success_modal"
+import { useSearchParams } from "next/navigation"
+import { ArrowLeft, Mail } from "lucide-react"
+import { toast } from "sonner"
+import { authService } from "@/lib/auth"
 
-function OtpVerificationContent() {
-  const router = useRouter()
+function EmailVerificationContent() {
   const searchParams = useSearchParams()
   const type = searchParams.get("type") || "signup"
-  const [isLoading, setIsLoading] = useState(false)
-  const [otp, setOtp] = useState("")
-  const [showSuccess, setShowSuccess] = useState(false)
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (otp.length !== 6) return
-    setIsLoading(true)
-    await new Promise((resolve) => setTimeout(resolve, 1000))
-    setIsLoading(false)
-    setShowSuccess(true)
-  }
+  const email = searchParams.get("email")
+  const [isResending, setIsResending] = useState(false)
 
   const handleResend = async () => {
-    await new Promise((resolve) => setTimeout(resolve, 500))
-  }
+    // If we have an email in the query params, use it.
+    // If not, we might not be able to resend easily without user input, but we'll try tracking it or prompt user.
+    if (!email) {
+      toast.error("Email address is missing. Please try signing up again or logging in to trigger a new email.")
+      return
+    }
 
-  const handleContinue = () => {
-    setShowSuccess(false)
-    router.push("/login")
+    setIsResending(true)
+    try {
+      await authService.otp({ email })
+      toast.success("Verification email resent successfully. Please check your inbox.")
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to resend verification email. Please try again.")
+    } finally {
+      setIsResending(false)
+    }
   }
 
   return (
@@ -46,36 +43,27 @@ function OtpVerificationContent() {
         Back
       </Link>
 
-      <div className="space-y-2 text-center">
-        <h1 className="text-xl font-semibold text-card-foreground">Verify your email</h1>
-        <p className="text-muted-foreground text-sm">We&apos;ve sent a 6-digit verification code to your email address.</p>
+      <div className="flex flex-col items-center justify-center space-y-4 py-8 text-center">
+        <div className="bg-primary/10 p-4 rounded-full">
+          <Mail className="h-10 w-10 text-primary" />
+        </div>
+        <h1 className="text-2xl font-semibold text-card-foreground">Check your email</h1>
+        <p className="text-muted-foreground text-sm max-w-sm">
+          We&apos;ve sent a verification link{email ? ` to ${email}` : ""}. 
+          Please check your inbox and click the link to verify your account.
+        </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-5">
-        <OtpInput value={otp} onChange={setOtp} />
-
-        <Button
-          type="submit"
-          className="w-full h-11 bg-primary hover:bg-primary/90"
-          disabled={isLoading || otp.length !== 6}
+      <div className="pt-4 text-center text-sm text-muted-foreground">
+        Didn&apos;t receive the email?{" "}
+        <button 
+          onClick={handleResend} 
+          disabled={isResending}
+          className="text-primary hover:underline font-medium disabled:opacity-50"
         >
-          {isLoading ? "Verifying..." : "Verify Email"}
-        </Button>
-      </form>
-
-      <p className="text-center text-sm text-muted-foreground">
-        Didn&apos;t receive the code?{" "}
-        <button onClick={handleResend} className="text-primary hover:underline font-medium">
-          Resend
+          {isResending ? "Resending..." : "Resend link"}
         </button>
-      </p>
-
-      <SuccessModal
-        open={showSuccess}
-        onOpenChange={setShowSuccess}
-        type="account-created"
-        onContinue={handleContinue}
-      />
+      </div>
     </div>
   )
 }
@@ -83,7 +71,7 @@ function OtpVerificationContent() {
 export default function OtpVerificationPage() {
   return (
     <Suspense fallback={<div className="flex items-center justify-center h-40">Loading...</div>}>
-      <OtpVerificationContent />
+      <EmailVerificationContent />
     </Suspense>
   )
 }

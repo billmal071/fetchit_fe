@@ -1,6 +1,7 @@
 import About from './components/landing_page/about';
 import Benefits from './components/landing_page/benefits';
 import { FAQSection } from './components/landing_page/faq';
+// import GsapTutorial from './components/landing_page/gsap';
 import Hero from './components/landing_page/hero';
 import HowItWorks from './components/landing_page/how_it_works';
 import ScrollDelivery from './components/landing_page/scroll_delivery';
@@ -16,6 +17,7 @@ export default function Home() {
 
       <section>
         <Hero />
+       {/* <GsapTutorial/> */}
         <About />
         <Benefits />
         <HowItWorks />
