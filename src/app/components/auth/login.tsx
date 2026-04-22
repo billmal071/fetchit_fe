@@ -43,28 +43,49 @@ export default function LoginPage() {
         document.cookie = `accessToken=${response.tokens.accessToken}; path=/; max-age=86400`;
       }
 
-      const role = response.user.role;
-      const createdAt = new Date(response.user.createdAt);
+      const { role, createdAt, lastLoginAt } = response.user;
+      const roleUpper = role?.toUpperCase();
+      const createdAtDate = new Date(createdAt);
       const now = new Date();
-      const hoursSinceCreation = (now.getTime() - createdAt.getTime()) / (1000 * 60 * 60);
       
-      // Route new users (created within last 24 hours) to onboarding
-      // regardless of role assigned by backend
-      if (hoursSinceCreation < 24) {
-        router.push('/onboarding');
+      // Calculate account age in minutes
+      const minutesSinceCreation = (now.getTime() - createdAtDate.getTime()) / (1000 * 60);
+
+      // Determine if this is essentially the "first login" session
+      // If lastLoginAt is null, it's definitely the first login.
+      // If lastLoginAt is provided, we check if the account was just created (e.g., within the last 30 minutes)
+      const isFirstLogin = !lastLoginAt || minutesSinceCreation < 30;
+
+      // 1. If they have a specialized role already (Handyman or Shopper), always take them to their dashboard
+      if (roleUpper === 'HANDYMAN') {
+        router.push('/handymen');
+        return;
+      } 
+      
+      if (roleUpper === 'PERSONAL_SHOPPER' || roleUpper === 'SHOPPER') {
+        router.push('/personal-shopper');
         return;
       }
 
-      // Route existing users based on their role
-      if (role === 'CUSTOMER') {
-        router.push('/customer');
-      } else if (role === 'HANDYMAN') {
-        router.push('/handymen');
-      } else if (role === 'PERSONAL_SHOPPER') {
-        router.push('/personal-shopper');
-      } else {
-        router.push('/onboarding');
+      // 2. For CUSTOMER role (which is usually the default for new signups):
+      // - If it's their first login, take them to onboarding so they can pick their role.
+      // - If they have logged in before, assume they've already made their choice or are happy as a customer.
+      if (roleUpper === 'CUSTOMER') {
+        if (isFirstLogin) {
+          router.push('/onboarding');
+        } else {
+          router.push('/customer');
+        }
+        return;
       }
+
+      // 3. Fallback for any other cases
+      router.push('/onboarding');
+
+
+
+
+
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
