@@ -1,25 +1,126 @@
 import { env } from '@/config/env';
+import type { ApiErrorResponse, ApiSuccessResponse, RefreshTokenResponse } from '@/types/auth';
 
 type RequestMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 interface RequestConfig extends Omit<RequestInit, 'method' | 'body'> {
   params?: Record<string, string>;
+  auth?: boolean;
 }
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public statusCode: number,
+    public error?: string,
+    public path?: string
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+const TOKEN_KEYS = {
+  ACCESS_TOKEN: 'accessToken',
+  REFRESH_TOKEN: 'refreshToken',
+} as const;
+
+const getAccessToken = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem(TOKEN_KEYS.ACCESS_TOKEN);
+};
+
+const getRefreshToken = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem(TOKEN_KEYS.REFRESH_TOKEN);
+};
+
+const setTokens = (accessToken: string, refreshToken: string): void => {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(TOKEN_KEYS.ACCESS_TOKEN, accessToken);
+  localStorage.setItem(TOKEN_KEYS.REFRESH_TOKEN, refreshToken);
+};
+
+const clearTokens = (): void => {
+  if (typeof window === 'undefined') return;
+  localStorage.removeItem(TOKEN_KEYS.ACCESS_TOKEN);
+  localStorage.removeItem(TOKEN_KEYS.REFRESH_TOKEN);
+};
 
 class ApiClient {
   private baseUrl: string;
+  private isRefreshing = false;
+  private refreshPromise: Promise<void> | null = null;
 
   constructor(baseUrl: string) {
     this.baseUrl = baseUrl;
+  }
+
+  private async refreshAccessToken(): Promise<void> {
+    if (this.isRefreshing && this.refreshPromise) {
+      return this.refreshPromise;
+    }
+
+    this.isRefreshing = true;
+    this.refreshPromise = (async () => {
+      try {
+        const refreshToken = getRefreshToken();
+        if (!refreshToken) {
+          throw new ApiError('No refresh token available', 401, 'Unauthorized');
+        }
+
+        const response = await fetch(`${this.baseUrl}/auth/refresh`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ refreshToken }),
+        });
+
+        let responseData;
+        try {
+          responseData = await response.json();
+        } catch {
+          clearTokens();
+          throw new ApiError('Invalid response from server', response.status, 'Bad Response');
+        }
+
+        if (!response.ok) {
+          clearTokens();
+          const errorResponse = responseData as ApiErrorResponse;
+          throw new ApiError(
+            errorResponse.message || 'Token refresh failed',
+            errorResponse.statusCode || response.status,
+            errorResponse.error
+          );
+        }
+
+        const successResponse = responseData as ApiSuccessResponse<RefreshTokenResponse>;
+        setTokens(successResponse.data.accessToken, successResponse.data.refreshToken);
+      } catch (error) {
+        if (!(error instanceof ApiError)) {
+          clearTokens();
+          throw new ApiError('Token refresh failed', 401, 'Refresh Failed');
+        }
+        throw error;
+      } finally {
+        this.isRefreshing = false;
+        this.refreshPromise = null;
+      }
+    })();
+
+    return this.refreshPromise;
   }
 
   private async request<T>(
     method: RequestMethod,
     endpoint: string,
     data?: unknown,
-    config?: RequestConfig
+    config?: RequestConfig,
+    retryCount = 0
   ): Promise<T> {
     const url = new URL(`${this.baseUrl}${endpoint}`);
+    const isAuthRequired = config?.auth !== false;
 
     if (config?.params) {
       Object.entries(config.params).forEach(([key, value]) => {
@@ -27,21 +128,67 @@ class ApiClient {
       });
     }
 
+    const isFormData = typeof FormData !== 'undefined' && data instanceof FormData;
+
+    const headers: Record<string, string> = {
+      ...(config?.headers as Record<string, string>),
+    };
+
+    if (!isFormData && !headers['Content-Type']) {
+      headers['Content-Type'] = 'application/json';
+    }
+
+    if (isAuthRequired) {
+      const accessToken = getAccessToken();
+      if (accessToken) {
+        headers['Authorization'] = `Bearer ${accessToken}`;
+      }
+    }
+
     const response = await fetch(url.toString(), {
       method,
-      headers: {
-        'Content-Type': 'application/json',
-        ...config?.headers,
-      },
-      body: data ? JSON.stringify(data) : undefined,
+      headers,
+      body: data ? (isFormData ? (data as FormData) : JSON.stringify(data)) : undefined,
       ...config,
     });
 
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
+    let responseData;
+    try {
+      responseData = await response.json();
+    } catch {
+      const text = await response.text();
+      responseData = {};
+      if (!response.ok) {
+        throw new ApiError(text || 'Request failed', response.status, 'Unknown error');
+      }
     }
 
-    return response.json();
+    if (!response.ok) {
+      if (response.status === 401 && isAuthRequired && retryCount === 0) {
+        try {
+          await this.refreshAccessToken();
+          return this.request<T>(method, endpoint, data, config, retryCount + 1);
+        } catch {
+          const errorResponse = responseData as ApiErrorResponse;
+          throw new ApiError(
+            errorResponse.message || 'Authentication failed',
+            errorResponse.statusCode || response.status,
+            errorResponse.error,
+            errorResponse.path
+          );
+        }
+      }
+
+      const errorResponse = responseData as ApiErrorResponse;
+      throw new ApiError(
+        errorResponse.message || 'Request failed',
+        errorResponse.statusCode || response.status,
+        errorResponse.error,
+        errorResponse.path
+      );
+    }
+
+    return responseData as T;
   }
 
   get<T>(endpoint: string, config?: RequestConfig): Promise<T> {
