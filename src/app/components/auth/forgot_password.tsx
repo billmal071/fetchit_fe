@@ -22,7 +22,7 @@ export default function ForgotPasswordPage() {
     setIsLoading(true);
     await new Promise((resolve) => setTimeout(resolve, 1000));
     setIsLoading(false);
-    router.push('/otp_verification?type=password&email=' + encodeURIComponent(email));
+    router.push('/email_verification?type=password&email=' + encodeURIComponent(email));
   };
 
   return (

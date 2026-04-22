@@ -17,7 +17,7 @@ const authSteps = [
   { path: "/new-password", index: 2 },
 ]
 
-const hideLogoPaths = ["/forgot_password", "/reset_password", "/otp_verification", "/new_password"]
+const hideLogoPaths = ["/forgot_password", "/reset_password", "/email_verification", "/new_password"]
 
 export function AuthLayout({ children }: AuthLayoutProps) {
   const pathname = usePathname()

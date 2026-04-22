@@ -2,6 +2,7 @@
 
 import { Settings, ChevronDown, Search } from 'lucide-react';
 import { useState } from 'react';
+import Image from 'next/image';
 
 export function ChatModal({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<'all' | 'completed'>('all');
@@ -58,26 +59,7 @@ export function ChatModal({ onClose }: { onClose: () => void }) {
       {/* Empty State */}
       <div className="flex-1 flex flex-col items-center justify-center py-10 px-4 text-center">
         <div className="mb-4 relative w-24 h-24">
-          <svg className="w-full h-full" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="100" cy="100" r="85" fill="white" stroke="#6639CA" strokeWidth="12" />
-            
-            {/* Eyes */}
-            <path d="M75 95 Q85 105 95 95" stroke="#6639CA" strokeWidth="4" strokeLinecap="round" fill="none" />
-            <path d="M105 95 Q115 105 125 95" stroke="#6639CA" strokeWidth="4" strokeLinecap="round" fill="none" />
-            
-            {/* Mouth */}
-            <circle cx="100" cy="120" r="4" fill="#6639CA" />
-
-            {/* Handle */}
-            <path d="M145 145 L180 180" stroke="#6639CA" strokeWidth="20" strokeLinecap="round" />
-            
-            {/* Shapes */}
-            <circle cx="160" cy="40" r="4" fill="#FFB020" />
-            <path d="M30 40 L40 50 L30 60 Z" fill="#FFB020" />
-            <circle cx="40" cy="160" r="5" fill="#3FCC74" />
-            <circle cx="70" cy="170" r="3" fill="#6639CA" />
-            <circle cx="180" cy="100" r="4" stroke="#e01a4f" strokeWidth="2" fill="none" />
-          </svg>
+          <Image src="/empty-state.png" alt="Empty chat" fill className="object-contain" />
         </div>
         <p className="text-sm font-medium text-gray-600">Oops! Nothing here</p>
       </div>
