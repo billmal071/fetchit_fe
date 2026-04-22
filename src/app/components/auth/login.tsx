@@ -44,6 +44,18 @@ export default function LoginPage() {
       }
 
       const role = response.user.role;
+      const createdAt = new Date(response.user.createdAt);
+      const now = new Date();
+      const hoursSinceCreation = (now.getTime() - createdAt.getTime()) / (1000 * 60 * 60);
+      
+      // Route new users (created within last 24 hours) to onboarding
+      // regardless of role assigned by backend
+      if (hoursSinceCreation < 24) {
+        router.push('/onboarding');
+        return;
+      }
+
+      // Route existing users based on their role
       if (role === 'CUSTOMER') {
         router.push('/customer');
       } else if (role === 'HANDYMAN') {
