@@ -1,5 +1,5 @@
 import React from 'react'
-import OtpVerificationPage from '@/app/components/auth/otp_verification'
+import OtpVerificationPage from '@/app/components/otp_verification'
 
 const Page = () => {
   return (
