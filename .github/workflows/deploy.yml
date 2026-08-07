@@ -81,6 +81,27 @@ jobs:
           NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
         run: pnpm build
 
+      # Next's standalone trace copies pnpm's .pnpm virtual store but omits the
+      # top-level node_modules/<pkg> entries for some transitive runtime deps
+      # (e.g. styled-jsx), so `node server.js` crashes with MODULE_NOT_FOUND.
+      # Recreate every top-level package from the store so the bundle is
+      # self-contained. Keeps pnpm strict-hoisting for source unchanged.
+      - name: Materialize pnpm transitive deps into standalone bundle
+        run: |
+          NM=.next/standalone/node_modules
+          if [ -d "$NM/.pnpm" ]; then
+            count=0
+            while IFS= read -r pkgdir; do
+              base=$(basename "$pkgdir"); parent=$(basename "$(dirname "$pkgdir")")
+              if [ "$parent" = "node_modules" ]; then dest="$NM/$base"; else dest="$NM/$parent/$base"; fi
+              if [ -d "$dest" ] && [ -e "$dest/package.json" ]; then continue; fi
+              rm -rf "$dest"; mkdir -p "$(dirname "$dest")"
+              cp -rL "$pkgdir" "$dest" 2>/dev/null && count=$((count+1)) || true
+            done < <(find "$NM/.pnpm" -mindepth 3 -maxdepth 3 -path '*/node_modules/*' -not -name '.*' -prune)
+            echo "materialized $count top-level packages"
+            test -e "$NM/styled-jsx/package.json" || { echo "styled-jsx still missing"; exit 1; }
+          fi
+
       - name: Assemble deploy bundle
         run: |
           mkdir -p deploy/.next
