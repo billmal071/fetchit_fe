@@ -87,17 +87,24 @@ export default function DashboardPage() {
         </div>
 
         <div className="space-y-[25px] pb-6">
-          {verificationStatus == 'verified' ? (
+          {/* Design node 2812:587 sits on the *unverified* dashboard: until a
+              handyman is verified their requests are locked, so they see the
+              "complete your profile" empty state instead of any cards. */}
+          {verificationStatus !== 'verified' ? (
             <div className="py-6">
               <EmptyState />
             </div>
           ) : filteredRequests.length === 0 ? (
-            <div className="text-center py-12">
-              <p className="text-gray-500">
-                {activeTab === 'new' && 'No new requests yet'}
-                {activeTab === 'ongoing' && 'No ongoing requests'}
-                {activeTab === 'completed' && 'No completed requests'}
-              </p>
+            <div className="py-6">
+              <EmptyState
+                message={
+                  activeTab === 'new'
+                    ? 'No new requests yet'
+                    : activeTab === 'ongoing'
+                      ? 'No ongoing requests'
+                      : 'No completed requests'
+                }
+              />
             </div>
           ) : (
             filteredRequests.map((request) => (
