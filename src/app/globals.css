@@ -83,6 +83,7 @@ html, body {
      with the next/font variables they point at (--font-ubuntu, --font-inter,
      --font-dm-sans): font-heading, font-ui, font-label. */
   --font-heading: var(--font-ubuntu);
+  --font-heading-sans: var(--font-ubuntu-sans);
   --font-ui: var(--font-inter);
   --font-label: var(--font-dm-sans);
   --color-background: var(--background);
