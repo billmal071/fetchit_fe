@@ -79,6 +79,12 @@ html, body {
 @theme inline {
   --font-sans: 'Geist', 'Geist Fallback';
   --font-mono: 'Geist Mono', 'Geist Mono Fallback';
+  /* Typefaces used by the Figma designs. Aliased so the utilities don't collide
+     with the next/font variables they point at (--font-ubuntu, --font-inter,
+     --font-dm-sans): font-heading, font-ui, font-label. */
+  --font-heading: var(--font-ubuntu);
+  --font-ui: var(--font-inter);
+  --font-label: var(--font-dm-sans);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
