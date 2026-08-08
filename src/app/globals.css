@@ -131,6 +131,68 @@ html, body {
     @apply bg-background text-foreground;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Brand scrollbar
+   Purple thumb (#6639CA) on a transparent track, applied app-wide. The thumb
+   uses a transparent border + background-clip so it reads as a 4px pill inside
+   a 6px gutter rather than filling the whole track edge to edge.
+   Lightened in dark mode so it keeps contrast against a dark background.
+--------------------------------------------------------------------------- */
+:root {
+  --scrollbar-size: 6px;
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: #6639ca;
+  --scrollbar-thumb-hover: #5730ae;
+}
+
+.dark {
+  --scrollbar-thumb: #8b6ae0;
+  --scrollbar-thumb-hover: #a68df0;
+}
+
+/* Firefox — applied broadly so inner scrollers (chat list, settings nav) match
+   the page scrollbar, not just the root element. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+/* WebKit / Blink */
+::-webkit-scrollbar {
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
+}
+
+::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border: 1px solid transparent;
+  background-clip: content-box;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Opt-out for elements that should keep a hidden/native scrollbar. */
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
 /* Testimonials grid animation */
 .testimonials-grid > * {
   transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
