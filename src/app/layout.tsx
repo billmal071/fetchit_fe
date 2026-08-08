@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Ubuntu, Inter, DM_Sans } from "next/font/google"; // <-- use Ubuntu instead of Geist
+import { Ubuntu, Ubuntu_Sans, Inter, DM_Sans } from "next/font/google"; // <-- use Ubuntu instead of Geist
 import "./globals.css";
 
 const ubuntu = Ubuntu({
@@ -22,6 +22,14 @@ const dmSans = DM_Sans({
   variable: "--font-dm-sans",
 });
 
+// Distinct from classic Ubuntu above: the request cards call for Ubuntu Sans
+// SemiBold (600), a weight classic Ubuntu doesn't ship.
+const ubuntuSans = Ubuntu_Sans({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-ubuntu-sans",
+});
+
 export const metadata: Metadata = {
   title: "Fetchit",
   description: "Everything you need delivered",
@@ -39,7 +47,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${ubuntu.className} ${ubuntu.variable} ${inter.variable} ${dmSans.variable}`}
+      className={`${ubuntu.className} ${ubuntu.variable} ${ubuntuSans.variable} ${inter.variable} ${dmSans.variable}`}
       suppressHydrationWarning
     >
       <body className="antialiased">

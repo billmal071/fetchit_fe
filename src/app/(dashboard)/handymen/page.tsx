@@ -86,7 +86,7 @@ export default function DashboardPage() {
           <RequestTabs activeTab={activeTab} onTabChange={setActiveTab} />
         </div>
 
-        <div className="space-y-4 pb-6">
+        <div className="space-y-[25px] pb-6">
           {verificationStatus == 'verified' ? (
             <div className="py-6">
               <EmptyState />
