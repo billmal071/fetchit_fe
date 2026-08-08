@@ -1,0 +1,183 @@
+'use client';
+
+import { ChevronRight } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useQueryState, parseAsStringLiteral } from 'nuqs';
+import { toast } from 'sonner';
+import { authService } from '@/lib/auth';
+import { cn } from '@/lib/utils';
+import { GeneralTab } from './general-tab';
+import { PreferenceTab } from './preference-tab';
+import { SettingsCard } from './settings-card';
+
+const TAB_IDS = ['general', 'preference', 'privacy', 'earnings'] as const;
+type TabId = (typeof TAB_IDS)[number];
+
+const TABS: Array<{ id: TabId; label: string; crumbs: [string, string] }> = [
+  { id: 'general', label: 'General Settings', crumbs: ['General', 'Account'] },
+  { id: 'preference', label: 'Preference', crumbs: ['Preference', 'Theme Mode'] },
+  { id: 'privacy', label: 'Privacy settings', crumbs: ['Privacy', 'Overview'] },
+  {
+    id: 'earnings',
+    label: 'Earning & Payment Settings',
+    crumbs: ['Earnings', 'Overview'],
+  },
+];
+
+const FOOTER_LINKS = ['Legal', 'Contact Support', 'FAQ', 'Feedback'];
+
+export function SettingsShell() {
+  const [tab, setTab] = useQueryState(
+    'tab',
+    parseAsStringLiteral(TAB_IDS).withDefault('general')
+  );
+
+  const activeTab = TABS.find((t) => t.id === tab) ?? TABS[0];
+
+  return (
+    <div
+      className={cn(
+        'flex w-full flex-col gap-4 rounded-3xl bg-[#FCFDFC] p-4 sm:gap-6 sm:p-6',
+        'shadow-[0px_4px_3px_rgba(16,24,40,0.1),0px_10px_7.5px_rgba(16,24,40,0.1)]'
+      )}
+    >
+      {/* Title + breadcrumb */}
+      <div className="flex w-full flex-col justify-center gap-1">
+        <h1 className="font-heading text-xl leading-[1.4] font-bold text-[#010101] sm:text-2xl">
+          Settings
+        </h1>
+        <nav aria-label="Breadcrumb" className="px-2 sm:px-4">
+          <ol className="flex flex-wrap items-center gap-2">
+            <li className="font-label text-xs leading-[1.6] text-[#8F8F8F]">Settings</li>
+            <ChevronRight className="h-3 w-3 shrink-0 text-[#8F8F8F]" aria-hidden />
+            <li className="font-label text-xs leading-[1.6] text-[#8F8F8F]">
+              {activeTab.crumbs[0]}
+            </li>
+            <ChevronRight className="h-3 w-3 shrink-0 text-[#8F8F8F]" aria-hidden />
+            <li
+              aria-current="page"
+              className="font-label text-xs leading-[1.6] text-[#8F8F8F]"
+            >
+              {activeTab.crumbs[1]}
+            </li>
+          </ol>
+        </nav>
+      </div>
+
+      {/* Nav + content */}
+      <div className="flex w-full flex-col items-start gap-6 lg:flex-row lg:gap-8">
+        <div
+          className={cn(
+            'flex w-full shrink-0 flex-col gap-6 rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] px-4 py-4 sm:py-6 lg:w-[400px]',
+            'shadow-[0px_4px_3px_rgba(16,24,40,0.1),0px_10px_7.5px_rgba(16,24,40,0.1)]'
+          )}
+        >
+          {/* Horizontally scrollable on small screens, stacked from lg up */}
+          <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:gap-4 lg:overflow-x-visible lg:px-0 lg:pb-0">
+            {TABS.map((item) => {
+              const isActive = item.id === activeTab.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={cn(
+                    'font-ui shrink-0 rounded-xl border border-transparent px-4 py-3 text-left text-base font-medium whitespace-nowrap transition-colors sm:py-4 lg:w-full lg:shrink lg:text-xl lg:whitespace-normal',
+                    'focus-visible:ring-2 focus-visible:ring-[#6639CA] focus-visible:outline-none',
+                    isActive
+                      ? 'border-b-4 border-b-[#6639CA] bg-[#6639CA]/10 text-[#404040] lg:border-b lg:border-b-transparent lg:border-r-4 lg:border-r-[#6639CA]'
+                      : 'border-[#E5E5E5] bg-[#EFEFEF] text-[#8F8F8F] hover:bg-[#E8E8E8]'
+                  )}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* On mobile these sit below the content instead */}
+          <SettingsFooter className="hidden lg:flex" />
+        </div>
+
+        <div
+          className={cn(
+            'flex w-full min-w-0 flex-1 flex-col gap-6 rounded-3xl border-x border-t border-[#E5E5E5] bg-[#FAFAFA] p-4 sm:gap-7 sm:p-6',
+            'shadow-[0px_1px_1px_rgba(16,24,40,0.1),0px_1px_1.5px_rgba(16,24,40,0.1)]'
+          )}
+        >
+          {activeTab.id === 'general' && <GeneralTab />}
+          {activeTab.id === 'preference' && <PreferenceTab />}
+          {activeTab.id === 'privacy' && (
+            <PlaceholderTab title="Privacy settings" />
+          )}
+          {activeTab.id === 'earnings' && (
+            <PlaceholderTab title="Earning & Payment Settings" />
+          )}
+        </div>
+      </div>
+
+      <SettingsFooter className="flex lg:hidden" />
+    </div>
+  );
+}
+
+function SettingsFooter({ className }: { className?: string }) {
+  const router = useRouter();
+
+  const handleLogout = async () => {
+    try {
+      await authService.logout();
+    } catch (error) {
+      console.error('Logout error:', error);
+    } finally {
+      // Always clear tokens and redirect even if the backend call fails.
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('refreshToken');
+      toast.success('Logged out successfully');
+      router.push('/login');
+    }
+  };
+
+  return (
+    <div className={cn('w-full flex-col gap-4', className)}>
+      <ul className="flex flex-wrap items-start gap-x-3 gap-y-1">
+        {FOOTER_LINKS.map((link) => (
+          <li
+            key={link}
+            className="font-ui flex items-center gap-1.5 text-sm leading-[1.6] text-[#8F8F8F]"
+          >
+            <span aria-hidden className="text-[#8F8F8F]">
+              &bull;
+            </span>
+            <button
+              type="button"
+              className="transition-colors hover:text-[#404040] focus-visible:ring-2 focus-visible:ring-[#6639CA] focus-visible:outline-none"
+            >
+              {link}
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <button
+        type="button"
+        onClick={handleLogout}
+        className="font-ui w-full rounded-lg py-2 text-center text-lg leading-[1.4] font-medium text-[#C90000] transition-colors hover:bg-[#C90000]/5 focus-visible:ring-2 focus-visible:ring-[#C90000] focus-visible:outline-none lg:text-xl"
+      >
+        Logout
+      </button>
+    </div>
+  );
+}
+
+/** These two tabs exist in the nav but have no design yet. */
+function PlaceholderTab({ title }: { title: string }) {
+  return (
+    <SettingsCard title={title} radius="lg">
+      <p className="font-label text-[13px] leading-[1.6] text-[#8F8F8F]">
+        This section is coming soon.
+      </p>
+    </SettingsCard>
+  );
+}

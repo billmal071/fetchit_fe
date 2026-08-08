@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Ubuntu } from "next/font/google"; // <-- use Ubuntu instead of Geist
+import { Ubuntu, Inter, DM_Sans } from "next/font/google"; // <-- use Ubuntu instead of Geist
 import "./globals.css";
 
 const ubuntu = Ubuntu({
@@ -8,12 +8,28 @@ const ubuntu = Ubuntu({
   variable: "--font-ubuntu",      // optional CSS variable
 });
 
+// Used alongside Ubuntu in the settings designs: Inter for nav/labels, DM Sans for
+// breadcrumbs, field labels and pill buttons.
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-inter",
+});
+
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-dm-sans",
+});
+
 export const metadata: Metadata = {
   title: "Fetchit",
   description: "Everything you need delivered",
 };
 
 import { Toaster } from 'sonner';
+import { NuqsAdapter } from 'nuqs/adapters/next/app';
+import { ThemeProvider } from 'next-themes';
 
 export default function RootLayout({
   children,
@@ -21,9 +37,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={ubuntu.className}>
+    <html
+      lang="en"
+      className={`${ubuntu.className} ${ubuntu.variable} ${inter.variable} ${dmSans.variable}`}
+      suppressHydrationWarning
+    >
       <body className="antialiased">
-        {children}
+        <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
+          <NuqsAdapter>{children}</NuqsAdapter>
+        </ThemeProvider>
         <Toaster />
       </body>
     </html>
