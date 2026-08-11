@@ -26,17 +26,28 @@ export const mouseTextEffect = (
 
   // Lock the box to prevent layout shifts (shaking) while the glyphs churn.
   // We use getBoundingClientRect for sub-pixel precision.
-  //
-  // Height is pinned as well as width, and `display` / `white-space` are left
-  // alone on purpose. Forcing inline-block + nowrap collapsed a heading that
-  // wraps onto two lines into a single line for the duration of the animation,
-  // which then snapped back on cleanup. Because the scramble preserves each
-  // character (spaces included), word lengths are unchanged and the existing
-  // wrap points hold on their own.
   const rect = target.getBoundingClientRect()
+  const computed = getComputedStyle(target)
+  const lineHeight =
+    parseFloat(computed.lineHeight) || parseFloat(computed.fontSize) * 1.2 || rect.height
+
+  // Scrambled glyphs don't keep the widths of the ones they replace — a 'W' is
+  // far wider than an 'i' — so text left free to wrap re-flows every frame and
+  // visibly stutters. `nowrap` freezes the run on one line and makes the
+  // animation smooth.
+  //
+  // It's only safe while the text already fits one line, though: on a heading
+  // that wraps, nowrap yanks both lines together for the duration and snaps
+  // back on cleanup. In that case pin the height instead and let it wrap.
+  const isSingleLine = rect.height < lineHeight * 1.5
+
   target.style.width = `${rect.width}px`
-  target.style.height = `${rect.height}px`
   target.style.overflow = 'hidden'
+  if (isSingleLine) {
+    target.style.whiteSpace = 'nowrap'
+  } else {
+    target.style.height = `${rect.height}px`
+  }
 
   // Cancel any existing animation on this specific element
   const existingId = (target as HTMLElement & { _mouseTextAnimId?: number | null })._mouseTextAnimId
@@ -72,6 +83,7 @@ export const mouseTextEffect = (
         target.style.width = ''
         target.style.height = ''
         target.style.overflow = ''
+        target.style.whiteSpace = ''
         ;(target as HTMLElement & { _mouseTextAnimId?: number | null })._mouseTextAnimId = null
         return
       }
