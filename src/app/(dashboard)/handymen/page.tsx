@@ -76,26 +76,27 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="relative">
-      <div className="max-w-7xl mx-auto px-6">
-        <div className="py-6">
+    <div className="relative flex h-full min-h-0 flex-col">
+      <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col px-6">
+        <div className="shrink-0 pt-6">
           <VerificationBanner status={verificationStatus} onBannerClick={handleBannerClick} />
         </div>
 
-        <div className="mt-8 mb-6">
+        <div className="mt-2 mb-6 shrink-0">
           <RequestTabs activeTab={activeTab} onTabChange={setActiveTab} />
         </div>
 
-        <div className="space-y-[25px] pb-6">
+        {/* Only the request list scrolls — the banner and tabs stay put. */}
+        <div className="flex min-h-0 flex-1 flex-col space-y-[25px] overflow-y-auto pb-6">
           {/* Design node 2812:587 sits on the *unverified* dashboard: until a
               handyman is verified their requests are locked, so they see the
               "complete your profile" empty state instead of any cards. */}
           {verificationStatus !== 'verified' ? (
-            <div className="py-6">
+            <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
               <EmptyState />
             </div>
           ) : filteredRequests.length === 0 ? (
-            <div className="py-6">
+            <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
               <EmptyState
                 message={
                   activeTab === 'new'

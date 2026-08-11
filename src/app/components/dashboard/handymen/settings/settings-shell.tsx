@@ -37,12 +37,12 @@ export function SettingsShell() {
   return (
     <div
       className={cn(
-        'flex w-full flex-col gap-4 rounded-3xl bg-surface-subtle p-4 sm:gap-6 sm:p-6',
+        'flex h-full min-h-0 w-full flex-col gap-4 rounded-3xl bg-surface-subtle p-4 sm:gap-6 sm:p-6',
         'shadow-[0px_4px_3px_rgba(16,24,40,0.1),0px_10px_7.5px_rgba(16,24,40,0.1)]'
       )}
     >
       {/* Title + breadcrumb */}
-      <div className="flex w-full flex-col justify-center gap-1">
+      <div className="flex w-full shrink-0 flex-col justify-center gap-1">
         <h1 className="font-heading text-xl leading-[1.4] font-bold text-strong sm:text-2xl">
           Settings
         </h1>
@@ -65,10 +65,10 @@ export function SettingsShell() {
       </div>
 
       {/* Nav + content */}
-      <div className="flex w-full flex-col items-start gap-6 lg:flex-row lg:gap-8">
+      <div className="flex w-full min-h-0 flex-1 flex-col items-start gap-6 lg:flex-row lg:items-stretch lg:gap-8">
         <div
           className={cn(
-            'flex w-full shrink-0 flex-col gap-6 rounded-2xl border border-hairline bg-surface-subtle px-4 py-4 sm:py-6 lg:w-[400px]',
+            'flex w-full shrink-0 flex-col gap-6 rounded-2xl border border-hairline bg-surface-subtle px-4 py-4 sm:py-6 lg:w-[400px] lg:min-h-0 lg:overflow-y-auto',
             'shadow-[0px_4px_3px_rgba(16,24,40,0.1),0px_10px_7.5px_rgba(16,24,40,0.1)]'
           )}
         >
@@ -97,12 +97,13 @@ export function SettingsShell() {
           </div>
 
           {/* On mobile these sit below the content instead */}
-          <SettingsFooter className="hidden lg:flex" />
+          <SettingsFooter className="hidden lg:mt-auto lg:flex" />
         </div>
 
         <div
           className={cn(
-            'flex w-full min-w-0 flex-1 flex-col gap-6 rounded-3xl border-x border-t border-hairline bg-surface-subtle p-4 sm:gap-7 sm:p-6',
+            // The tab panel is the only region that scrolls on desktop.
+            'flex w-full min-w-0 min-h-0 flex-1 flex-col gap-6 overflow-y-auto rounded-3xl border-x border-t border-hairline bg-surface-subtle p-4 sm:gap-7 sm:p-6',
             'shadow-[0px_1px_1px_rgba(16,24,40,0.1),0px_1px_1.5px_rgba(16,24,40,0.1)]'
           )}
         >
@@ -117,7 +118,7 @@ export function SettingsShell() {
         </div>
       </div>
 
-      <SettingsFooter className="flex lg:hidden" />
+      <SettingsFooter className="flex shrink-0 lg:hidden" />
     </div>
   );
 }

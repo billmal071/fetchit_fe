@@ -197,42 +197,55 @@ export function ChatPage() {
       <div
         className={cn(
           'flex flex-col border-r border-hairline bg-surface',
-          'w-full md:w-[360px] md:flex shrink-0',
+          'w-full md:w-[600px] md:flex shrink-0',
           showMobileConversation ? 'hidden' : 'flex'
         )}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 py-4 border-b border-hairline">
-          <div className="flex items-center gap-1">
+        {/* Header — design node 3312:466: 50px row, back arrow + 30px title on
+            the left, a bordered 50px settings disc on the right. */}
+        <div className="flex shrink-0 flex-col gap-4 px-4 pt-4 md:gap-[30px] md:px-[17px] md:pt-[80px]">
+          <div className="flex h-[50px] items-center justify-between">
+            <div className="flex items-center gap-1 md:gap-[10px]">
+              <button
+                onClick={() => router.push('/handymen')}
+                className="rounded-full p-1.5 text-body transition-colors hover:bg-surface-muted"
+                aria-label="Back"
+              >
+                <ChevronLeft className="h-5 w-5 md:h-10 md:w-10" />
+              </button>
+              <h2 className="font-heading text-[18px] font-medium text-strong md:text-[30px] md:leading-[50px]">
+                Chat
+              </h2>
+            </div>
             <button
-              onClick={() => router.push('/handymen')}
-              className="p-1.5 rounded-full hover:bg-surface-muted transition-colors text-body"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-hairline bg-surface-raised text-strong transition-colors hover:bg-surface-muted md:h-[50px] md:w-[50px]"
+              aria-label="Chat settings"
             >
-              <ChevronLeft className="w-5 h-5" />
+              <Settings className="h-5 w-5 md:h-[30px] md:w-[30px]" strokeWidth={1.5} />
             </button>
-            <h2 className="font-semibold text-[18px] text-strong">Chat</h2>
           </div>
-          <button className="p-2 rounded-full hover:bg-surface-muted transition-colors text-body">
-            <Settings className="w-5 h-5" />
-          </button>
-        </div>
 
-        {/* Search */}
-        <div className="px-4 pt-3 pb-2">
+          {/* Search — the placeholder sits centred in the pill (node 3312:477),
+              so it is drawn as an overlay rather than a native placeholder. */}
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-subtle pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search"
-              className="w-full pl-9 pr-4 py-2.5 bg-surface-subtle rounded-xl text-sm text-strong placeholder:text-subtle focus:outline-none focus:ring-1 focus:ring-hairline transition-all"
+              aria-label="Search conversations"
+              className="h-[48px] w-full rounded-full border border-hairline bg-surface-subtle px-4 text-center text-sm text-strong transition-all focus:outline-none focus:ring-1 focus:ring-hairline md:h-[63px] md:text-[15.674px]"
             />
+            {!searchQuery && (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center gap-[3.918px] text-subtle">
+                <Search className="h-4 w-4 md:h-[18.8px] md:w-[18.8px]" />
+                <span className="font-ui text-sm md:text-[15.674px]">Search</span>
+              </div>
+            )}
           </div>
         </div>
 
         {/* Conversation list */}
-        <div className="flex-1 overflow-y-auto pb-16 md:pb-0">
+        <div className="min-h-0 flex-1 overflow-y-auto pb-16 md:mt-[34px] md:px-[17px] md:pb-0">
           {isLoading ? (
             <>
               <SkeletonChatItem />
@@ -248,28 +261,32 @@ export function ChatPage() {
                 key={conv.id}
                 onClick={() => handleSelectConversation(conv)}
                 className={cn(
-                  'flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors hover:bg-surface-subtle active:bg-surface-muted',
+                  'flex cursor-pointer items-center gap-3 border-b border-hairline px-4 py-3 transition-colors last:border-b-0 hover:bg-surface-subtle active:bg-surface-muted',
+                  'md:gap-[17.55px] md:rounded-xl md:px-2 md:py-[11px]',
                   activeConversation?.id === conv.id && 'bg-surface-subtle'
                 )}
               >
-                <div className="relative w-11 h-11 shrink-0 rounded-full overflow-hidden">
+                <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full md:h-[70px] md:w-[70px]">
                   <Image
                     src={conv.user.avatar}
                     alt={conv.user.name}
                     fill
                     className="object-cover"
-                    sizes="44px"
+                    sizes="(min-width: 768px) 70px, 44px"
                   />
                 </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between mb-0.5">
-                    <span className="font-medium text-[14px] text-strong truncate leading-tight">
-                      {conv.user.name}
-                    </span>
-                    <span className="text-[11px] text-subtle ml-2 shrink-0">{conv.timestamp}</span>
-                  </div>
-                  <p className="text-[12px] text-subtle truncate leading-tight">{conv.lastMessage}</p>
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5 md:gap-[13.163px]">
+                  <span className="truncate font-heading text-[14px] leading-tight font-medium text-strong md:text-[26.326px]">
+                    {conv.user.name}
+                  </span>
+                  <p className="truncate font-ui text-[12px] leading-tight text-body md:text-[13.163px]">
+                    {conv.lastMessage}
+                  </p>
                 </div>
+                {/* Vertically centred against the whole row, per node 3312:494. */}
+                <span className="shrink-0 self-center font-ui text-[11px] font-medium text-subtle md:text-[13.163px]">
+                  {conv.timestamp}
+                </span>
               </div>
             ))
           )}

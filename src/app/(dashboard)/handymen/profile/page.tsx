@@ -114,23 +114,24 @@ export default function HandymanProfilePage() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-[calc(100vh-100px)]">
+      <div className="flex h-full min-h-[50vh] items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-brand" />
       </div>
     );
   }
 
   return (
-    <div className="p-4 md:p-8 max-w-3xl mx-auto w-full relative">
-      <button 
-        onClick={() => router.back()} 
-        className="flex items-center text-sm font-medium text-subtle hover:text-brand mb-6 transition-colors"
+    <div className="p-4 md:p-8 max-w-3xl mx-auto w-full relative flex h-full min-h-0 flex-col">
+      <button
+        onClick={() => router.back()}
+        className="flex shrink-0 items-center text-sm font-medium text-subtle hover:text-brand mb-6 transition-colors"
       >
         <ArrowLeft className="w-4 h-4 mr-1.5" />
         Back
       </button>
-      
-      <Card className="overflow-hidden border-hairline/60 shadow-sm transition-all">
+
+      {/* The card is the scroll region so the Back control stays reachable. */}
+      <Card className="min-h-0 flex-1 overflow-y-auto border-hairline/60 shadow-sm transition-all">
         {!isEditing ? (
           <CardContent className="p-6 md:p-8">
             <div className="flex flex-col md:flex-row gap-8 items-start">

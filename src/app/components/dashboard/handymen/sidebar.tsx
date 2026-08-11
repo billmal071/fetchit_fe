@@ -1,9 +1,15 @@
 'use client';
 
-import { Home, Wrench, Calendar, Settings, Wallet, MessageCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
+import {
+  HomeIcon,
+  HandymanIcon,
+  ChatBubblesIcon,
+  WalletIcon,
+  SettingsGearIcon,
+} from './nav-icons';
 
 type NavItem = 'home' | 'services' | 'chat' | 'wallet' | 'calendar' | 'settings';
 
@@ -30,25 +36,30 @@ export function Sidebar() {
   const router = useRouter();
   const active = getActiveItem(pathname ?? '');
 
+  // Design node 2965:799 draws the rail's glyphs at 48px; the mobile bar keeps
+  // them at 24px. `active` only changes the home icon's shape (it fills), every
+  // other icon just inherits the brand colour.
+  const iconClass = 'h-6 w-6 md:h-12 md:w-12 transition-colors';
+
   const mainNavItems: Array<{ id: NavItem; icon: React.ReactNode; label: string }> = [
     {
       id: 'home',
-      icon: <Home className="h-6 w-6 md:h-7 md:w-7 transition-all" strokeWidth={1.5} />,
+      icon: <HomeIcon className={iconClass} active={active === 'home'} />,
       label: 'Home',
     },
     {
       id: 'services',
-      icon: <Wrench className="h-6 w-6 md:h-7 md:w-7 transition-all" strokeWidth={1.5} />,
+      icon: <HandymanIcon className={iconClass} />,
       label: 'Services',
     },
     {
       id: 'chat',
-      icon: <MessageCircle className="h-6 w-6 md:h-7 md:w-7 transition-all" strokeWidth={1.5} />,
+      icon: <ChatBubblesIcon className={iconClass} />,
       label: 'Chat',
     },
     {
       id: 'wallet',
-      icon: <Wallet className="h-6 w-6 md:h-7 md:w-7 transition-all" strokeWidth={1.5} />,
+      icon: <WalletIcon className={iconClass} />,
       label: 'Wallet',
     },
   ];
@@ -56,7 +67,7 @@ export function Sidebar() {
   const bottomNavItems: Array<{ id: NavItem; icon: React.ReactNode; label: string }> = [
     {
       id: 'settings',
-      icon: <Settings className="h-6 w-6 md:h-7 md:w-7 transition-all" strokeWidth={1.5} />,
+      icon: <SettingsGearIcon className={iconClass} />,
       label: 'Settings',
     },
   ];
@@ -68,14 +79,16 @@ export function Sidebar() {
   return (
     <>
       {/* Desktop sidebar */}
-      <aside className="hidden md:flex w-20 border-r border-hairline bg-surface flex-col items-center py-6 px-4 shrink-0 h-screen sticky top-0 z-40">
+      {/* 105px rail: logo at 45px from the top, the icon stack 125px below it
+          with 60px gaps, settings pinned 120px off the bottom (node 2965:799). */}
+      <aside className="hidden md:flex w-[105px] border-r border-hairline bg-surface flex-col items-center pt-[45px] shrink-0 h-screen sticky top-0 z-40">
         {/* Logo */}
-        <div className="mb-12">
-          <Image src="/purple-logo.svg" alt="Logo" width={50} height={50} />
+        <div className="shrink-0">
+          <Image src="/purple-logo.svg" alt="Logo" width={60} height={60} />
         </div>
 
         {/* Main nav */}
-        <div className="flex flex-col gap-8">
+        <div className="flex flex-col gap-[60px] mt-[125px]">
           {mainNavItems.map((item) => (
             <div
               key={item.id}
@@ -84,10 +97,10 @@ export function Sidebar() {
             >
               <div
                 className={cn(
-                  'h-12 w-12 rounded-lg transition-colors flex items-center justify-center',
+                  'flex items-center justify-center transition-colors',
                   active === item.id
-                    ? 'bg-brand text-white'
-                    : 'text-body hover:text-strong'
+                    ? 'text-brand'
+                    : 'text-strong hover:text-brand'
                 )}
               >
                 {item.icon}
@@ -102,7 +115,7 @@ export function Sidebar() {
         <div className="flex-1" />
 
         {/* Bottom nav */}
-        <div className="flex flex-col gap-2 mb-[66px]">
+        <div className="flex flex-col gap-2 mb-[120px]">
           {bottomNavItems.map((item) => (
             <div
               key={item.id}
@@ -111,10 +124,10 @@ export function Sidebar() {
             >
               <div
                 className={cn(
-                  'h-12 w-12 rounded-lg transition-colors flex items-center justify-center',
+                  'flex items-center justify-center transition-colors',
                   active === item.id
-                    ? 'bg-brand text-white'
-                    : 'text-body hover:text-strong'
+                    ? 'text-brand'
+                    : 'text-strong hover:text-brand'
                 )}
               >
                 {item.icon}
@@ -137,10 +150,8 @@ export function Sidebar() {
           >
             <div
               className={cn(
-                'rounded-lg transition-colors flex items-center justify-center w-10 h-10',
-                active === item.id
-                  ? 'bg-brand text-white'
-                  : 'text-body hover:text-strong'
+                'flex h-10 w-10 items-center justify-center transition-colors',
+                active === item.id ? 'text-brand' : 'text-strong hover:text-brand'
               )}
             >
               {item.icon}
