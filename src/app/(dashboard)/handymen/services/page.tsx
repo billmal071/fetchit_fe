@@ -38,17 +38,18 @@ export default function JobsPage() {
   const jobs = requests.filter((r) => r.status !== 'completed');
 
   return (
-    <div className="mx-auto w-full max-w-[981px]">
-      <h1 className="font-heading text-xl leading-[1.4] font-bold text-strong sm:text-2xl">
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-[981px] flex-col">
+      <h1 className="font-heading shrink-0 text-xl leading-[1.4] font-bold text-strong sm:text-2xl">
         Job Requests
       </h1>
 
       {jobs.length === 0 ? (
-        <div className="mt-[30px]">
+        <div className="mt-[30px] flex min-h-0 flex-1 items-center justify-center overflow-hidden">
           <EmptyState message="You have no job requests yet." />
         </div>
       ) : (
-        <div className="mt-[30px] flex flex-col gap-[25px] pb-6">
+        // Only the list scrolls; the heading stays anchored.
+        <div className="mt-[30px] flex min-h-0 flex-1 flex-col gap-[25px] overflow-y-auto pb-6">
           {jobs.map((request) =>
             request.status === 'ongoing' ? (
               <RequestCard
