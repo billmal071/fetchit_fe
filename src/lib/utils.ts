@@ -24,15 +24,19 @@ export const mouseTextEffect = (
   const originalValue = target.dataset.value
   const length = originalValue.length
 
-  // Lock width to prevent layout shifts (shaking)
-  // We use getBoundingClientRect for sub-pixel precision
+  // Lock the box to prevent layout shifts (shaking) while the glyphs churn.
+  // We use getBoundingClientRect for sub-pixel precision.
+  //
+  // Height is pinned as well as width, and `display` / `white-space` are left
+  // alone on purpose. Forcing inline-block + nowrap collapsed a heading that
+  // wraps onto two lines into a single line for the duration of the animation,
+  // which then snapped back on cleanup. Because the scramble preserves each
+  // character (spaces included), word lengths are unchanged and the existing
+  // wrap points hold on their own.
   const rect = target.getBoundingClientRect()
-  const originalWidth = rect.width
-  target.style.width = `${originalWidth}px`
-  target.style.display = 'inline-block' // Ensure width is respected
-  target.style.textAlign = 'start'
+  target.style.width = `${rect.width}px`
+  target.style.height = `${rect.height}px`
   target.style.overflow = 'hidden'
-  target.style.whiteSpace = 'nowrap'
 
   // Cancel any existing animation on this specific element
   const existingId = (target as HTMLElement & { _mouseTextAnimId?: number | null })._mouseTextAnimId
@@ -64,12 +68,10 @@ export const mouseTextEffect = (
         .slice(0, length) // Absolute guarantee of length consistency
 
       if (iteration >= length) {
-        // Clean up: revert the fixed width
+        // Clean up: release the locked box
         target.style.width = ''
-        target.style.display = '' // Revert display
-        target.style.textAlign = '' // Revert text-align
-        target.style.overflow = '' // Revert overflow
-        target.style.whiteSpace = '' // Revert white-space
+        target.style.height = ''
+        target.style.overflow = ''
         ;(target as HTMLElement & { _mouseTextAnimId?: number | null })._mouseTextAnimId = null
         return
       }

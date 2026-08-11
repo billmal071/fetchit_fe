@@ -110,18 +110,22 @@ export default function About() {
 
       <div className="grid grid-cols-1 items-center gap-12 md:grid-cols-2">
         <div className="lg:max-w-[700px]">
+          {/* text-4xl at sm rather than text-5xl: at 48px "We are Fetchit" no
+              longer fit the half-width tablet column and wrapped to two lines,
+              which the scramble effect then fought with on hover. Leading steps
+              with the size so the lines never collide if it does wrap. */}
           <h2
             onMouseEnter={(e) => mouseTextEffect(e, { speed: 20 })}
             data-value="We are Fetchit"
             ref={headingRef}
-            className="mb-5 text-[26px] leading-10 font-medium opacity-0 sm:text-5xl lg:text-[52px] lg:leading-20"
+            className="mb-5 text-[26px] leading-[34px] font-medium opacity-0 sm:text-4xl sm:leading-[46px] lg:text-[52px] lg:leading-20"
           >
             We are Fetchit
           </h2>
 
           <p
             ref={paragraphRef}
-            className="mb-[25px] text-[11px] leading-[17.5px] font-light text-strong opacity-0 sm:text-[20px] lg:mb-5 lg:leading-[35px]"
+            className="text-body mb-[25px] text-[11px] leading-[17.5px] font-light opacity-0 sm:text-[20px] sm:leading-[32px] lg:mb-5 lg:leading-[35px]"
           >
             Fetchit is a lifestyle service platform built to simplify everyday living. We connect
             people to personal shoppers who help them buy essentials, and trusted handymen who
