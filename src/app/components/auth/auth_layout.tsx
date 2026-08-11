@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 import Image from "next/image"
 import { usePathname } from "next/navigation"
 import { ThemeToggle } from "@/app/components/shared/theme-toggle"
+import { Logo } from "@/app/components/shared/logo"
 
 interface AuthLayoutProps {
   children: ReactNode
@@ -61,15 +62,9 @@ export function AuthLayout({ children }: AuthLayoutProps) {
       <div className="relative z-10 w-full max-w-[556px]">
         <div className="bg-card rounded-2xl shadow-2xl p-6 sm:p-8 md:py-12 md:px-16">
           {!shouldHideLogo && (
-            <div className="flex gap-1">
-              <Image
-                src="/F_logo.svg"
-                alt="Fetchit logo"
-                width={38}
-                height={38}
-                className="lg:h-[41.84px] lg:w-[41.84px]"
-              />
-              <span className="text-strong text-lg font-medium sm:text-xl lg:text-[32px]">
+            <div className="text-strong flex gap-1">
+              <Logo className="h-[38px] w-[38px] lg:h-[41.84px] lg:w-[41.84px]" />
+              <span className="text-lg font-medium sm:text-xl lg:text-[32px]">
                 Fetchit
               </span>
             </div>
