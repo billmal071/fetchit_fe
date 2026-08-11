@@ -102,7 +102,7 @@ export default function LoginPage() {
 
   return (
     <div className="mt-8 space-y-5">
-      <h1 className="mb-8 text-[25px] font-bold text-[#171717]">Welcome back!</h1>
+      <h1 className="mb-8 text-[25px] font-bold text-strong">Welcome back!</h1>
 
       <GoogleSignIn
         mode="signin"
@@ -122,11 +122,11 @@ export default function LoginPage() {
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         {error && (
-          <div className="rounded-md bg-red-50 p-3 text-sm text-red-600">{error}</div>
+          <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</div>
         )}
 
         <div className="space-y-2">
-          <Label htmlFor="email" className="text-black mb-2 text-sm">
+          <Label htmlFor="email" className="text-strong mb-2 text-sm">
             Email Address
           </Label>
           <div className="relative">
@@ -135,16 +135,16 @@ export default function LoginPage() {
               type="email"
               placeholder="davetalks4@gmail.com"
               {...register('email')}
-              className={`border-border h-11 pr-10 ${errors.email ? 'border-red-500' : ''}`}
+              className={`border-border h-11 pr-10 ${errors.email ? 'border-destructive' : ''}`}
             />
             <Mail className="text-muted-foreground absolute top-1/2 right-3 h-5 w-5 -translate-y-1/2" />
           </div>
-          {errors.email && <p className="text-sm text-red-600">{errors.email.message}</p>}
+          {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
         </div>
 
         <div className="mb-8 space-y-2">
           <div className="mb-2 flex items-center justify-between">
-            <Label htmlFor="password" className="text-black text-sm">
+            <Label htmlFor="password" className="text-strong text-sm">
               Password
             </Label>
           </div>
@@ -154,7 +154,7 @@ export default function LoginPage() {
               type={showPassword ? 'text' : 'password'}
               placeholder="Enter your password"
               {...register('password')}
-              className={`border-border h-11 pr-10 ${errors.password ? 'border-red-500' : ''}`}
+              className={`border-border h-11 pr-10 ${errors.password ? 'border-destructive' : ''}`}
             />
             <button
               type="button"
@@ -165,7 +165,7 @@ export default function LoginPage() {
             </button>
           </div>
           {errors.password && (
-            <p className="text-sm text-red-600">{errors.password.message}</p>
+            <p className="text-sm text-destructive">{errors.password.message}</p>
           )}
         </div>
 
@@ -184,13 +184,13 @@ export default function LoginPage() {
         </Link>
       </form>
 
-      <p className="text-sm text-black md:mb-12">
+      <p className="text-sm text-strong md:mb-12">
         Don&apos;t have an account?{' '}
         <Link href="/register" className="text-primary font-medium hover:underline">
           Sign up
         </Link>
       </p>
-      <div className="border-b border-[#E5E5E5]"></div>
+      <div className="border-b border-hairline"></div>
       <p className="text-muted-foreground text-xs">
         By clicking Sign in, you agree to our{' '}
         <Link href="#" className="text-primary hover:underline">

@@ -48,9 +48,9 @@ export function GeneralTab({ account = DEFAULT_ACCOUNT }: GeneralTabProps) {
             <button
               type="button"
               aria-label="Change cover photo"
-              className="absolute top-4 right-4 rounded-full bg-[#F5F5F5] p-1 transition-colors hover:bg-white focus-visible:ring-2 focus-visible:ring-[#6639CA] focus-visible:outline-none sm:top-7 sm:right-7"
+              className="absolute top-4 right-4 rounded-full bg-surface-subtle p-1 transition-colors hover:bg-surface focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none sm:top-7 sm:right-7"
             >
-              <PencilLine className="h-5 w-5 text-[#282828]" strokeWidth={1.5} />
+              <PencilLine className="h-5 w-5 text-strong" strokeWidth={1.5} />
             </button>
           </div>
 
@@ -65,10 +65,10 @@ export function GeneralTab({ account = DEFAULT_ACCOUNT }: GeneralTabProps) {
                 className="h-[60px] w-[60px] shrink-0 rounded-full object-cover"
               />
               <div className="flex min-w-0 flex-col gap-1">
-                <p className="font-ui truncate text-sm leading-[1.2] font-bold text-[#262626]">
+                <p className="font-ui truncate text-sm leading-[1.2] font-bold text-strong">
                   {account.name}
                 </p>
-                <p className="font-ui truncate text-xs leading-[1.2] font-medium text-[#D4D4D4]">
+                <p className="font-ui truncate text-xs leading-[1.2] font-medium text-subtle">
                   {account.handle}
                 </p>
               </div>
@@ -79,8 +79,8 @@ export function GeneralTab({ account = DEFAULT_ACCOUNT }: GeneralTabProps) {
           {/* Email */}
           <div className="flex w-full items-center gap-4 px-2 py-1">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <p className="font-label text-base leading-[1.4] text-[#171717]">Email</p>
-              <p className="font-label truncate text-[13px] leading-[1.6] text-[#A3A3A3]">
+              <p className="font-label text-base leading-[1.4] text-strong">Email</p>
+              <p className="font-label truncate text-[13px] leading-[1.6] text-subtle">
                 {account.email}
               </p>
             </div>
@@ -125,10 +125,10 @@ function NotificationRow({
   return (
     <div className="flex w-full items-center gap-4 py-1">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="font-label text-base leading-[1.6] font-semibold text-[#404040] sm:text-lg">
+        <p className="font-label text-base leading-[1.6] font-semibold text-body sm:text-lg">
           {title}
         </p>
-        <p className="font-label text-[13px] leading-[1.6] text-[#8F8F8F]">
+        <p className="font-label text-[13px] leading-[1.6] text-subtle">
           {description}
         </p>
       </div>

@@ -18,10 +18,10 @@ export function PreferenceTab() {
     <SettingsCard title="Theme Mode" radius="lg">
       <div className="flex w-full items-center gap-4 py-1">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <p className="font-label text-base leading-[1.6] font-semibold text-[#404040] sm:text-lg">
+          <p className="font-label text-base leading-[1.6] font-semibold text-body sm:text-lg">
             Light &amp; Dark mode
           </p>
-          <p className="font-label text-[13px] leading-[1.6] text-[#8F8F8F]">
+          <p className="font-label text-[13px] leading-[1.6] text-subtle">
             Light mode is default Toggle to change to dark mode
           </p>
         </div>

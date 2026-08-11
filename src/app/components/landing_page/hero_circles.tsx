@@ -97,7 +97,9 @@ export default function HeroCircles() {
     <div ref={containerRef} className="relative mx-auto w-full max-w-[700px] aspect-[596/449]">
       <svg
         viewBox="0 0 596 449"
-        className="w-full h-full"
+        // text-strong drives the one orbit drawn in currentColor, so the
+        // near-black ring becomes near-white in dark mode instead of vanishing.
+        className="text-strong h-full w-full"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         style={{ overflow: 'visible' }} 
@@ -106,7 +108,7 @@ export default function HeroCircles() {
         <path
           ref={setPathRef(0)}
           d="M285.037 1.77649C337.281 1.77649 390.176 21.9039 427.2 55.6056C464.216 89.2989 485.352 136.537 474.174 190.807C462.968 245.215 441.775 292.526 410.345 326.229C378.925 359.92 337.258 380.03 285.037 380.03C180.585 380.03 95.9104 295.355 95.9104 190.903C95.9105 86.4515 180.585 1.77659 285.037 1.77649Z"
-          stroke="#010101"
+          stroke="currentColor"
           strokeWidth="0.95893"
         />
         <path

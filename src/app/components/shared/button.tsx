@@ -48,7 +48,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         onClick={onPress}
         disabled={isDisabled}
         className={cn(
-          "h-12 w-full flex items-center rounded-md overflow-hidden transition-colors duration-300 !bg-[#6639CA]",
+          "h-12 w-full flex items-center rounded-md overflow-hidden transition-colors duration-300 !bg-brand",
           borderColor && "border",
           containerStyle,
           btnStyle
@@ -68,7 +68,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       >
         {/* LEFT ICON STRIP */}
         {hasSideIcon && (
-          <span className="flex items-center justify-center w-12 h-full bg-white border-r rounded-l-md shrink-0">
+          <span className="flex items-center justify-center w-12 h-full bg-surface border-r rounded-l-md shrink-0">
             {sideIcon}
           </span>
         )}

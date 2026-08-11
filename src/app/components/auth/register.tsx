@@ -68,7 +68,7 @@ export default function SignUpPage() {
   };
 
   const getStrengthColor = () => {
-    if (passwordStrength === 'weak') return 'bg-red-500';
+    if (passwordStrength === 'weak') return 'bg-destructive';
     if (passwordStrength === 'medium') return 'bg-yellow-500';
     return 'bg-green-500';
   };
@@ -95,11 +95,11 @@ export default function SignUpPage() {
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         {error && (
-          <div className="rounded-md bg-red-50 p-3 text-sm text-red-600">{error}</div>
+          <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</div>
         )}
 
         <div className="space-y-2">
-          <Label htmlFor="username" className="text-black text-sm">
+          <Label htmlFor="username" className="text-strong text-sm">
             Username
           </Label>
           <div className="relative">
@@ -107,17 +107,17 @@ export default function SignUpPage() {
               id="username"
               placeholder="@david"
               {...register('username')}
-              className={`border-border h-11 pr-10 ${errors.username ? 'border-red-500' : ''}`}
+              className={`border-border h-11 pr-10 ${errors.username ? 'border-destructive' : ''}`}
             />
             <User className="text-muted-foreground absolute top-1/2 right-3 h-5 w-5 -translate-y-1/2" />
           </div>
           {errors.username && (
-            <p className="text-sm text-red-600">{errors.username.message}</p>
+            <p className="text-sm text-destructive">{errors.username.message}</p>
           )}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="email" className="text-black text-sm">
+          <Label htmlFor="email" className="text-strong text-sm">
             Email Address
           </Label>
           <div className="relative">
@@ -126,15 +126,15 @@ export default function SignUpPage() {
               type="email"
               placeholder="davetalks4@gmail.com"
               {...register('email')}
-              className={`border-border h-11 pr-10 ${errors.email ? 'border-red-500' : ''}`}
+              className={`border-border h-11 pr-10 ${errors.email ? 'border-destructive' : ''}`}
             />
             <Mail className="text-muted-foreground absolute top-1/2 right-3 h-5 w-5 -translate-y-1/2" />
           </div>
-          {errors.email && <p className="text-sm text-red-600">{errors.email.message}</p>}
+          {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="phone" className="text-black text-sm">
+          <Label htmlFor="phone" className="text-strong text-sm">
             Phone Number
           </Label>
           <div className="relative">
@@ -143,15 +143,15 @@ export default function SignUpPage() {
               type="tel"
               placeholder="08135987576 or +2348135987576"
               {...register('phone')}
-              className={`border-border h-11 pr-10 ${errors.phone ? 'border-red-500' : ''}`}
+              className={`border-border h-11 pr-10 ${errors.phone ? 'border-destructive' : ''}`}
             />
             <Phone className="text-muted-foreground absolute top-1/2 right-3 h-5 w-5 -translate-y-1/2" />
           </div>
-          {errors.phone && <p className="text-sm text-red-600">{errors.phone.message}</p>}
+          {errors.phone && <p className="text-sm text-destructive">{errors.phone.message}</p>}
         </div>
 
         <div className="mb-8 space-y-2">
-          <Label htmlFor="password" className="text-black text-sm">
+          <Label htmlFor="password" className="text-strong text-sm">
             Password
           </Label>
           <div className="relative">
@@ -160,7 +160,7 @@ export default function SignUpPage() {
               type={showPassword ? 'text' : 'password'}
               placeholder="Create password"
               {...register('password')}
-              className={`border-border h-11 pr-10 ${errors.password ? 'border-red-500' : ''}`}
+              className={`border-border h-11 pr-10 ${errors.password ? 'border-destructive' : ''}`}
             />
             <button
               type="button"
@@ -171,15 +171,15 @@ export default function SignUpPage() {
             </button>
           </div>
           {errors.password && (
-            <p className="text-sm text-red-600">{errors.password.message}</p>
+            <p className="text-sm text-destructive">{errors.password.message}</p>
           )}
 
           {password && (
-            <div className="mt-3 space-y-2 rounded-md bg-gray-50 p-3">
+            <div className="mt-3 space-y-2 rounded-md bg-surface-subtle p-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-gray-700">Password Strength</span>
+                <span className="text-xs font-medium text-body">Password Strength</span>
                 <div className="flex items-center gap-2">
-                  <div className="h-2 w-20 rounded-full bg-gray-200">
+                  <div className="h-2 w-20 rounded-full bg-surface-muted">
                     <div
                       className={`h-2 rounded-full transition-all ${getStrengthColor()}`}
                       style={{
@@ -192,7 +192,7 @@ export default function SignUpPage() {
                       }}
                     />
                   </div>
-                  <span className="text-xs capitalize text-gray-600">{passwordStrength}</span>
+                  <span className="text-xs capitalize text-body">{passwordStrength}</span>
                 </div>
               </div>
               <div className="space-y-1.5">
@@ -201,11 +201,11 @@ export default function SignUpPage() {
                     {requirement.met ? (
                       <Check className="h-4 w-4 text-green-600" />
                     ) : (
-                      <X className="h-4 w-4 text-gray-400" />
+                      <X className="h-4 w-4 text-subtle" />
                     )}
                     <span
                       className={`text-xs ${
-                        requirement.met ? 'text-green-600' : 'text-gray-500'
+                        requirement.met ? 'text-green-600' : 'text-subtle'
                       }`}
                     >
                       {requirement.label}
@@ -226,20 +226,20 @@ export default function SignUpPage() {
         </Button>
       </form>
 
-      <p className="text-sm text-black md:mb-12">
+      <p className="text-sm text-strong md:mb-12">
         Already have an account?{' '}
-        <Link href="/login" className="text-[#FFD101] font-medium hover:underline">
+        <Link href="/login" className="text-accent-yellow font-medium hover:underline">
           Sign in
         </Link>
       </p>
-      <div className="border-b border-[#E5E5E5]"></div>
+      <div className="border-b border-hairline"></div>
       <p className="text-muted-foreground text-xs">
         By clicking Signup, you agree to our{' '}
-        <Link href="#" className="text-black hover:underline">
+        <Link href="#" className="text-strong hover:underline">
           Terms of Service
         </Link>{' '}
         and{' '}
-        <Link href="#" className="text-black hover:underline">
+        <Link href="#" className="text-strong hover:underline">
           Privacy Policy
         </Link>
       </p>

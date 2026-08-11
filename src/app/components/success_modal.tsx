@@ -41,7 +41,7 @@ export function SuccessModal({ open, onOpenChange, type, onContinue }: SuccessMo
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md text-center">
         <DialogHeader className="flex flex-col items-center gap-4 md:mt-[42.5px]">
-          <DialogDescription className="!text-black !text-[16px]">{content.description}</DialogDescription>
+          <DialogDescription className="!text-strong !text-[16px]">{content.description}</DialogDescription>
           <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center">
             <CheckCircle className="w-10 h-10 text-green-600 !md:h-[265px] !md:w-[265px]" />
           </div>

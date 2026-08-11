@@ -105,7 +105,7 @@ export default function About() {
         ref={captionRef}
         className="mb-10 text-center text-sm font-medium opacity-0 md:text-[32px]"
       >
-        Committed to simplifying <span className="text-[#6639CA]">everyday life.</span>
+        Committed to simplifying <span className="text-brand">everyday life.</span>
       </p>
 
       <div className="grid grid-cols-1 items-center gap-12 md:grid-cols-2">
@@ -121,7 +121,7 @@ export default function About() {
 
           <p
             ref={paragraphRef}
-            className="mb-[25px] text-[11px] leading-[17.5px] font-light text-black opacity-0 sm:text-[20px] lg:mb-5 lg:leading-[35px]"
+            className="mb-[25px] text-[11px] leading-[17.5px] font-light text-strong opacity-0 sm:text-[20px] lg:mb-5 lg:leading-[35px]"
           >
             Fetchit is a lifestyle service platform built to simplify everyday living. We connect
             people to personal shoppers who help them buy essentials, and trusted handymen who
@@ -132,7 +132,7 @@ export default function About() {
           <a
             ref={linkRef}
             href="#"
-            className="inline-block text-[18px] font-normal text-[#6639CA] underline underline-offset-4 opacity-0"
+            className="inline-block text-[18px] font-normal text-brand underline underline-offset-4 opacity-0"
           >
             Learn More →
           </a>

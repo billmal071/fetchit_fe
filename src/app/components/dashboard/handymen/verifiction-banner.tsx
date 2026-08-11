@@ -37,7 +37,7 @@ export function VerificationBanner({
         <Button
           onClick={onBannerClick}
           disabled={status === 'pending'}
-          className="!bg-[#FFD101] hover:bg-[#FFD101] text-white font-medium lg:text-[20px] text-[15px] px-8 whitespace-nowrap shrink-0 disabled:opacity-75 disabled:cursor-not-allowed !rounded-full lg:h-[68px]"
+          className="!bg-accent-yellow hover:bg-accent-yellow text-accent-yellow-foreground font-medium lg:text-[20px] text-[15px] px-8 whitespace-nowrap shrink-0 disabled:opacity-75 disabled:cursor-not-allowed !rounded-full lg:h-[68px]"
         >
           {status === 'verified'
             ? 'Complete Profile'

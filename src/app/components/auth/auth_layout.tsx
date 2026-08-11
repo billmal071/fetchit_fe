@@ -3,6 +3,7 @@
 import type { ReactNode } from "react"
 import Image from "next/image"
 import { usePathname } from "next/navigation"
+import { ThemeToggle } from "@/app/components/shared/theme-toggle"
 
 interface AuthLayoutProps {
   children: ReactNode
@@ -29,7 +30,13 @@ export function AuthLayout({ children }: AuthLayoutProps) {
       {/* Background Image */}
       <div className="absolute inset-0 z-0">
         <Image src="/woman-in-green-sweater-sitting-on-gray-couch-moder.jpg" alt="Background" fill className="object-cover" priority />
-        <div className="absolute inset-0 bg-black/20" />
+        {/* Darker scrim in dark mode so the card doesn't glow against a bright photo. */}
+        <div className="absolute inset-0 bg-black/20 dark:bg-black/55" />
+      </div>
+
+      {/* Floated over the photo — the auth pages have no nav to host it. */}
+      <div className="absolute top-5 right-5 z-20">
+        <ThemeToggle className="bg-surface/85 text-strong border-hairline border backdrop-blur" />
       </div>
 
       <div className="absolute bottom-10 left-1/2 -translate-x-1/2 z-1 flex items-center gap-0.5">
@@ -62,7 +69,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
                 height={38}
                 className="lg:h-[41.84px] lg:w-[41.84px]"
               />
-              <span className="text-lg sm:text-xl lg:text-[32px] font-medium text-black">
+              <span className="text-strong text-lg font-medium sm:text-xl lg:text-[32px]">
                 Fetchit
               </span>
             </div>

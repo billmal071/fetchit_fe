@@ -39,7 +39,7 @@ export default function JobsPage() {
 
   return (
     <div className="mx-auto w-full max-w-[981px]">
-      <h1 className="font-heading text-xl leading-[1.4] font-bold text-black sm:text-2xl">
+      <h1 className="font-heading text-xl leading-[1.4] font-bold text-strong sm:text-2xl">
         Job Requests
       </h1>
 

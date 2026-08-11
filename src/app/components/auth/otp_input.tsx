@@ -67,7 +67,7 @@
 //           onFocus={() => setFocusedIndex(index)}
 //           onBlur={() => setFocusedIndex(null)}
 //           className={`w-10 h-12 sm:w-12 sm:h-14 text-center text-xl font-semibold transition-all ${
-//             focusedIndex === index ? "!border-[#6639CA] ring-1 !ring-[#6639CA]" : ""
+//             focusedIndex === index ? "!border-brand ring-1 !ring-brand" : ""
 //           }`}
 //         />
 //       ))}

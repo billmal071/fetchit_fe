@@ -143,31 +143,40 @@ export default function Footer() {
   };
 
   return (
-    <footer ref={footerRef} className="w-full bg-[#FFD101] py-8 text-black md:py-12 lg:py-16">
-      <div className="flex flex-row items-center justify-between gap-[33.85px] px-[21.61px] md:justify-center md:gap-[103px] md:px-[83px]">
-        <div ref={brandRef} className="flex flex-col gap-[6.51px] opacity-0 md:gap-[25px]">
-          <div className="flex items-center gap-1">
-            
-              <Image src="/F_logo.svg" alt="Fetchit logo" width={100} height={100} className='md:h-[54px] md:w-[54px] h-[14.06px] w-[14.06px]' />
-         
-            <span className="text-[9.38px] font-medium text-black md:text-[32px]">Fetchit</span>
+    <footer ref={footerRef} className="w-full bg-accent-yellow py-8 text-accent-yellow-foreground md:py-12 lg:py-16">
+      {/* Three tiers. It used to jump straight from a cramped phone layout to the
+          full desktop one at md, where a 543px newsletter + 100px social chips +
+          103px gaps overflow a 768px viewport. The desktop scale now starts at lg
+          and the footer stays stacked below it.
+          Phone type was also 5–9px, and the 26px chips had p-3 padding that left
+          roughly 2px for the icon — so only the chip was visible. */}
+      <div className="mx-auto flex max-w-screen-2xl flex-col items-start gap-8 px-6 md:gap-10 md:px-10 lg:flex-row lg:items-center lg:justify-center lg:gap-[103px] lg:px-[83px]">
+        <div ref={brandRef} className="flex flex-col gap-2 opacity-0 lg:gap-[25px]">
+          <div className="flex items-center gap-2">
+            <Image
+              src="/F_logo.svg"
+              alt="Fetchit logo"
+              width={100}
+              height={100}
+              className="h-8 w-8 md:h-10 md:w-10 lg:h-[54px] lg:w-[54px]"
+            />
+            <span className="text-accent-yellow-foreground text-xl font-medium md:text-2xl lg:text-[32px]">
+              Fetchit
+            </span>
           </div>
-          <p className="font-regular text-[6.51px] text-black md:text-[25px]">
+          <p className="font-regular text-accent-yellow-foreground text-sm md:text-base lg:text-[25px]">
             Everything You Need. Delivered.
           </p>
         </div>
 
         <div
           ref={newsletterRef}
-          className="flex w-[141.41px] flex-col gap-[7.8px] opacity-0 md:w-[543px] md:gap-[30px]"
+          className="flex w-full flex-col gap-3 opacity-0 lg:w-[543px] lg:gap-[30px]"
         >
-          <h3 className="text-[5.21px] font-medium text-black md:text-[20px]">
+          <h3 className="text-accent-yellow-foreground text-base font-medium md:text-lg lg:text-[20px]">
             Join Our Newsletter
           </h3>
-          <form
-            onSubmit={handleSubscribe}
-            className="relative flex gap-[3.91px] sm:flex-row sm:gap-[15px]"
-          >
+          <form onSubmit={handleSubscribe} className="relative flex gap-2 sm:gap-[15px]">
             <input
               type="email"
               placeholder="Enter your mail"
@@ -175,15 +184,15 @@ export default function Footer() {
               onChange={(e) => setEmail(e.target.value)}
               required
               disabled={isSubscribed}
-              className="h-[20.83px] w-[91.15px] rounded-full border-2 border-[#282828] bg-[#FBD93F]/80 px-4 py-2 text-sm text-black placeholder-gray-500 focus:ring-2 focus:ring-black focus:ring-offset-2 focus:ring-offset-yellow-400 focus:outline-none disabled:opacity-50 md:h-20 md:w-[350px]"
+              className="text-accent-yellow-foreground bg-accent-yellow-soft/80 h-12 min-w-0 flex-1 rounded-full border-2 border-black/25 px-4 py-2 text-sm placeholder-black/45 focus:ring-2 focus:ring-black focus:ring-offset-2 focus:ring-offset-yellow-400 focus:outline-none disabled:opacity-50 md:h-14 md:text-base lg:h-20 lg:w-[350px] lg:flex-none lg:text-lg"
             />
             {isSubscribed ? (
               <div
                 ref={successRef}
-                className="flex h-[20.83px] w-[46.35px] items-center justify-center gap-2 rounded-full bg-green-500 px-6 py-2 text-white md:h-20 md:w-[170px]"
+                className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-green-600 px-5 text-white md:h-14 lg:h-20 lg:w-[170px]"
               >
-                <Check size={20} className="h-3 w-3 md:h-6 md:w-6" />
-                <span className="hidden text-[25px] md:inline">Done!</span>
+                <Check className="h-5 w-5 lg:h-6 lg:w-6" />
+                <span className="text-sm md:text-base lg:text-[25px]">Done!</span>
               </div>
             ) : (
               <Button
@@ -192,7 +201,7 @@ export default function Footer() {
                 disabled={isSubmitting}
                 onMouseEnter={() => handleButtonHover(true)}
                 onMouseLeave={() => handleButtonHover(false)}
-                className="h-[20.83px] w-[46.35px] cursor-pointer !rounded-full !bg-black px-6 py-2 text-[6.51px] font-normal text-white transition-colors hover:!bg-gray-800 sm:w-auto md:h-20 md:w-[170px] md:text-[25px]"
+                className="h-12 shrink-0 cursor-pointer !rounded-full !bg-black px-5 text-sm font-normal text-white transition-colors hover:!bg-gray-800 md:h-14 md:text-base lg:h-20 lg:w-[170px] lg:text-[25px]"
               >
                 {isSubmitting ? 'Sending...' : 'Subscribe'}
               </Button>
@@ -200,9 +209,10 @@ export default function Footer() {
           </form>
         </div>
 
+        {/* A row on phones, back to the design's vertical stack from md. */}
         <div
           ref={socialsRef}
-          className="flex flex-col justify-start gap-[5.21px] md:justify-end md:gap-5"
+          className="flex flex-row gap-3 self-start md:gap-4 lg:flex-col lg:justify-end lg:gap-5 lg:self-auto"
         >
           <a
             href="https://twitter.com"
@@ -210,10 +220,16 @@ export default function Footer() {
             rel="noopener noreferrer"
             onMouseEnter={(e) => handleSocialHover(e, true)}
             onMouseLeave={(e) => handleSocialHover(e, false)}
-            className="flex h-[26.04px] w-[26.04px] cursor-pointer items-center justify-center rounded bg-white p-3 text-black opacity-0 hover:bg-gray-100 md:h-[100px] md:w-[100px] md:rounded-2xl"
+            className="text-accent-yellow-foreground flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-white opacity-0 hover:bg-gray-100 md:h-14 md:w-14 lg:h-[100px] lg:w-[100px] lg:rounded-2xl"
             aria-label="X (Twitter)"
           >
-            <Image src="/socials.svg" alt="Fetchit" width={100} height={100} className='md:h-10 md:w-10 h-[10.42px] w-[10.42px]' />
+            <Image
+              src="/socials.svg"
+              alt=""
+              width={100}
+              height={100}
+              className="h-6 w-6 md:h-7 md:w-7 lg:h-10 lg:w-10"
+            />
           </a>
           <a
             href="https://whatsapp.com"
@@ -221,10 +237,16 @@ export default function Footer() {
             rel="noopener noreferrer"
             onMouseEnter={(e) => handleSocialHover(e, true)}
             onMouseLeave={(e) => handleSocialHover(e, false)}
-            className="flex h-[26.04px] w-[26.04px] cursor-pointer items-center justify-center rounded bg-white p-3 text-black opacity-0 hover:bg-gray-100 md:h-[100px] md:w-[100px] md:rounded-2xl"
+            className="text-accent-yellow-foreground flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-white opacity-0 hover:bg-gray-100 md:h-14 md:w-14 lg:h-[100px] lg:w-[100px] lg:rounded-2xl"
             aria-label="WhatsApp"
           >
-            <Image src="/socials1.svg" alt="Fetchit" width={100} height={100} className='md:h-10 md:w-10 h-[10.42px] w-[10.42px]' />
+            <Image
+              src="/socials1.svg"
+              alt=""
+              width={100}
+              height={100}
+              className="h-6 w-6 md:h-7 md:w-7 lg:h-10 lg:w-10"
+            />
           </a>
           <a
             href="https://instagram.com"
@@ -232,10 +254,16 @@ export default function Footer() {
             rel="noopener noreferrer"
             onMouseEnter={(e) => handleSocialHover(e, true)}
             onMouseLeave={(e) => handleSocialHover(e, false)}
-            className="flex h-[26.04px] w-[26.04px] cursor-pointer items-center justify-center rounded bg-white p-3 text-black opacity-0 hover:bg-gray-100 md:h-[100px] md:w-[100px] md:rounded-2xl"
+            className="text-accent-yellow-foreground flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-white opacity-0 hover:bg-gray-100 md:h-14 md:w-14 lg:h-[100px] lg:w-[100px] lg:rounded-2xl"
             aria-label="Instagram"
           >
-            <Image src="/socials2.svg" alt="Fetchit" width={100} height={100} className='md:h-10 md:w-10 h-[10.42px] w-[10.42px]' />
+            <Image
+              src="/socials2.svg"
+              alt=""
+              width={100}
+              height={100}
+              className="h-6 w-6 md:h-7 md:w-7 lg:h-10 lg:w-10"
+            />
           </a>
         </div>
       </div>

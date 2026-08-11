@@ -30,9 +30,9 @@ export function RequestDetailModal({
 
   return (
     <div className="fixed inset-0 bg-opacity-40 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white rounded-lg shadow-lg max-w-2xl w-full my-8">
+      <div className="bg-surface rounded-lg shadow-lg max-w-2xl w-full my-8">
         {/* Header with Back Button */}
-        <div className="border-b border-gray-200 p-6">
+        <div className="border-b border-hairline p-6">
           <Button
             variant="ghost"
             onClick={onBack}
@@ -53,9 +53,9 @@ export function RequestDetailModal({
                 <AvatarFallback>{initials}</AvatarFallback>
               </Avatar>
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">{user.name}</h2>
-                <p className="text-sm text-gray-800 mb-2">Service requested: <span className="font-medium text-gray-900">{user.role}</span></p>
-                <div className="flex items-center text-xs text-gray-500">
+                <h2 className="text-2xl font-bold text-strong">{user.name}</h2>
+                <p className="text-sm text-strong mb-2">Service requested: <span className="font-medium text-strong">{user.role}</span></p>
+                <div className="flex items-center text-xs text-subtle">
                   <span>{user.location}</span>
                   <span className="mx-2">•</span>
                   <span>{new Date(request.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit' })}</span>
@@ -74,13 +74,13 @@ export function RequestDetailModal({
               <Button
                 variant="outline"
                 onClick={onDecline}
-                className="bg-gray-100 border-none hover:bg-gray-200 text-gray-900 px-6"
+                className="bg-surface-muted border-none hover:bg-surface-muted text-strong px-6"
               >
                 Decline
               </Button>
               <Button
                 onClick={onAccept}
-                className="bg-purple-600 hover:bg-purple-700 text-white px-6"
+                className="bg-brand hover:bg-brand-hover text-white px-6"
               >
                 Accept
               </Button>
@@ -89,9 +89,9 @@ export function RequestDetailModal({
 
           {/* Job Description Section */}
           <div>
-            <h3 className="font-semibold text-sm text-gray-900 mb-3">Job Description</h3>
-            <div className="bg-purple-50 rounded-xl p-4">
-              <p className="text-gray-700 leading-relaxed text-sm">
+            <h3 className="font-semibold text-sm text-strong mb-3">Job Description</h3>
+            <div className="bg-brand/10 rounded-xl p-4">
+              <p className="text-body leading-relaxed text-sm">
                 {jobDescription}
               </p>
             </div>
@@ -99,9 +99,9 @@ export function RequestDetailModal({
 
           {/* Estimated Budget Section */}
           <div>
-            <h3 className="font-semibold text-sm text-gray-900 mb-3">Estimated Budget</h3>
-            <div className="bg-purple-50 rounded-xl p-4">
-              <p className="text-gray-700 text-sm font-semibold">
+            <h3 className="font-semibold text-sm text-strong mb-3">Estimated Budget</h3>
+            <div className="bg-brand/10 rounded-xl p-4">
+              <p className="text-body text-sm font-semibold">
                 ₦{estimatedBudget.min.toLocaleString()} - ₦{estimatedBudget.max.toLocaleString()}
               </p>
             </div>
@@ -109,13 +109,13 @@ export function RequestDetailModal({
 
           {/* Images Section */}
           <div>
-            <h3 className="font-semibold text-sm text-gray-900 mb-3">Images</h3>
-            <div className="bg-purple-50 rounded-xl p-4 flex gap-3">
+            <h3 className="font-semibold text-sm text-strong mb-3">Images</h3>
+            <div className="bg-brand/10 rounded-xl p-4 flex gap-3">
               {images.map((image, index) => (
                 <button
                   key={index}
                   onClick={() => setSelectedImageIndex(index)}
-                  className="aspect-square w-24 rounded-lg overflow-hidden bg-gray-100 relative hover:opacity-90 transition-opacity"
+                  className="aspect-square w-24 rounded-lg overflow-hidden bg-surface-muted relative hover:opacity-90 transition-opacity"
                 >
                   <Image
                     src={image}

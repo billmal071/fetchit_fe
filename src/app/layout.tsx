@@ -35,7 +35,7 @@ export const metadata: Metadata = {
   description: "Everything you need delivered",
 };
 
-import { Toaster } from 'sonner';
+import { Toaster } from '@/components/ui/sonner';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import { ThemeProvider } from 'next-themes';
 
@@ -51,10 +51,19 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="antialiased">
-        <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
+        {/* Light is the default; the toggle in the navbar / top nav flips to
+            dark and next-themes persists the choice. disableTransitionOnChange
+            stops every transition on the page from firing at once mid-swap. */}
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="light"
+          enableSystem={false}
+          disableTransitionOnChange
+        >
           <NuqsAdapter>{children}</NuqsAdapter>
+          {/* Inside the provider so the toasts follow the active theme. */}
+          <Toaster />
         </ThemeProvider>
-        <Toaster />
       </body>
     </html>
   );

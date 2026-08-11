@@ -157,11 +157,11 @@ function PersonalDetailsForm() {
   const daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
   return (
-    <div className="min-h-screen bg-white flex flex-col">
+    <div className="min-h-screen bg-surface flex flex-col">
       {/* Header */}
-      <header className="w-full bg-white px-8 py-4 border-b border-gray-100 flex items-center justify-between">
+      <header className="w-full bg-surface px-8 py-4 border-b border-hairline flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 bg-black rounded items-center justify-center">
+          <div className="flex h-8 w-8 bg-brand rounded items-center justify-center">
             <span className="text-white font-bold text-xl leading-none italic">f</span>
           </div>
           <span className="text-xl font-bold tracking-tight">Fetchit</span>
@@ -169,7 +169,7 @@ function PersonalDetailsForm() {
         <Button 
           variant="outline" 
           onClick={handleSkip} 
-          className="rounded-full px-6 text-purple-600 bg-purple-50 border-purple-100 hover:bg-purple-100"
+          className="rounded-full px-6 text-brand bg-brand/10 border-brand/20 hover:bg-brand/15"
         >
           Skip
         </Button>
@@ -180,20 +180,20 @@ function PersonalDetailsForm() {
         
         {/* Progress bar tabs */}
         <div className="flex gap-4 mb-10 w-full max-w-2xl">
-          <div className={`h-1.5 flex-1 rounded-full ${currentStep >= 1 ? 'bg-purple-600' : 'bg-gray-200'}`} />
-          <div className={`h-1.5 flex-1 rounded-full ${currentStep >= 2 ? 'bg-purple-600' : 'bg-gray-200'}`} />
-          <div className={`h-1.5 flex-1 rounded-full ${currentStep >= 3 ? 'bg-purple-600' : 'bg-gray-200'}`} />
+          <div className={`h-1.5 flex-1 rounded-full ${currentStep >= 1 ? 'bg-brand' : 'bg-surface-muted'}`} />
+          <div className={`h-1.5 flex-1 rounded-full ${currentStep >= 2 ? 'bg-brand' : 'bg-surface-muted'}`} />
+          <div className={`h-1.5 flex-1 rounded-full ${currentStep >= 3 ? 'bg-brand' : 'bg-surface-muted'}`} />
         </div>
 
         <div className="mb-8">
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">
+          <h1 className="text-2xl font-bold text-strong mb-2">
             Step {currentStep} - {
               currentStep === 1 ? 'Personal Details' : 
               currentStep === 2 ? 'Verification & Proof' : 
               'Services & Pricing'
             }
           </h1>
-          <p className="text-gray-500 text-sm">
+          <p className="text-subtle text-sm">
             {currentStep === 1 ? 'Set your profile' :
              currentStep === 2 ? 'Verify your identity' : 
              'Set your service details'}
@@ -206,61 +206,61 @@ function PersonalDetailsForm() {
             <>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
                 <div className="space-y-2">
-                  <Label htmlFor="fullName" className="text-sm font-medium text-gray-700">Full Name</Label>
+                  <Label htmlFor="fullName" className="text-sm font-medium text-body">Full Name</Label>
                   <div className="relative">
                     <Input id="fullName" value={formData.fullName} onChange={e => handleInputChange('fullName', e.target.value)} required />
-                    <User className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                    <User className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-subtle" />
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="phone" className="text-sm font-medium text-gray-700">Phone Number</Label>
+                  <Label htmlFor="phone" className="text-sm font-medium text-body">Phone Number</Label>
                   <div className="relative">
                     <Input id="phone" type="tel" value={formData.phone} onChange={e => handleInputChange('phone', e.target.value)} required />
-                    <Phone className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                    <Phone className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-subtle" />
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="location" className="text-sm font-medium text-gray-700">Set Your Location</Label>
+                  <Label htmlFor="location" className="text-sm font-medium text-body">Set Your Location</Label>
                   <div className="relative">
-                    <select id="location" value={formData.location} onChange={e => handleInputChange('location', e.target.value)} required className="w-full pl-4 pr-10 h-10 bg-white rounded-md border border-input focus:outline-none focus:ring-2 focus:ring-ring text-sm h-10">
+                    <select id="location" value={formData.location} onChange={e => handleInputChange('location', e.target.value)} required className="w-full pl-4 pr-10 h-10 bg-surface rounded-md border border-input focus:outline-none focus:ring-2 focus:ring-ring text-sm h-10">
                       <option value="" disabled>Select State</option>
                       <option value="lagos">Lagos State</option>
                       <option value="ogun">Ogun State</option>
                       <option value="abuja">Abuja (FCT)</option>
                     </select>
-                    <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
+                    <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-subtle pointer-events-none" />
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="address" className="text-sm font-medium text-gray-700">Home Address</Label>
+                  <Label htmlFor="address" className="text-sm font-medium text-body">Home Address</Label>
                   <div className="relative">
                     <Input id="address" value={formData.address} onChange={e => handleInputChange('address', e.target.value)} required />
-                    <Home className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                    <Home className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-subtle" />
                   </div>
-                  <p className="text-[10px] text-red-500">This is for admin records only*</p>
+                  <p className="text-[10px] text-destructive">This is for admin records only*</p>
                 </div>
               </div>
 
               <div className="flex items-center mt-6">
-                <div className="relative w-24 h-24 rounded-full border-2 border-dashed border-gray-300 flex items-center justify-center bg-gray-50 cursor-pointer overflow-hidden group hover:border-purple-400 transition-colors" onClick={handleImageClick}>
+                <div className="relative w-24 h-24 rounded-full border-2 border-dashed border-hairline flex items-center justify-center bg-surface-subtle cursor-pointer overflow-hidden group hover:border-brand/60 transition-colors" onClick={handleImageClick}>
                   {imagePreview ? (
                     <img src={imagePreview} alt="Profile Preview" className="w-full h-full object-cover" />
                   ) : (
-                    <div className="text-gray-400 group-hover:text-purple-500 transition-colors">
+                    <div className="text-subtle group-hover:text-brand transition-colors">
                       <User className="w-10 h-10" />
                     </div>
                   )}
-                  <div className="absolute right-0 bottom-0 bg-white rounded-full p-1 border border-gray-200 shadow-sm translate-x-1/4 translate-y-1/4">
-                    <div className="bg-gray-100 rounded-full p-1"><Camera className="w-4 h-4 text-gray-600" /></div>
+                  <div className="absolute right-0 bottom-0 bg-surface rounded-full p-1 border border-hairline shadow-sm translate-x-1/4 translate-y-1/4">
+                    <div className="bg-surface-muted rounded-full p-1"><Camera className="w-4 h-4 text-body" /></div>
                   </div>
                 </div>
                 <input type="file" ref={fileInputRef} onChange={handleImageChange} accept="image/*" className="hidden" />
                 <div className="ml-6">
-                  <h3 className="text-sm font-medium text-gray-900 mb-1">Upload profile picture</h3>
-                  <p className="text-xs text-red-500">Use a clear face photo. This helps customers trust you.</p>
+                  <h3 className="text-sm font-medium text-strong mb-1">Upload profile picture</h3>
+                  <p className="text-xs text-destructive">Use a clear face photo. This helps customers trust you.</p>
                 </div>
               </div>
             </>
@@ -270,24 +270,24 @@ function PersonalDetailsForm() {
           {currentStep === 2 && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
               <div className="space-y-2">
-                <Label htmlFor="nin" className="text-sm font-medium text-gray-700">National Identity Number (NIN)</Label>
+                <Label htmlFor="nin" className="text-sm font-medium text-body">National Identity Number (NIN)</Label>
                 <Input id="nin" placeholder="e.g 0432444444" value={formData.nin} onChange={e => handleInputChange('nin', e.target.value)} required />
               </div>
 
               <div className="space-y-2">
-                <Label className="text-sm font-medium text-gray-700">Upload Certificate or Proof of Work</Label>
+                <Label className="text-sm font-medium text-body">Upload Certificate or Proof of Work</Label>
                 <div className="relative w-full">
-                  <div onClick={() => certInputRef.current?.click()} className="flex items-center justify-center w-full h-10 px-4 transition bg-white border border-gray-300 border-dashed rounded-md appearance-none cursor-pointer hover:border-purple-400 focus:outline-none">
+                  <div onClick={() => certInputRef.current?.click()} className="flex items-center justify-center w-full h-10 px-4 transition bg-surface border border-hairline border-dashed rounded-md appearance-none cursor-pointer hover:border-brand/60 focus:outline-none">
                     <span className="flex items-center space-x-2">
-                      <Upload className="w-4 h-4 text-gray-600" />
-                      <span className="font-medium text-gray-600 text-sm">
+                      <Upload className="w-4 h-4 text-body" />
+                      <span className="font-medium text-body text-sm">
                         {certFileName ? certFileName : 'Upload'}
                       </span>
                     </span>
                   </div>
                   <input type="file" ref={certInputRef} onChange={handleCertChange} className="hidden" accept=".pdf,image/*" />
                 </div>
-                <p className="text-[10px] text-red-500">e.g apprenticeship letter, training certificate, past job photo.</p>
+                <p className="text-[10px] text-destructive">e.g apprenticeship letter, training certificate, past job photo.</p>
               </div>
             </div>
           )}
@@ -297,35 +297,35 @@ function PersonalDetailsForm() {
             <div className="space-y-8">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
                 <div className="space-y-2">
-                  <Label htmlFor="serviceType" className="text-sm font-medium text-gray-700">Select Service</Label>
+                  <Label htmlFor="serviceType" className="text-sm font-medium text-body">Select Service</Label>
                   <div className="relative">
-                    <select id="serviceType" value={formData.serviceType} onChange={e => handleInputChange('serviceType', e.target.value)} required className="w-full pl-4 pr-10 h-10 bg-white rounded-md border border-input focus:outline-none focus:ring-2 focus:ring-ring text-sm text-gray-500">
+                    <select id="serviceType" value={formData.serviceType} onChange={e => handleInputChange('serviceType', e.target.value)} required className="w-full pl-4 pr-10 h-10 bg-surface rounded-md border border-input focus:outline-none focus:ring-2 focus:ring-ring text-sm text-subtle">
                       <option value="" disabled>Select Service type</option>
                       <option value="plumbing">Plumbing</option>
                       <option value="electrical">Electrical</option>
                       <option value="cleaning">Cleaning</option>
                       <option value="carpentry">Carpentry</option>
                     </select>
-                    <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                    <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-subtle pointer-events-none" />
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="priceSetting" className="text-sm font-medium text-gray-700">Price Setting</Label>
+                  <Label htmlFor="priceSetting" className="text-sm font-medium text-body">Price Setting</Label>
                   <div className="relative">
-                    <select id="priceSetting" value={formData.priceSetting} onChange={e => handleInputChange('priceSetting', e.target.value)} required className="w-full pl-4 pr-10 h-10 bg-white rounded-md border border-input focus:outline-none focus:ring-2 focus:ring-ring text-sm text-gray-500">
+                    <select id="priceSetting" value={formData.priceSetting} onChange={e => handleInputChange('priceSetting', e.target.value)} required className="w-full pl-4 pr-10 h-10 bg-surface rounded-md border border-input focus:outline-none focus:ring-2 focus:ring-ring text-sm text-subtle">
                       <option value="" disabled>Select Price Setting</option>
                       <option value="job">Price Per Job</option>
                       <option value="hour">Price Per Hour</option>
                       <option value="negotiable">Negotiable</option>
                     </select>
-                    <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                    <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-subtle pointer-events-none" />
                   </div>
                 </div>
               </div>
 
               <div className="space-y-3">
-                <Label className="text-sm font-medium text-gray-700">Availability Time</Label>
+                <Label className="text-sm font-medium text-body">Availability Time</Label>
                 <div className="flex flex-wrap gap-3">
                   {daysOfWeek.map(day => {
                     const isActive = formData.availability.includes(day);
@@ -334,7 +334,7 @@ function PersonalDetailsForm() {
                         key={day}
                         type="button"
                         onClick={() => toggleDay(day)}
-                        className={`px-4 py-1.5 rounded-full text-sm transition-colors ${isActive ? 'bg-purple-500 text-white' : 'bg-purple-200 text-purple-800 hover:bg-purple-300'}`}
+                        className={`px-4 py-1.5 rounded-full text-sm transition-colors ${isActive ? 'bg-brand text-white' : 'bg-brand/25 text-brand hover:bg-brand/40'}`}
                       >
                         {day}
                       </button>
@@ -349,10 +349,10 @@ function PersonalDetailsForm() {
                   id="terms" 
                   checked={formData.agreedToTerms}
                   onChange={e => handleInputChange('agreedToTerms', e.target.checked)}
-                  className="mt-1 h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-600"
+                  className="mt-1 h-4 w-4 rounded border-hairline text-brand focus:ring-brand"
                 />
-                <label htmlFor="terms" className="text-xs text-gray-700 leading-tight">
-                  I understand that all information provided is accurate and I agree to Fetchit&apos;s <span className="text-purple-600">Terms & Conditions</span>.
+                <label htmlFor="terms" className="text-xs text-body leading-tight">
+                  I understand that all information provided is accurate and I agree to Fetchit&apos;s <span className="text-brand">Terms & Conditions</span>.
                 </label>
               </div>
             </div>
@@ -364,7 +364,7 @@ function PersonalDetailsForm() {
                 type="button"
                 variant="outline"
                 onClick={() => setCurrentStep(prev => prev - 1)}
-                className="px-8 py-5 border-gray-300 text-gray-700 hover:bg-gray-50 rounded-md transition-colors"
+                className="px-8 py-5 border-hairline text-body hover:bg-surface-subtle rounded-md transition-colors"
               >
                 Back
               </Button>
@@ -374,7 +374,7 @@ function PersonalDetailsForm() {
             <Button 
               type="submit" 
               disabled={isSubmitting || (currentStep === 3 && !formData.agreedToTerms)}
-              className="px-10 py-5 bg-purple-500 hover:bg-purple-600 text-white rounded-md transition-colors shadow-sm min-w-[140px]"
+              className="px-10 py-5 bg-brand hover:bg-brand text-white rounded-md transition-colors shadow-sm min-w-[140px]"
             >
               {isSubmitting ? 'Submitting...' : currentStep === 3 ? 'Submit' : 'Continue'}
             </Button>
@@ -388,8 +388,8 @@ function PersonalDetailsForm() {
 export default function PersonalDetailsPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
+      <div className="min-h-screen bg-surface-subtle flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-brand"></div>
       </div>
     }>
       <PersonalDetailsForm />

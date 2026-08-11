@@ -37,26 +37,26 @@ export function SettingsShell() {
   return (
     <div
       className={cn(
-        'flex w-full flex-col gap-4 rounded-3xl bg-[#FCFDFC] p-4 sm:gap-6 sm:p-6',
+        'flex w-full flex-col gap-4 rounded-3xl bg-surface-subtle p-4 sm:gap-6 sm:p-6',
         'shadow-[0px_4px_3px_rgba(16,24,40,0.1),0px_10px_7.5px_rgba(16,24,40,0.1)]'
       )}
     >
       {/* Title + breadcrumb */}
       <div className="flex w-full flex-col justify-center gap-1">
-        <h1 className="font-heading text-xl leading-[1.4] font-bold text-[#010101] sm:text-2xl">
+        <h1 className="font-heading text-xl leading-[1.4] font-bold text-strong sm:text-2xl">
           Settings
         </h1>
         <nav aria-label="Breadcrumb" className="px-2 sm:px-4">
           <ol className="flex flex-wrap items-center gap-2">
-            <li className="font-label text-xs leading-[1.6] text-[#8F8F8F]">Settings</li>
-            <ChevronRight className="h-3 w-3 shrink-0 text-[#8F8F8F]" aria-hidden />
-            <li className="font-label text-xs leading-[1.6] text-[#8F8F8F]">
+            <li className="font-label text-xs leading-[1.6] text-subtle">Settings</li>
+            <ChevronRight className="h-3 w-3 shrink-0 text-subtle" aria-hidden />
+            <li className="font-label text-xs leading-[1.6] text-subtle">
               {activeTab.crumbs[0]}
             </li>
-            <ChevronRight className="h-3 w-3 shrink-0 text-[#8F8F8F]" aria-hidden />
+            <ChevronRight className="h-3 w-3 shrink-0 text-subtle" aria-hidden />
             <li
               aria-current="page"
-              className="font-label text-xs leading-[1.6] text-[#8F8F8F]"
+              className="font-label text-xs leading-[1.6] text-subtle"
             >
               {activeTab.crumbs[1]}
             </li>
@@ -68,7 +68,7 @@ export function SettingsShell() {
       <div className="flex w-full flex-col items-start gap-6 lg:flex-row lg:gap-8">
         <div
           className={cn(
-            'flex w-full shrink-0 flex-col gap-6 rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] px-4 py-4 sm:py-6 lg:w-[400px]',
+            'flex w-full shrink-0 flex-col gap-6 rounded-2xl border border-hairline bg-surface-subtle px-4 py-4 sm:py-6 lg:w-[400px]',
             'shadow-[0px_4px_3px_rgba(16,24,40,0.1),0px_10px_7.5px_rgba(16,24,40,0.1)]'
           )}
         >
@@ -84,10 +84,10 @@ export function SettingsShell() {
                   aria-current={isActive ? 'page' : undefined}
                   className={cn(
                     'font-ui shrink-0 rounded-xl border border-transparent px-4 py-3 text-left text-base font-medium whitespace-nowrap transition-colors sm:py-4 lg:w-full lg:shrink lg:text-xl lg:whitespace-normal',
-                    'focus-visible:ring-2 focus-visible:ring-[#6639CA] focus-visible:outline-none',
+                    'focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none',
                     isActive
-                      ? 'border-b-4 border-b-[#6639CA] bg-[#6639CA]/10 text-[#404040] lg:border-b lg:border-b-transparent lg:border-r-4 lg:border-r-[#6639CA]'
-                      : 'border-[#E5E5E5] bg-[#EFEFEF] text-[#8F8F8F] hover:bg-[#E8E8E8]'
+                      ? 'border-b-4 border-b-[#6639CA] bg-brand/10 text-body lg:border-b lg:border-b-transparent lg:border-r-4 lg:border-r-[#6639CA]'
+                      : 'border-hairline bg-surface-muted text-subtle hover:bg-surface-muted'
                   )}
                 >
                   {item.label}
@@ -102,7 +102,7 @@ export function SettingsShell() {
 
         <div
           className={cn(
-            'flex w-full min-w-0 flex-1 flex-col gap-6 rounded-3xl border-x border-t border-[#E5E5E5] bg-[#FAFAFA] p-4 sm:gap-7 sm:p-6',
+            'flex w-full min-w-0 flex-1 flex-col gap-6 rounded-3xl border-x border-t border-hairline bg-surface-subtle p-4 sm:gap-7 sm:p-6',
             'shadow-[0px_1px_1px_rgba(16,24,40,0.1),0px_1px_1.5px_rgba(16,24,40,0.1)]'
           )}
         >
@@ -145,14 +145,14 @@ function SettingsFooter({ className }: { className?: string }) {
         {FOOTER_LINKS.map((link) => (
           <li
             key={link}
-            className="font-ui flex items-center gap-1.5 text-sm leading-[1.6] text-[#8F8F8F]"
+            className="font-ui flex items-center gap-1.5 text-sm leading-[1.6] text-subtle"
           >
-            <span aria-hidden className="text-[#8F8F8F]">
+            <span aria-hidden className="text-subtle">
               &bull;
             </span>
             <button
               type="button"
-              className="transition-colors hover:text-[#404040] focus-visible:ring-2 focus-visible:ring-[#6639CA] focus-visible:outline-none"
+              className="transition-colors hover:text-body focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"
             >
               {link}
             </button>
@@ -163,7 +163,7 @@ function SettingsFooter({ className }: { className?: string }) {
       <button
         type="button"
         onClick={handleLogout}
-        className="font-ui w-full rounded-lg py-2 text-center text-lg leading-[1.4] font-medium text-[#C90000] transition-colors hover:bg-[#C90000]/5 focus-visible:ring-2 focus-visible:ring-[#C90000] focus-visible:outline-none lg:text-xl"
+        className="font-ui w-full rounded-lg py-2 text-center text-lg leading-[1.4] font-medium text-destructive transition-colors hover:bg-destructive/5 focus-visible:ring-2 focus-visible:ring-destructive focus-visible:outline-none lg:text-xl"
       >
         Logout
       </button>
@@ -175,7 +175,7 @@ function SettingsFooter({ className }: { className?: string }) {
 function PlaceholderTab({ title }: { title: string }) {
   return (
     <SettingsCard title={title} radius="lg">
-      <p className="font-label text-[13px] leading-[1.6] text-[#8F8F8F]">
+      <p className="font-label text-[13px] leading-[1.6] text-subtle">
         This section is coming soon.
       </p>
     </SettingsCard>

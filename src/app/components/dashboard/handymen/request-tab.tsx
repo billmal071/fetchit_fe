@@ -18,7 +18,7 @@ export function RequestTabs({ activeTab, onTabChange }: RequestTabsProps) {
 
   return (
     <div className="flex flex-col">
-      <div className="flex gap-8 border-b border-gray-200">
+      <div className="border-hairline flex gap-8 border-b">
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
 
@@ -27,16 +27,16 @@ export function RequestTabs({ activeTab, onTabChange }: RequestTabsProps) {
               key={tab.id}
               onClick={() => onTabChange(tab.id)}
               className={cn(
-                'relative py-4 px-1 text-[20px] transition-all duration-200',
-                isActive
-                  ? 'text-black font-semibold'
-                  : 'text-black hover:text-gray-900'
+                'relative px-1 py-4 text-[20px] transition-all duration-200',
+                isActive ? 'text-strong font-semibold' : 'text-subtle hover:text-strong'
               )}
             >
               {tab.label}
 
               {isActive && (
-                <span className="absolute bottom-0 left-0 w-full h-[4px] bg-black rounded-t-md" />
+                // Follows the text ramp so the indicator stays visible against a
+                // dark page instead of being black on near-black.
+                <span className="bg-strong absolute bottom-0 left-0 h-[4px] w-full rounded-t-md" />
               )}
             </button>
           );

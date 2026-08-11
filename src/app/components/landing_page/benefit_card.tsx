@@ -17,7 +17,10 @@ export default function BenefitCard({
 }: BenefitCardProps) {
   return (
     <CardContainer containerClassName="py-0">
-      <CardBody className="flex h-[280px] w-[280px] flex-col justify-between rounded-2xl bg-black px-5 py-5 lg:px-[30px] lg:py-[43px] shadow-lg lg:h-[400px] lg:w-[400px] group">
+      {/* Deliberately a dark card in both themes. In dark mode it lifts to the
+          raised surface and gains a hairline, so it separates from the page
+          instead of merging into it as pure black would. */}
+      <CardBody className="group dark:bg-surface-raised dark:border-hairline flex h-[280px] w-[280px] flex-col justify-between rounded-2xl bg-black px-5 py-5 shadow-lg dark:border lg:h-[400px] lg:w-[400px] lg:px-[30px] lg:py-[43px]">
         {/* Top Row */}
         <div className="flex items-start justify-between">
           <div className="gap[11.3px] lg:gap-4">
@@ -33,7 +36,7 @@ export default function BenefitCard({
 
           {/* Small Arrow */}
           <CardItem translateZ={40} className="flex-shrink-0">
-            <span className="flex h-[30px] w-[30px] items-center justify-center rounded-md bg-[#6B46C1] text-xs text-white transition-transform duration-200 group-hover:scale-110">
+            <span className="flex h-[30px] w-[30px] items-center justify-center rounded-md bg-brand text-xs text-white transition-transform duration-200 group-hover:scale-110">
               ↗
             </span>
           </CardItem>
@@ -46,7 +49,7 @@ export default function BenefitCard({
         {/* Icon Box */}
         <CardItem translateZ={50} className="w-full flex justify-center">
           <div
-            className={`flex h-[129.5px] w-[238px] items-center justify-center rounded-xl lg:h-[185px] lg:w-[340px] transition-shadow duration-200 group-hover:shadow-xl ${iconBg === 'white' ? 'bg-white' : 'bg-[#6B46C1]'}`}
+            className={`flex h-[129.5px] w-[238px] items-center justify-center rounded-xl lg:h-[185px] lg:w-[340px] transition-shadow duration-200 group-hover:shadow-xl ${iconBg === 'white' ? 'bg-white' : 'bg-brand'}`}
           >
             <div className="flex h-14 w-20 items-center justify-center lg:h-14 lg:w-20">{icon}</div>
           </div>

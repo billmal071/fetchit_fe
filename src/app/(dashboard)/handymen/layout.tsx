@@ -14,7 +14,7 @@ export default function DashboardLayout({
 
   if (isChatPage) {
     return (
-      <div className="flex h-screen overflow-hidden bg-white">
+      <div className="flex h-screen overflow-hidden bg-surface">
         <Sidebar />
         <div className="flex-1 overflow-hidden min-w-0">
           {children}
@@ -24,7 +24,7 @@ export default function DashboardLayout({
   }
 
   return (
-    <div className="flex h-screen bg-[#FAF7FF] md:bg-gray-50 overflow-hidden">
+    <div className="flex h-screen bg-brand-tint md:bg-surface-subtle overflow-hidden">
       <Sidebar />
       <div className="flex-1 flex flex-col overflow-hidden relative">
         <TopNav />

@@ -107,10 +107,10 @@ function OtpVerificationContent() {
   return (
     <div className="space-y-5">
       <div className="space-y-2 md:mb-12">
-        <h1 className="mb-4 text-xl font-semibold text-gray-900">{getTitle()}</h1>
+        <h1 className="mb-4 text-xl font-semibold text-strong">{getTitle()}</h1>
 
-        <p className="text-sm text-gray-500">
-          {getDescription()} <span className="text-sm text-gray-500">{email}</span>
+        <p className="text-sm text-subtle">
+          {getDescription()} <span className="text-sm text-subtle">{email}</span>
         </p>
       </div>
 
@@ -134,7 +134,7 @@ function OtpVerificationContent() {
         {type === 'password' && otpVerified && (
           <>
             <div className="space-y-2">
-              <Label htmlFor="newPassword" className="text-sm text-black">
+              <Label htmlFor="newPassword" className="text-sm text-strong">
                 New Password
               </Label>
               <div className="relative">
@@ -162,7 +162,7 @@ function OtpVerificationContent() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="confirmPassword" className="text-sm text-black">
+              <Label htmlFor="confirmPassword" className="text-sm text-strong">
                 Confirm Password
               </Label>
               <div className="relative">
@@ -191,7 +191,7 @@ function OtpVerificationContent() {
                 </button>
               </div>
               {passwordMismatch && (
-                <p className="text-sm text-red-500">Passwords do not match</p>
+                <p className="text-sm text-destructive">Passwords do not match</p>
               )}
             </div>
 
@@ -207,9 +207,9 @@ function OtpVerificationContent() {
       </form>
 
       {!otpVerified && (
-        <p className="text-center text-sm text-gray-600">
+        <p className="text-center text-sm text-body">
           Didn&apos;t receive the code?{' '}
-          <button onClick={handleResend} className="font-medium text-[#FFD101] hover:underline">
+          <button onClick={handleResend} className="font-medium text-accent-yellow hover:underline">
             Resend
           </button>
         </p>

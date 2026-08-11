@@ -7,74 +7,133 @@ html, body {
 }
 
 @custom-variant dark (&:is(.dark *));
+
+/* ---------------------------------------------------------------------------
+   Theme tokens
+   Light is the source of truth for the brand look; .dark re-points the same
+   token names at a purple-tinted dark palette (rather than neutral grey) so
+   the brand still reads in dark mode. Every colour that differs between modes
+   belongs here — components should reach for a token, or a `dark:` variant,
+   never a bare hex that only works in one mode.
+--------------------------------------------------------------------------- */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklab(48.779% 0.07408 -0.1958);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  color-scheme: light;
+
+  /* Brand — purple stays purple in both modes, lightened in dark so it keeps
+     contrast against a dark surface. */
+  --brand: #6639ca;
+  --brand-hover: #5730ae;
+  --brand-foreground: #ffffff;
+  /* Soft purple wash used by the navbar and mobile dashboard shell. */
+  --brand-tint: #faf7ff;
+  --brand-tint-strong: #ede5ff;
+  /* Yellow is a fixed brand accent (footer, hero highlight) and reads on a
+     dark page as-is, so it only shifts slightly. */
+  --accent-yellow: #ffd101;
+  --accent-yellow-soft: #fbd93f;
+  --accent-yellow-foreground: #101010;
+
+  /* Surfaces, lightest to most raised. */
+  --surface: #ffffff;
+  --surface-subtle: #f8f8f8;
+  --surface-muted: #f3f3f6;
+  --surface-raised: #ffffff;
+  --hairline: #e5e5e5;
+
+  /* Text ramp. */
+  --text-strong: #101010;
+  --text-body: #404040;
+  --text-muted: #8f8f8f;
+
+  --background: #ffffff;
+  --foreground: #171717;
+  --card: #ffffff;
+  --card-foreground: #171717;
+  --popover: #ffffff;
+  --popover-foreground: #171717;
+  --primary: #6639ca;
+  --primary-foreground: #ffffff;
+  --secondary: #f7f7f8;
+  --secondary-foreground: #2b2b2b;
+  --muted: #f7f7f8;
+  --muted-foreground: #737373;
+  --accent: #f4f0ff;
+  --accent-foreground: #4c2a99;
+  --destructive: #c90000;
+  --destructive-foreground: #ffffff;
+  --border: #e5e5e5;
+  --input: #e5e5e5;
+  --ring: #6639ca;
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar: #ffffff;
+  --sidebar-foreground: #171717;
+  --sidebar-primary: #6639ca;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f4f0ff;
+  --sidebar-accent-foreground: #4c2a99;
+  --sidebar-border: #e5e5e5;
+  --sidebar-ring: #6639ca;
 }
+
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.145 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.145 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.985 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.396 0.141 25.723);
-  --destructive-foreground: oklch(0.637 0.237 25.331);
-  --border: oklch(0.269 0 0);
-  --input: oklch(0.269 0 0);
-  --ring: oklch(0.439 0 0);
+  color-scheme: dark;
+
+  --brand: #8b6ae0;
+  --brand-hover: #a68df0;
+  --brand-foreground: #ffffff;
+  --brand-tint: #1a1526;
+  --brand-tint-strong: #241b36;
+  --accent-yellow: #ffd101;
+  --accent-yellow-soft: #d9b520;
+  --accent-yellow-foreground: #101010;
+
+  --surface: #16121e;
+  --surface-subtle: #1b1626;
+  --surface-muted: #221c2e;
+  --surface-raised: #1e1829;
+  --hairline: #302a3d;
+
+  --text-strong: #f5f3f7;
+  --text-body: #cdc8d6;
+  --text-muted: #9c96a8;
+
+  --background: #0f0b16;
+  --foreground: #f5f3f7;
+  --card: #16121e;
+  --card-foreground: #f5f3f7;
+  --popover: #1b1626;
+  --popover-foreground: #f5f3f7;
+  --primary: #8b6ae0;
+  --primary-foreground: #14101c;
+  --secondary: #221c2e;
+  --secondary-foreground: #f5f3f7;
+  --muted: #221c2e;
+  --muted-foreground: #9c96a8;
+  --accent: #2a2138;
+  --accent-foreground: #d8ccf7;
+  --destructive: #f26d6d;
+  --destructive-foreground: #1a0d0d;
+  --border: #302a3d;
+  --input: #302a3d;
+  --ring: #8b6ae0;
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(0.269 0 0);
-  --sidebar-ring: oklch(0.439 0 0);
+  --sidebar: #16121e;
+  --sidebar-foreground: #f5f3f7;
+  --sidebar-primary: #8b6ae0;
+  --sidebar-primary-foreground: #14101c;
+  --sidebar-accent: #2a2138;
+  --sidebar-accent-foreground: #d8ccf7;
+  --sidebar-border: #302a3d;
+  --sidebar-ring: #8b6ae0;
 }
 @theme inline {
   --font-sans: 'Geist', 'Geist Fallback';
@@ -86,6 +145,25 @@ html, body {
   --font-heading-sans: var(--font-ubuntu-sans);
   --font-ui: var(--font-inter);
   --font-label: var(--font-dm-sans);
+  /* Brand + surface tokens as utilities: bg-brand, text-brand, bg-surface,
+     border-hairline, text-strong/body/muted, bg-accent-yellow. These flip with
+     the theme on their own, so they need no `dark:` counterpart. */
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-tint: var(--brand-tint);
+  --color-brand-tint-strong: var(--brand-tint-strong);
+  --color-accent-yellow: var(--accent-yellow);
+  --color-accent-yellow-soft: var(--accent-yellow-soft);
+  --color-accent-yellow-foreground: var(--accent-yellow-foreground);
+  --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-raised: var(--surface-raised);
+  --color-hairline: var(--hairline);
+  --color-strong: var(--text-strong);
+  --color-body: var(--text-body);
+  --color-subtle: var(--text-muted);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);

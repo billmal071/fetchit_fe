@@ -68,7 +68,7 @@ export function Sidebar() {
   return (
     <>
       {/* Desktop sidebar */}
-      <aside className="hidden md:flex w-20 border-r border-gray-200 bg-white flex-col items-center py-6 px-4 shrink-0 h-screen sticky top-0 z-40">
+      <aside className="hidden md:flex w-20 border-r border-hairline bg-surface flex-col items-center py-6 px-4 shrink-0 h-screen sticky top-0 z-40">
         {/* Logo */}
         <div className="mb-12">
           <Image src="/purple-logo.svg" alt="Logo" width={50} height={50} />
@@ -86,13 +86,13 @@ export function Sidebar() {
                 className={cn(
                   'h-12 w-12 rounded-lg transition-colors flex items-center justify-center',
                   active === item.id
-                    ? 'bg-[#6639CA] text-white'
-                    : 'text-gray-600 hover:text-gray-900'
+                    ? 'bg-brand text-white'
+                    : 'text-body hover:text-strong'
                 )}
               >
                 {item.icon}
               </div>
-              <span className="pointer-events-none absolute left-16 top-1/2 -translate-y-[40%] translate-x-0 whitespace-nowrap rounded-md bg-[#6639CA] px-4 py-2 text-base text-white opacity-0 shadow-lg transition-all duration-200 group-hover:opacity-100 group-hover:translate-x-1">
+              <span className="pointer-events-none absolute left-16 top-1/2 -translate-y-[40%] translate-x-0 whitespace-nowrap rounded-md bg-brand px-4 py-2 text-base text-white opacity-0 shadow-lg transition-all duration-200 group-hover:opacity-100 group-hover:translate-x-1">
                 {item.label}
               </span>
             </div>
@@ -113,13 +113,13 @@ export function Sidebar() {
                 className={cn(
                   'h-12 w-12 rounded-lg transition-colors flex items-center justify-center',
                   active === item.id
-                    ? 'bg-[#6639CA] text-white'
-                    : 'text-gray-600 hover:text-gray-900'
+                    ? 'bg-brand text-white'
+                    : 'text-body hover:text-strong'
                 )}
               >
                 {item.icon}
               </div>
-              <span className="pointer-events-none absolute left-16 top-1/2 -translate-y-[40%] translate-x-0 whitespace-nowrap rounded-md bg-[#6639CA] px-4 py-2 text-base text-white opacity-0 shadow-lg transition-all duration-200 group-hover:opacity-100 group-hover:translate-x-1">
+              <span className="pointer-events-none absolute left-16 top-1/2 -translate-y-[40%] translate-x-0 whitespace-nowrap rounded-md bg-brand px-4 py-2 text-base text-white opacity-0 shadow-lg transition-all duration-200 group-hover:opacity-100 group-hover:translate-x-1">
                 {item.label}
               </span>
             </div>
@@ -128,7 +128,7 @@ export function Sidebar() {
       </aside>
 
       {/* Mobile bottom navigation */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 flex items-center justify-around px-2 py-3 z-[60] pb-safe">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-surface border-t border-hairline flex items-center justify-around px-2 py-3 z-[60] pb-safe">
         {[...mainNavItems, ...bottomNavItems].map((item) => (
           <div
             key={item.id}
@@ -139,8 +139,8 @@ export function Sidebar() {
               className={cn(
                 'rounded-lg transition-colors flex items-center justify-center w-10 h-10',
                 active === item.id
-                  ? 'bg-[#6639CA] text-white'
-                  : 'text-gray-600 hover:text-gray-900'
+                  ? 'bg-brand text-white'
+                  : 'text-body hover:text-strong'
               )}
             >
               {item.icon}
