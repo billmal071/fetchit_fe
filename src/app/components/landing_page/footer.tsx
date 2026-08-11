@@ -7,6 +7,7 @@ import { useState, useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Image from 'next/image';
+import { Logo } from '../shared/logo';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -153,13 +154,9 @@ export default function Footer() {
       <div className="mx-auto flex max-w-screen-2xl flex-col items-start gap-8 px-6 md:gap-10 md:px-10 lg:flex-row lg:items-center lg:justify-center lg:gap-[103px] lg:px-[83px]">
         <div ref={brandRef} className="flex flex-col gap-2 opacity-0 lg:gap-[25px]">
           <div className="flex items-center gap-2">
-            <Image
-              src="/F_logo.svg"
-              alt="Fetchit logo"
-              width={100}
-              height={100}
-              className="h-8 w-8 md:h-10 md:w-10 lg:h-[54px] lg:w-[54px]"
-            />
+            {/* Inherits the footer's fixed dark ink, so the mark stays dark on
+                the yellow in both themes rather than following the text ramp. */}
+            <Logo className="h-8 w-8 md:h-10 md:w-10 lg:h-[54px] lg:w-[54px]" />
             <span className="text-accent-yellow-foreground text-xl font-medium md:text-2xl lg:text-[32px]">
               Fetchit
             </span>

@@ -7,6 +7,7 @@ import { Bell, Search, Pencil, User, LogOut } from 'lucide-react';
 import { authService } from '@/lib/auth';
 import { toast } from 'sonner';
 import { ThemeToggle } from '@/app/components/shared/theme-toggle';
+import { Logo } from '@/app/components/shared/logo';
 
 export function TopNav() {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -40,8 +41,8 @@ export function TopNav() {
   return (
     <header className="bg-surface-muted border-hairline flex justify-between border-b px-4 py-4 md:bg-transparent md:px-[83px]">
       {/* Mobile Logo */}
-      <div className="md:hidden flex items-center">
-        <Image src="/F_logo.svg" alt="Fetchit logo" width={32} height={32} />
+      <div className="text-strong flex items-center md:hidden">
+        <Logo className="h-8 w-8" label="Fetchit" />
       </div>
 
       {/* Desktop Search Bar */}

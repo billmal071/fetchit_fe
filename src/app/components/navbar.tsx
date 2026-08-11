@@ -1,10 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { Menu, X } from 'lucide-react';
 import { ThemeToggle } from './shared/theme-toggle';
+import { Logo } from './shared/logo';
 
 const NAV_LINKS = [
   { href: '#about', label: 'About' },
@@ -29,15 +29,9 @@ export default function Navbar() {
       <div className="hidden px-8 pt-8 lg:block lg:px-[102px] lg:pt-[50px]">
         <div className="bg-brand-tint/95 border-hairline mx-auto max-w-screen-2xl rounded-full border px-8 py-4 backdrop-blur lg:px-[51px] lg:py-[25.5px]">
           <nav className="flex items-center justify-between gap-6">
-            <Link href="/" className="flex shrink-0 items-center gap-2">
-              <Image
-                src="/F_logo.svg"
-                alt="Fetchit logo"
-                width={48}
-                height={48}
-                className="lg:h-[51.84px] lg:w-[51.84px]"
-              />
-              <span className="text-strong text-xl font-medium lg:text-[32px]">Fetchit</span>
+            <Link href="/" className="text-strong flex shrink-0 items-center gap-2">
+              <Logo className="h-12 w-12 lg:h-[51.84px] lg:w-[51.84px]" />
+              <span className="text-xl font-medium lg:text-[32px]">Fetchit</span>
             </Link>
 
             <div className="text-strong flex gap-6 text-base lg:gap-[30px] lg:text-[22px]">
@@ -71,15 +65,9 @@ export default function Navbar() {
       {/* ================= MOBILE + TABLET (below lg) ================= */}
       <div className="bg-brand-tint border-hairline border-b lg:hidden">
         <nav className="mx-auto flex h-16 max-w-screen-2xl items-center justify-between px-4 sm:h-20 sm:px-8">
-          <Link href="/" className="flex items-center gap-2">
-            <Image
-              src="/F_logo.svg"
-              alt="Fetchit logo"
-              width={36}
-              height={36}
-              className="h-7 w-7 sm:h-9 sm:w-9"
-            />
-            <span className="text-strong text-lg font-semibold sm:text-2xl">Fetchit</span>
+          <Link href="/" className="text-strong flex items-center gap-2">
+            <Logo className="h-7 w-7 sm:h-9 sm:w-9" />
+            <span className="text-lg font-semibold sm:text-2xl">Fetchit</span>
           </Link>
 
           <div className="flex items-center gap-1 sm:gap-2">
