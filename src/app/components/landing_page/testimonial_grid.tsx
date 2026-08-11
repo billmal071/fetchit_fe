@@ -43,13 +43,22 @@ export function TestimonialsGrid() {
 
   const gridAreas = generateGridAreas(defaultRowSpans);
 
+  // Spacing matches the other section headings: ~20px gap under the title on
+  // mobile, 40px from lg — it used to be a 120px chasm.
   return (
-    <div className="flex w-full flex-col items-center justify-center lg:mt-[100px] lg:pb-10" id='testimonials'>
-      <h1>Testimonials - Meet Our Experts</h1>
-      <div className="mt-30 flex w-full justify-center bg-contain bg-center px-4 py-16 pt-15 lg:h-[1500px] lg:bg-[url('/Testimonial_bg.png')]">
+    <div
+      className="mt-20 flex w-full flex-col items-center justify-center px-6 md:mt-24 lg:mt-[100px] lg:pb-10"
+      id="testimonials"
+    >
+      <h2 className="text-strong mb-[20.04px] text-center text-[22.4px] font-medium lg:mb-10 lg:text-[32px]">
+        Testimonials - Meet Our Experts
+      </h2>
+      {/* The tile artwork is near-white, so it only shows in light mode —
+          in dark it would read as a big white slab behind the cards. */}
+      <div className="flex w-full justify-center bg-contain bg-center py-4 lg:h-[1500px] lg:bg-[url('/Testimonial_bg.png')] lg:py-16 lg:dark:bg-none">
         <div
           ref={gridRef}
-          className="testimonials-grid mx-auto flex max-w-6xl flex-col gap-2 px-[27px] md:grid md:gap-3 md:px-0 [w-334px]"
+          className="testimonials-grid mx-auto flex w-full max-w-6xl flex-col gap-2 md:grid md:gap-3"
           style={{
             gridTemplateColumns: 'repeat(3, 1fr)',
             gridTemplateRows: 'repeat(10, 1fr)',

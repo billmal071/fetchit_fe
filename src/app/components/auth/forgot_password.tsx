@@ -36,7 +36,7 @@ export default function ForgotPasswordPage() {
 
       <form onSubmit={handleSubmit} className="space-y-4 md:mb-12">
         <div className="space-y-2 md:mb-8">
-          <Label htmlFor="email" className="text-sm text-black">
+          <Label htmlFor="email" className="text-sm text-strong">
             Email Address
           </Label>
           <div className="relative">
@@ -61,11 +61,11 @@ export default function ForgotPasswordPage() {
           {isLoading ? 'Sending...' : 'Reset my Passsword'}
         </Button>
       </form>
-      <div className="border-b border-[#E5E5E5]"></div>
+      <div className="border-b border-hairline"></div>
 
       <Link
         href="/login"
-        className="flex items-center justify-center font-medium text-black underline"
+        className="flex items-center justify-center font-medium text-strong underline"
       >
         Back to login
       </Link>

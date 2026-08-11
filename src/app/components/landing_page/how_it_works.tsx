@@ -4,14 +4,17 @@ const HowItWorks = () => {
   return (
     <div
       id="how-it-works"
-      className="mt-5 md:mt-20 lg:mt-[100px] lg:px-[48x] px-12 mb-12 md:mb-0 p-12 rounded-3xl max-w-screen-2xl mx-auto"
+      className="mx-auto mt-5 mb-12 max-w-screen-2xl rounded-3xl px-6 py-12 md:mt-20 md:mb-0 md:px-12 lg:mt-[100px] lg:px-12"
     >
-      <div className="text-center justify-center">
-        <h3 className="font-medium lg:text-[32px] lg:mb-10 text-[22.4px] mb-[20.04px]">
+      <div className="text-center">
+        <h3 className="text-strong mb-[20.04px] text-[22.4px] font-medium lg:mb-10 lg:text-[32px]">
           How It Works
         </h3>
       </div>
-      <div className="grid lg:grid-cols-3 gap-[38px] container grid-cols-1">
+      {/* mx-auto matters here: this used to be Tailwind's `container`, which caps
+          the width per breakpoint but does not centre, so the cards hugged the
+          left edge on tablet. */}
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-[38px] md:grid-cols-2 lg:grid-cols-3">
         <HiwCard
           tagLine="REQUEST"
           image="/faq1.png"

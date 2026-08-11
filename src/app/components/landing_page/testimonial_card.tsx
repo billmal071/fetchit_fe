@@ -48,7 +48,10 @@ export function TestimonialCard({
       ref={cardRef}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
-      className={`flex h-full flex-col gap-3 rounded-2xl bg-[#6639CA]/55 p-4 md:p-5 overflow-hidden backdrop-blur-sm ${className}`}
+      // Purple in both themes. Raised from 55% to 90% opacity so the white text
+      // on top actually reads — at 55% over the light tile background it was
+      // washing out into near-lavender.
+      className={`bg-brand/90 flex h-full flex-col gap-3 overflow-hidden rounded-2xl p-4 backdrop-blur-sm md:p-5 ${className}`}
       style={{ gridArea }}
     >
       <div className="flex flex-shrink-0 justify-start gap-2">

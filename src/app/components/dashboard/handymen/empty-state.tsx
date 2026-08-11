@@ -25,7 +25,7 @@ export function EmptyState({
           className="h-auto w-[160px] max-w-full sm:w-[209px]"
           priority
         />
-        <p className="font-heading text-base leading-normal font-medium text-[#282828] sm:text-[20px]">
+        <p className="font-heading text-base leading-normal font-medium text-strong sm:text-[20px]">
           {message}
         </p>
       </div>

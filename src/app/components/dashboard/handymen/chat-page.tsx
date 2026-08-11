@@ -98,12 +98,12 @@ const MESSAGES: Record<string, Message[]> = {
 function SkeletonChatItem() {
   return (
     <div className="flex items-center gap-3 px-4 py-3">
-      <div className="w-11 h-11 rounded-full bg-gray-200 animate-pulse shrink-0" />
+      <div className="w-11 h-11 rounded-full bg-surface-muted animate-pulse shrink-0" />
       <div className="flex-1 min-w-0">
-        <div className="h-3.5 bg-gray-200 rounded-full animate-pulse mb-2 w-3/4" />
-        <div className="h-3 bg-gray-200 rounded-full animate-pulse w-full" />
+        <div className="h-3.5 bg-surface-muted rounded-full animate-pulse mb-2 w-3/4" />
+        <div className="h-3 bg-surface-muted rounded-full animate-pulse w-full" />
       </div>
-      <div className="h-3 bg-gray-200 rounded-full animate-pulse w-8 shrink-0" />
+      <div className="h-3 bg-surface-muted rounded-full animate-pulse w-8 shrink-0" />
     </div>
   );
 }
@@ -115,7 +115,7 @@ function Toggle({ checked, onChange }: { checked: boolean; onChange: () => void 
       aria-pressed={checked}
       className={cn(
         'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none',
-        checked ? 'bg-[#6639CA]' : 'bg-gray-200'
+        checked ? 'bg-brand' : 'bg-surface-muted'
       )}
     >
       <span
@@ -131,7 +131,7 @@ function Toggle({ checked, onChange }: { checked: boolean; onChange: () => void 
 function ChatBubbleIllustration() {
   return (
     <div className="relative w-28 h-28 mb-6">
-      <div className="absolute inset-2 bg-gray-100 rounded-full" />
+      <div className="absolute inset-2 bg-surface-muted rounded-full" />
       {/* Yellow bubble bottom-left */}
       <div className="absolute bottom-3 left-1 w-16 h-11 bg-amber-400 rounded-2xl rounded-bl-none flex items-center justify-center gap-1.5 shadow-md z-10">
         <div className="w-2 h-2 rounded-full bg-amber-700 opacity-80" />
@@ -139,10 +139,10 @@ function ChatBubbleIllustration() {
         <div className="w-2 h-2 rounded-full bg-amber-700 opacity-80" />
       </div>
       {/* Purple bubble top-right */}
-      <div className="absolute top-3 right-1 w-14 h-10 bg-[#6639CA] rounded-2xl rounded-tr-none flex items-center justify-center gap-1 shadow-md z-10">
-        <div className="w-1.5 h-1.5 rounded-full bg-purple-200 opacity-90" />
-        <div className="w-1.5 h-1.5 rounded-full bg-purple-200 opacity-90" />
-        <div className="w-1.5 h-1.5 rounded-full bg-purple-200 opacity-90" />
+      <div className="absolute top-3 right-1 w-14 h-10 bg-brand rounded-2xl rounded-tr-none flex items-center justify-center gap-1 shadow-md z-10">
+        <div className="w-1.5 h-1.5 rounded-full bg-brand/25 opacity-90" />
+        <div className="w-1.5 h-1.5 rounded-full bg-brand/25 opacity-90" />
+        <div className="w-1.5 h-1.5 rounded-full bg-brand/25 opacity-90" />
       </div>
     </div>
   );
@@ -192,27 +192,27 @@ export function ChatPage() {
   };
 
   return (
-    <div className="flex h-full overflow-hidden bg-white">
+    <div className="flex h-full overflow-hidden bg-surface">
       {/* ── LEFT PANEL: Conversation list ── */}
       <div
         className={cn(
-          'flex flex-col border-r border-gray-200 bg-white',
+          'flex flex-col border-r border-hairline bg-surface',
           'w-full md:w-[360px] md:flex shrink-0',
           showMobileConversation ? 'hidden' : 'flex'
         )}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-4 border-b border-gray-100">
+        <div className="flex items-center justify-between px-4 py-4 border-b border-hairline">
           <div className="flex items-center gap-1">
             <button
               onClick={() => router.push('/handymen')}
-              className="p-1.5 rounded-full hover:bg-gray-100 transition-colors text-gray-700"
+              className="p-1.5 rounded-full hover:bg-surface-muted transition-colors text-body"
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
-            <h2 className="font-semibold text-[18px] text-gray-900">Chat</h2>
+            <h2 className="font-semibold text-[18px] text-strong">Chat</h2>
           </div>
-          <button className="p-2 rounded-full hover:bg-gray-100 transition-colors text-gray-600">
+          <button className="p-2 rounded-full hover:bg-surface-muted transition-colors text-body">
             <Settings className="w-5 h-5" />
           </button>
         </div>
@@ -220,13 +220,13 @@ export function ChatPage() {
         {/* Search */}
         <div className="px-4 pt-3 pb-2">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-subtle pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search"
-              className="w-full pl-9 pr-4 py-2.5 bg-[#F8F8F8] rounded-xl text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-gray-300 transition-all"
+              className="w-full pl-9 pr-4 py-2.5 bg-surface-subtle rounded-xl text-sm text-strong placeholder:text-subtle focus:outline-none focus:ring-1 focus:ring-hairline transition-all"
             />
           </div>
         </div>
@@ -241,15 +241,15 @@ export function ChatPage() {
               <SkeletonChatItem />
             </>
           ) : filteredConversations.length === 0 ? (
-            <p className="text-center text-sm text-gray-400 py-8 px-4">No conversations found</p>
+            <p className="text-center text-sm text-subtle py-8 px-4">No conversations found</p>
           ) : (
             filteredConversations.map((conv) => (
               <div
                 key={conv.id}
                 onClick={() => handleSelectConversation(conv)}
                 className={cn(
-                  'flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors hover:bg-gray-50 active:bg-gray-100',
-                  activeConversation?.id === conv.id && 'bg-gray-50'
+                  'flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors hover:bg-surface-subtle active:bg-surface-muted',
+                  activeConversation?.id === conv.id && 'bg-surface-subtle'
                 )}
               >
                 <div className="relative w-11 h-11 shrink-0 rounded-full overflow-hidden">
@@ -263,12 +263,12 @@ export function ChatPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between mb-0.5">
-                    <span className="font-medium text-[14px] text-gray-900 truncate leading-tight">
+                    <span className="font-medium text-[14px] text-strong truncate leading-tight">
                       {conv.user.name}
                     </span>
-                    <span className="text-[11px] text-gray-400 ml-2 shrink-0">{conv.timestamp}</span>
+                    <span className="text-[11px] text-subtle ml-2 shrink-0">{conv.timestamp}</span>
                   </div>
-                  <p className="text-[12px] text-gray-500 truncate leading-tight">{conv.lastMessage}</p>
+                  <p className="text-[12px] text-subtle truncate leading-tight">{conv.lastMessage}</p>
                 </div>
               </div>
             ))
@@ -279,19 +279,19 @@ export function ChatPage() {
       {/* ── RIGHT PANEL: Conversation view or empty state ── */}
       <div
         className={cn(
-          'flex-1 flex flex-col h-full min-w-0 bg-white',
+          'flex-1 flex flex-col h-full min-w-0 bg-surface',
           showMobileConversation ? 'flex' : 'hidden md:flex'
         )}
       >
         {activeConversation ? (
           <>
             {/* Conversation header */}
-            <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 shrink-0">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-hairline shrink-0">
               <div className="flex items-center gap-2.5">
                 {/* Mobile back button */}
                 <button
                   onClick={handleBackToList}
-                  className="md:hidden p-1.5 -ml-1 rounded-full hover:bg-gray-100 transition-colors text-gray-700"
+                  className="md:hidden p-1.5 -ml-1 rounded-full hover:bg-surface-muted transition-colors text-body"
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
@@ -304,7 +304,7 @@ export function ChatPage() {
                     sizes="40px"
                   />
                 </div>
-                <span className="font-semibold text-[15px] text-gray-900">
+                <span className="font-semibold text-[15px] text-strong">
                   {activeConversation.user.name}
                 </span>
               </div>
@@ -318,7 +318,7 @@ export function ChatPage() {
                       'w-9 h-9 flex items-center justify-center rounded-full transition-all',
                       showSettings
                         ? 'bg-amber-400 text-white ring-2 ring-amber-300 ring-offset-1'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                        : 'bg-surface-muted text-body hover:bg-brand/10'
                     )}
                   >
                     <Settings className="w-[18px] h-[18px]" />
@@ -326,34 +326,34 @@ export function ChatPage() {
 
                   {/* Settings dropdown */}
                   {showSettings && (
-                    <div className="absolute right-0 top-[calc(100%+8px)] w-60 bg-white rounded-2xl shadow-[0_4px_24px_rgba(0,0,0,0.12)] border border-gray-100 py-2 z-50">
-                      <h4 className="px-4 pt-2 pb-3 font-semibold text-[15px] text-gray-900 border-b border-gray-100">
+                    <div className="absolute right-0 top-[calc(100%+8px)] w-60 bg-surface-raised rounded-2xl shadow-[0_4px_24px_rgba(0,0,0,0.12)] border border-hairline py-2 z-50">
+                      <h4 className="px-4 pt-2 pb-3 font-semibold text-[15px] text-strong border-b border-hairline">
                         Settings
                       </h4>
                       <div className="px-4 py-3 flex items-center justify-between">
-                        <span className="text-[14px] text-gray-700">Active Status</span>
+                        <span className="text-[14px] text-body">Active Status</span>
                         <Toggle checked={activeStatus} onChange={() => setActiveStatus((v) => !v)} />
                       </div>
                       <div className="px-4 py-3 flex items-center justify-between">
-                        <span className="text-[14px] text-gray-700 leading-tight pr-4">
+                        <span className="text-[14px] text-body leading-tight pr-4">
                           Accept New Chat Requests
                         </span>
                         <Toggle checked={acceptRequests} onChange={() => setAcceptRequests((v) => !v)} />
                       </div>
-                      <div className="px-4 py-3 flex items-center justify-between hover:bg-gray-50 cursor-pointer rounded-lg mx-1 transition-colors">
-                        <span className="text-[14px] text-gray-700">Blocked Users</span>
-                        <span className="min-w-[20px] h-5 flex items-center justify-center bg-red-500 text-white text-[11px] font-semibold rounded-full px-1.5">
+                      <div className="px-4 py-3 flex items-center justify-between hover:bg-surface-subtle cursor-pointer rounded-lg mx-1 transition-colors">
+                        <span className="text-[14px] text-body">Blocked Users</span>
+                        <span className="min-w-[20px] h-5 flex items-center justify-center bg-destructive text-white text-[11px] font-semibold rounded-full px-1.5">
                           1
                         </span>
                       </div>
-                      <div className="px-4 py-3 hover:bg-gray-50 cursor-pointer rounded-lg mx-1 transition-colors">
-                        <span className="text-[14px] text-gray-700">Report</span>
+                      <div className="px-4 py-3 hover:bg-surface-subtle cursor-pointer rounded-lg mx-1 transition-colors">
+                        <span className="text-[14px] text-body">Report</span>
                       </div>
                     </div>
                   )}
                 </div>
 
-                <button className="w-9 h-9 flex items-center justify-center rounded-full bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors ml-1">
+                <button className="w-9 h-9 flex items-center justify-center rounded-full bg-surface-muted text-body hover:bg-brand/10 transition-colors ml-1">
                   <ChevronDown className="w-[18px] h-[18px]" />
                 </button>
               </div>
@@ -365,7 +365,7 @@ export function ChatPage() {
                 <div key={msg.id}>
                   {msg.date && (
                     <div className="flex justify-center mb-4 mt-1">
-                      <span className="text-[12px] text-gray-400 bg-gray-100 px-3 py-1 rounded-full">
+                      <span className="text-[12px] text-subtle bg-surface-muted px-3 py-1 rounded-full">
                         {msg.date}
                       </span>
                     </div>
@@ -380,8 +380,8 @@ export function ChatPage() {
                       className={cn(
                         'max-w-[70%] px-4 py-2.5 text-[14px] leading-relaxed whitespace-pre-line',
                         msg.sender === 'me'
-                          ? 'bg-[#6639CA] text-white rounded-2xl rounded-br-sm'
-                          : 'bg-[#F0F0F0] text-gray-800 rounded-2xl rounded-bl-sm',
+                          ? 'bg-brand text-white rounded-2xl rounded-br-sm'
+                          : 'bg-surface-muted text-strong rounded-2xl rounded-bl-sm',
                         // Group consecutive same-sender messages
                         idx > 0 &&
                           currentMessages[idx - 1].sender === msg.sender &&
@@ -398,9 +398,9 @@ export function ChatPage() {
             </div>
 
             {/* Message input */}
-            <div className="px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] border-t border-gray-100 shrink-0">
+            <div className="px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] border-t border-hairline shrink-0">
               <div className="flex items-center gap-3">
-                <button className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full border border-gray-200 text-gray-500 hover:bg-gray-50 transition-colors">
+                <button className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full border border-hairline text-subtle hover:bg-surface-subtle transition-colors">
                   <Plus className="w-5 h-5" />
                 </button>
                 <input
@@ -408,7 +408,7 @@ export function ChatPage() {
                   value={messageText}
                   onChange={(e) => setMessageText(e.target.value)}
                   placeholder="Message"
-                  className="flex-1 py-2.5 px-4 bg-[#F8F8F8] rounded-2xl text-[14px] text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-gray-300 transition-all"
+                  className="flex-1 py-2.5 px-4 bg-surface-subtle rounded-2xl text-[14px] text-strong placeholder:text-subtle focus:outline-none focus:ring-1 focus:ring-hairline transition-all"
                 />
               </div>
             </div>
@@ -417,8 +417,8 @@ export function ChatPage() {
           /* Empty state */
           <div className="flex-1 flex flex-col items-center justify-center px-8 pb-16 md:pb-0">
             <ChatBubbleIllustration />
-            <h3 className="text-[20px] font-semibold text-gray-900 mb-2">Start Conversation</h3>
-            <p className="text-[13px] text-gray-500 text-center max-w-[240px] leading-relaxed">
+            <h3 className="text-[20px] font-semibold text-strong mb-2">Start Conversation</h3>
+            <p className="text-[13px] text-subtle text-center max-w-[240px] leading-relaxed">
               Choose from your existing conversations, or start a new one.
             </p>
           </div>

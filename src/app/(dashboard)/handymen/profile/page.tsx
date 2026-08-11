@@ -115,7 +115,7 @@ export default function HandymanProfilePage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-[calc(100vh-100px)]">
-        <Loader2 className="w-8 h-8 animate-spin text-[#6639CA]" />
+        <Loader2 className="w-8 h-8 animate-spin text-brand" />
       </div>
     );
   }
@@ -124,35 +124,35 @@ export default function HandymanProfilePage() {
     <div className="p-4 md:p-8 max-w-3xl mx-auto w-full relative">
       <button 
         onClick={() => router.back()} 
-        className="flex items-center text-sm font-medium text-gray-500 hover:text-[#6639CA] mb-6 transition-colors"
+        className="flex items-center text-sm font-medium text-subtle hover:text-brand mb-6 transition-colors"
       >
         <ArrowLeft className="w-4 h-4 mr-1.5" />
         Back
       </button>
       
-      <Card className="overflow-hidden border-gray-200/60 shadow-sm transition-all">
+      <Card className="overflow-hidden border-hairline/60 shadow-sm transition-all">
         {!isEditing ? (
           <CardContent className="p-6 md:p-8">
             <div className="flex flex-col md:flex-row gap-8 items-start">
               {/* Left Column: Avatar & Basic Info */}
               <div className="flex flex-col items-center space-y-4 w-full md:w-1/3">
-                <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-purple-50 flex items-center justify-center bg-gray-100 shrink-0 shadow-inner">
+                <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-brand/10 flex items-center justify-center bg-surface-muted shrink-0 shadow-inner">
                   {userData?.avatar ? (
                     <img src={userData.avatar} alt="Profile" className="w-full h-full object-cover" />
                   ) : (
-                    <User className="w-12 h-12 text-gray-400" />
+                    <User className="w-12 h-12 text-subtle" />
                   )}
                 </div>
                 <div className="text-center w-full">
-                  <h2 className="text-xl md:text-2xl font-bold text-gray-900 truncate px-2">
+                  <h2 className="text-xl md:text-2xl font-bold text-strong truncate px-2">
                     {userData?.firstName ? `${userData.firstName} ${userData.lastName}` : userData?.username || 'Handyman Professional'}
                   </h2>
-                  <p className="text-sm text-gray-500 truncate">{userData?.email || userData?.user?.email || 'No email associated'}</p>
-                  {userData?.phone && <p className="text-sm text-gray-500 mt-1">{userData.phone}</p>}
+                  <p className="text-sm text-subtle truncate">{userData?.email || userData?.user?.email || 'No email associated'}</p>
+                  {userData?.phone && <p className="text-sm text-subtle mt-1">{userData.phone}</p>}
                 </div>
                 <Button 
                   onClick={() => setIsEditing(true)} 
-                  className="w-full mt-4 bg-[#6639CA] hover:bg-purple-800 shadow-sm transition-all"
+                  className="w-full mt-4 bg-brand hover:bg-brand-hover shadow-sm transition-all"
                 >
                   <Pencil className="w-4 h-4 mr-2" />
                   Edit Profile
@@ -160,39 +160,39 @@ export default function HandymanProfilePage() {
               </div>
               
               {/* Right Column: Profile Details */}
-              <div className="flex-1 space-y-8 w-full md:border-l md:border-gray-100 md:pl-8 pt-6 md:pt-0 border-t border-gray-100 md:border-t-0">
+              <div className="flex-1 space-y-8 w-full md:border-l md:border-hairline md:pl-8 pt-6 md:pt-0 border-t border-hairline md:border-t-0">
                 <div>
-                  <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Professional Bio</h3>
-                  <div className="bg-gray-50/50 p-4 rounded-xl border border-gray-100/50">
-                    <p className="text-gray-700 text-sm md:text-base leading-relaxed whitespace-pre-wrap">{bio || <span className="text-gray-400 italic">No professional bio provided. Click Edit Profile to add one.</span>}</p>
+                  <h3 className="text-xs font-semibold text-subtle uppercase tracking-wider mb-2">Professional Bio</h3>
+                  <div className="bg-surface-subtle/50 p-4 rounded-xl border border-hairline/50">
+                    <p className="text-body text-sm md:text-base leading-relaxed whitespace-pre-wrap">{bio || <span className="text-subtle italic">No professional bio provided. Click Edit Profile to add one.</span>}</p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-6">
                   <div>
-                    <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Primary Location</h3>
-                    <p className="text-gray-900 font-medium">{location || 'Not set'}</p>
+                    <h3 className="text-xs font-semibold text-subtle uppercase tracking-wider mb-1.5">Primary Location</h3>
+                    <p className="text-strong font-medium">{location || 'Not set'}</p>
                   </div>
                   <div>
-                    <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Hourly Rate</h3>
-                    <p className="text-gray-900 font-medium">{hourlyRate ? `₦${hourlyRate.toLocaleString()}` : '0'}</p>
+                    <h3 className="text-xs font-semibold text-subtle uppercase tracking-wider mb-1.5">Hourly Rate</h3>
+                    <p className="text-strong font-medium">{hourlyRate ? `₦${hourlyRate.toLocaleString()}` : '0'}</p>
                   </div>
                   <div>
-                    <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Experience</h3>
-                    <p className="text-gray-900 font-medium">{yearsOfExperience || '0'} Years</p>
+                    <h3 className="text-xs font-semibold text-subtle uppercase tracking-wider mb-1.5">Experience</h3>
+                    <p className="text-strong font-medium">{yearsOfExperience || '0'} Years</p>
                   </div>
                 </div>
 
                 <div>
-                  <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Service Categories</h3>
+                  <h3 className="text-xs font-semibold text-subtle uppercase tracking-wider mb-3">Service Categories</h3>
                   <div className="flex flex-wrap gap-2">
                     {currentCategories?.length === 0 ? (
-                      <span className="text-sm text-gray-400 font-medium italic">No categories selected</span>
+                      <span className="text-sm text-subtle font-medium italic">No categories selected</span>
                     ) : (
                       currentCategories?.map(id => {
                         const cat = availableCategories.find(c => c.id === id);
                         return (
-                          <span key={id} className="px-3.5 py-1.5 bg-[#6639CA]/10 text-[#6639CA] rounded-full text-sm font-semibold border border-[#6639CA]/20">
+                          <span key={id} className="px-3.5 py-1.5 bg-brand/10 text-brand rounded-full text-sm font-semibold border border-brand/20">
                             {cat ? (cat.label || cat.name || cat.title || 'Unknown') : 'Unknown'}
                           </span>
                         );
@@ -205,7 +205,7 @@ export default function HandymanProfilePage() {
           </CardContent>
         ) : (
           <>
-            <CardHeader className="bg-gray-50/50 border-b border-gray-100">
+            <CardHeader className="bg-surface-subtle/50 border-b border-hairline">
               <CardTitle className="text-2xl font-bold">Edit Profile</CardTitle>
               <CardDescription>
                 Update your professional details to attract more service requests.
@@ -222,7 +222,7 @@ export default function HandymanProfilePage() {
                 {...form.register('bio')}
               />
               {form.formState.errors.bio && (
-                <p className="text-sm text-red-500">{form.formState.errors.bio.message}</p>
+                <p className="text-sm text-destructive">{form.formState.errors.bio.message}</p>
               )}
             </div>
 
@@ -235,7 +235,7 @@ export default function HandymanProfilePage() {
                   {...form.register('location')}
                 />
                 {form.formState.errors.location && (
-                  <p className="text-sm text-red-500">{form.formState.errors.location.message}</p>
+                  <p className="text-sm text-destructive">{form.formState.errors.location.message}</p>
                 )}
               </div>
 
@@ -248,7 +248,7 @@ export default function HandymanProfilePage() {
                   {...form.register('hourlyRate', { valueAsNumber: true })}
                 />
                 {form.formState.errors.hourlyRate && (
-                  <p className="text-sm text-red-500">{form.formState.errors.hourlyRate.message}</p>
+                  <p className="text-sm text-destructive">{form.formState.errors.hourlyRate.message}</p>
                 )}
               </div>
 
@@ -262,7 +262,7 @@ export default function HandymanProfilePage() {
                   {...form.register('latitude', { valueAsNumber: true })}
                 />
                 {form.formState.errors.latitude && (
-                  <p className="text-sm text-red-500">{form.formState.errors.latitude.message}</p>
+                  <p className="text-sm text-destructive">{form.formState.errors.latitude.message}</p>
                 )}
               </div>
 
@@ -276,7 +276,7 @@ export default function HandymanProfilePage() {
                   {...form.register('longitude', { valueAsNumber: true })}
                 />
                 {form.formState.errors.longitude && (
-                  <p className="text-sm text-red-500">{form.formState.errors.longitude.message}</p>
+                  <p className="text-sm text-destructive">{form.formState.errors.longitude.message}</p>
                 )}
               </div>
 
@@ -289,7 +289,7 @@ export default function HandymanProfilePage() {
                   {...form.register('yearsOfExperience', { valueAsNumber: true })}
                 />
                 {form.formState.errors.yearsOfExperience && (
-                  <p className="text-sm text-red-500">{form.formState.errors.yearsOfExperience.message}</p>
+                  <p className="text-sm text-destructive">{form.formState.errors.yearsOfExperience.message}</p>
                 )}
               </div>
             </div>
@@ -298,7 +298,7 @@ export default function HandymanProfilePage() {
               <Label>Service Categories</Label>
               <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mt-2">
                 {availableCategories.length === 0 ? (
-                  <div className="col-span-full text-sm text-gray-500 py-2 italic">
+                  <div className="col-span-full text-sm text-subtle py-2 italic">
                     No categories available from server.
                   </div>
                 ) : (
@@ -307,13 +307,13 @@ export default function HandymanProfilePage() {
                       key={category.id}
                       className={`flex items-center space-x-2 border p-3 rounded-lg cursor-pointer transition-colors ${
                         currentCategories.includes(category.id)
-                          ? 'border-[#6639CA] bg-purple-50'
-                          : 'border-gray-200 hover:border-[#6639CA]'
+                          ? 'border-brand bg-brand/10'
+                          : 'border-hairline hover:border-brand'
                       }`}
                       onClick={() => handleCategoryToggle(category.id)}
                     >
                       <div className={`w-4 h-4 rounded-sm border flex items-center justify-center ${
-                        currentCategories.includes(category.id) ? 'bg-[#6639CA] border-[#6639CA]' : 'border-gray-300'
+                        currentCategories.includes(category.id) ? 'bg-brand border-brand' : 'border-hairline'
                       }`}>
                         {currentCategories.includes(category.id) && (
                           <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -327,7 +327,7 @@ export default function HandymanProfilePage() {
                 )}
               </div>
               {form.formState.errors.categoryIds && (
-                <p className="text-sm text-red-500">{form.formState.errors.categoryIds.message}</p>
+                <p className="text-sm text-destructive">{form.formState.errors.categoryIds.message}</p>
               )}
             </div>
 
@@ -345,7 +345,7 @@ export default function HandymanProfilePage() {
               </Button>
               <Button
                 type="submit"
-                className="bg-[#6639CA] hover:bg-purple-800 text-white min-w-[150px]"
+                className="bg-brand hover:bg-brand-hover text-white min-w-[150px]"
                 disabled={isSaving}
               >
                 {isSaving ? (

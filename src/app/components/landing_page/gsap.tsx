@@ -34,7 +34,7 @@
 //     <div className=''>
 //       <div id='green' className='bg-green-500 h-20 w-20'></div>
 //       <div id='blue' className='bg-blue-500 h-20 w-20'></div>
-//       <div id='red' className='bg-red-500 h-20 w-20'></div>
+//       <div id='red' className='bg-destructive h-20 w-20'></div>
 //     </div>
 //   );
 // };

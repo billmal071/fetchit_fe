@@ -24,15 +24,30 @@ export const mouseTextEffect = (
   const originalValue = target.dataset.value
   const length = originalValue.length
 
-  // Lock width to prevent layout shifts (shaking)
-  // We use getBoundingClientRect for sub-pixel precision
+  // Lock the box to prevent layout shifts (shaking) while the glyphs churn.
+  // We use getBoundingClientRect for sub-pixel precision.
   const rect = target.getBoundingClientRect()
-  const originalWidth = rect.width
-  target.style.width = `${originalWidth}px`
-  target.style.display = 'inline-block' // Ensure width is respected
-  target.style.textAlign = 'start'
+  const computed = getComputedStyle(target)
+  const lineHeight =
+    parseFloat(computed.lineHeight) || parseFloat(computed.fontSize) * 1.2 || rect.height
+
+  // Scrambled glyphs don't keep the widths of the ones they replace — a 'W' is
+  // far wider than an 'i' — so text left free to wrap re-flows every frame and
+  // visibly stutters. `nowrap` freezes the run on one line and makes the
+  // animation smooth.
+  //
+  // It's only safe while the text already fits one line, though: on a heading
+  // that wraps, nowrap yanks both lines together for the duration and snaps
+  // back on cleanup. In that case pin the height instead and let it wrap.
+  const isSingleLine = rect.height < lineHeight * 1.5
+
+  target.style.width = `${rect.width}px`
   target.style.overflow = 'hidden'
-  target.style.whiteSpace = 'nowrap'
+  if (isSingleLine) {
+    target.style.whiteSpace = 'nowrap'
+  } else {
+    target.style.height = `${rect.height}px`
+  }
 
   // Cancel any existing animation on this specific element
   const existingId = (target as HTMLElement & { _mouseTextAnimId?: number | null })._mouseTextAnimId
@@ -64,12 +79,11 @@ export const mouseTextEffect = (
         .slice(0, length) // Absolute guarantee of length consistency
 
       if (iteration >= length) {
-        // Clean up: revert the fixed width
+        // Clean up: release the locked box
         target.style.width = ''
-        target.style.display = '' // Revert display
-        target.style.textAlign = '' // Revert text-align
-        target.style.overflow = '' // Revert overflow
-        target.style.whiteSpace = '' // Revert white-space
+        target.style.height = ''
+        target.style.overflow = ''
+        target.style.whiteSpace = ''
         ;(target as HTMLElement & { _mouseTextAnimId?: number | null })._mouseTextAnimId = null
         return
       }

@@ -69,8 +69,8 @@ function VerifyEmailContent() {
 
       {status === "error" && (
         <>
-          <div className="bg-red-100 p-3 rounded-full">
-            <XCircle className="h-12 w-12 text-red-600" />
+          <div className="bg-destructive/15 p-3 rounded-full">
+            <XCircle className="h-12 w-12 text-destructive" />
           </div>
           <div className="space-y-2">
             <h1 className="text-2xl font-semibold text-card-foreground">Verification Failed</h1>

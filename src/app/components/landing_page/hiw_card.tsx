@@ -32,7 +32,7 @@ const HiwCard = ({
 
   return (
     <section
-      className={`border-[#D4D4D4] bg-[#6639CA]/10 relative mx-auto rounded-3xl lg:min-h-[450px] h-[323px] lg:h-auto w-full overflow-hidden cursor-pointer`}
+      className={`border-hairline bg-brand/10 relative mx-auto h-[323px] w-full cursor-pointer overflow-hidden rounded-3xl lg:h-auto lg:min-h-[450px]`}
       onMouseEnter={handleInteraction}
       onMouseLeave={handleMouseLeave}
       onTouchStart={handleInteraction}
@@ -69,8 +69,8 @@ const HiwCard = ({
         } ${position === 2 ? 'pb-[26px]' : 'pt-[26px]'}`}
       >
         <h3
-          className={`mb-4 ml-2 w-fit rounded-full border-2 border-[#525252] px-3 py-2 text-[11.55px] font-normal leading-[120%] text-[#525252] sm:px-4 sm:py-2.5 sm:text-[16px] md:mb-11 md:ml-4 ${
-            position === 2 && 'absolute top-3 z-20 rounded-full bg-white sm:top-5'
+          className={`border-body text-body mb-4 ml-2 w-fit rounded-full border-2 px-3 py-2 text-[11.55px] leading-[120%] font-normal sm:px-4 sm:py-2.5 sm:text-[16px] md:mb-11 md:ml-4 ${
+            position === 2 && 'bg-surface absolute top-3 z-20 rounded-full sm:top-5'
           }`}
         >
           {tagLine}
@@ -80,11 +80,11 @@ const HiwCard = ({
             position === 2 ? 'flex-col-reverse' : 'flex-col'
           }`}
         >
-          <h1 className="text-bold max-w-[85%] px-3 text-[17.32px] leading-[140%] sm:max-w-[65%] sm:text-[24px]">
+          <h1 className="text-strong max-w-[85%] px-3 text-[17.32px] leading-[140%] font-bold sm:max-w-[65%] sm:text-[24px]">
             {title}
           </h1>
           <p
-            className={`px-3 text-[10.82px] font-normal leading-[156%] text-[#404040] sm:text-[16px] ${
+            className={`text-body px-3 text-[10.82px] leading-[156%] font-normal sm:text-[16px] ${
               position === 2 && 'order-first'
             }`}
           >
@@ -98,7 +98,7 @@ const HiwCard = ({
             className="relative aspect-video w-full object-cover"
           />
         </div>
-        <button className="absolute !right-[30px] lg:bottom-6 bottom-3 z-20 rounded-full bg-[#6639CA] px-3 py-1.5 text-[11.55px] leading-[140%] font-semibold lg:font-medium transition-colors hover:bg-[#6639CA]/90 sm:right-4 sm:bottom-4 sm:px-4 sm:py-2 sm:text-base text-white">
+        <button className="bg-brand hover:bg-brand-hover absolute bottom-3 !right-[30px] z-20 rounded-full px-3 py-1.5 text-[11.55px] leading-[140%] font-semibold text-white transition-colors sm:right-4 sm:bottom-4 sm:px-4 sm:py-2 sm:text-base lg:bottom-6 lg:font-medium">
           {buttonText}
         </button>
       </div>

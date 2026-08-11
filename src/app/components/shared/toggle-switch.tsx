@@ -31,9 +31,10 @@ export function ToggleSwitch({
       aria-label={props['aria-label']}
       className={cn(
         'relative h-[31px] w-[51px] shrink-0 cursor-pointer rounded-full transition-colors duration-200',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6639CA] focus-visible:ring-offset-2',
+        'focus-visible:ring-brand focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none',
         'disabled:cursor-not-allowed disabled:opacity-50',
-        checked ? 'bg-[#6639CA]' : 'bg-[#E5E5E5]',
+        // Off-state track follows the theme; the knob stays white on both.
+        checked ? 'bg-brand' : 'bg-hairline',
         className
       )}
     >

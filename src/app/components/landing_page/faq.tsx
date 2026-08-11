@@ -94,11 +94,17 @@ export function FAQSection() {
     return () => ctx.revert();
   }, []);
 
+  // Was a fixed w-[350px] until lg, which left tablets with a narrow column in
+  // the middle of the page. Now fluid up to the 1092px design width.
   return (
-    <div ref={sectionRef} className="mx-auto w-[350px] max-w-screen-2xl px-4 py-12 lg:w-[1092px]" id='faqs'>
+    <div
+      ref={sectionRef}
+      className="mx-auto w-full max-w-[1092px] px-6 pt-4 pb-12 md:px-8"
+      id="faqs"
+    >
       <h2
         ref={titleRef}
-        className="mb-5 text-center text-[22.4px] font-medium text-black lg:mb-10 lg:text-[32px] opacity-0"
+        className="text-strong mb-5 text-center text-[22.4px] font-medium opacity-0 lg:mb-10 lg:text-[32px]"
       >
         Frequently Asked Questions
       </h2>
@@ -108,16 +114,18 @@ export function FAQSection() {
           <div key={item.id} className="overflow-hidden rounded-lg opacity-0">
             <button
               onClick={() => toggleExpand(item.id)}
-              className="flex w-full items-center justify-between bg-[#6639CA]/60 py-[16.45px] pl-[13.74] text-white transition-colors hover:bg-[#6639CA] lg:pr-[72.92px] lg:pl-[50px]"
+              className="bg-brand/60 hover:bg-brand flex w-full items-center justify-between py-[16.45px] pl-[13.74] text-white transition-colors lg:pr-[72.92px] lg:pl-[50px]"
             >
               <span className="text-left text-[17.32px] font-medium text-white lg:py-7 lg:text-[25px]">
                 {item.question}
               </span>
               <div className="mr-5 ml-4 shrink-0">
+                {/* White, not black: these sit on the purple bar, where black ink
+                    was already hard to read and would stay so in either theme. */}
                 {expandedId === item.id ? (
-                  <Minus className="h-[9.12px] w-[8.2px] text-black sm:h-[25.06px] sm:w-[75.28px] transition-transform duration-200" />
+                  <Minus className="h-[9.12px] w-[8.2px] text-white transition-transform duration-200 sm:h-[25.06px] sm:w-[75.28px]" />
                 ) : (
-                  <Plus className="h-[8.42px] w-[8.2px] text-black sm:h-[26.06px] sm:w-[25.28px] transition-transform duration-200" />
+                  <Plus className="h-[8.42px] w-[8.2px] text-white transition-transform duration-200 sm:h-[26.06px] sm:w-[25.28px]" />
                 )}
               </div>
             </button>
@@ -128,7 +136,7 @@ export function FAQSection() {
               }`}
             >
               <div className="overflow-hidden">
-                <div className="pl:[13.74px] pr:[26.92px] pb:[25.67px] pt:[7.97px] border-t border-[#6639CA] bg-[#6639CA]/60 px-6 py-4 text-white lg:pt-[31px] lg:pr-[98px] lg:pb-[94px] lg:pl-[50px]">
+                <div className="pl:[13.74px] pr:[26.92px] pb:[25.67px] pt:[7.97px] border-brand bg-brand/60 border-t px-6 py-4 text-white lg:pt-[31px] lg:pr-[98px] lg:pb-[94px] lg:pl-[50px]">
                   <p className="text-[10.83px] leading-[15.62px] font-normal lg:text-[24px] lg:leading-[35px]">
                     {item.answer}
                   </p>
