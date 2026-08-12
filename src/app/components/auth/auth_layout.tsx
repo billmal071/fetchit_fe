@@ -21,7 +21,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
       {/* Rotating background photos + their position dots */}
       <AuthBackgroundCarousel />
 
-      {/* Floated over the photo — the auth pages have no nav to host it. */}
+      
       <div className="absolute top-5 right-5 z-20">
         <ThemeToggle className="bg-surface/85 text-strong border-hairline border backdrop-blur" />
       </div>
