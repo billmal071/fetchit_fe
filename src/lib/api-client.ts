@@ -96,7 +96,17 @@ class ApiClient {
         }
 
         const successResponse = responseData as ApiSuccessResponse<RefreshTokenResponse>;
-        setTokens(successResponse.data.accessToken, successResponse.data.refreshToken);
+        // Accept the nested `tokens` shape (matching /auth/login) and the flat
+        // one this endpoint used to return, so the client works either side of
+        // the backend rollout.
+        const tokens = successResponse.data?.tokens ?? successResponse.data;
+
+        if (!tokens?.accessToken || !tokens?.refreshToken) {
+          clearTokens();
+          throw new ApiError('Malformed refresh response', response.status, 'Bad Response');
+        }
+
+        setTokens(tokens.accessToken, tokens.refreshToken);
       } catch (error) {
         if (!(error instanceof ApiError)) {
           clearTokens();

@@ -74,10 +74,17 @@ export type ApiResponse<T = unknown> = ApiSuccessResponse<T> | ApiErrorResponse;
 export type LoginResponse = ApiResponse<AuthResponseData>;
 export type RegisterResponse = ApiResponse<AuthResponseData>;
 
-export interface RefreshTokenResponse {
+export interface Tokens {
   accessToken: string;
   refreshToken: string;
 }
+
+/**
+ * `POST /auth/refresh` historically returned the token pair flat, while
+ * `POST /auth/login` nested it under `tokens`. The backend is being aligned on
+ * the nested shape, so both are accepted until that rollout completes.
+ */
+export type RefreshTokenResponse = Partial<Tokens> & { tokens?: Tokens };
 
 export type RefreshResponse = ApiResponse<RefreshTokenResponse>;
 
