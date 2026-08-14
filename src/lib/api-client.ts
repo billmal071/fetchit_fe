@@ -96,10 +96,7 @@ class ApiClient {
         }
 
         const successResponse = responseData as ApiSuccessResponse<RefreshTokenResponse>;
-        // Accept the nested `tokens` shape (matching /auth/login) and the flat
-        // one this endpoint used to return, so the client works either side of
-        // the backend rollout.
-        const tokens = successResponse.data?.tokens ?? successResponse.data;
+        const tokens = successResponse.data?.tokens;
 
         if (!tokens?.accessToken || !tokens?.refreshToken) {
           clearTokens();
