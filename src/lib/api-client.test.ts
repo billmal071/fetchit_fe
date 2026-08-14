@@ -1,7 +1,8 @@
 /**
- * The refresh endpoint is being migrated from a flat token pair to the nested
- * `tokens` shape that /auth/login already uses. The client must handle both so
- * it keeps working either side of the backend deploy.
+ * /auth/refresh returns the token pair nested under `tokens`, matching
+ * /auth/login. A payload missing that must clear the session rather than
+ * write `undefined` into localStorage, which used to leave a wedged session
+ * that only a manual logout could clear.
  */
 import { apiClient } from './api-client';
 
@@ -54,7 +55,7 @@ describe('apiClient token refresh', () => {
     };
   };
 
-  it('accepts the nested tokens shape', async () => {
+  it('stores the tokens from the nested shape', async () => {
     const stored = await runRefresh({
       tokens: { accessToken: 'new-access', refreshToken: 'new-refresh' },
     });
@@ -63,11 +64,13 @@ describe('apiClient token refresh', () => {
     expect(stored.refreshToken).toBe('new-refresh');
   });
 
-  it('still accepts the legacy flat shape', async () => {
-    const stored = await runRefresh({ accessToken: 'flat-access', refreshToken: 'flat-refresh' });
+  it('clears the session on the retired flat shape instead of storing undefined', async () => {
+    await expect(
+      runRefresh({ accessToken: 'flat-access', refreshToken: 'flat-refresh' }),
+    ).rejects.toThrow();
 
-    expect(stored.accessToken).toBe('flat-access');
-    expect(stored.refreshToken).toBe('flat-refresh');
+    expect(localStorage.getItem('accessToken')).toBeNull();
+    expect(localStorage.getItem('refreshToken')).toBeNull();
   });
 
   it('clears tokens rather than storing undefined when the payload is malformed', async () => {

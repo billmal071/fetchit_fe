@@ -79,12 +79,10 @@ export interface Tokens {
   refreshToken: string;
 }
 
-/**
- * `POST /auth/refresh` historically returned the token pair flat, while
- * `POST /auth/login` nested it under `tokens`. The backend is being aligned on
- * the nested shape, so both are accepted until that rollout completes.
- */
-export type RefreshTokenResponse = Partial<Tokens> & { tokens?: Tokens };
+/** `POST /auth/refresh` — same nesting as the login and register responses. */
+export interface RefreshTokenResponse {
+  tokens: Tokens;
+}
 
 export type RefreshResponse = ApiResponse<RefreshTokenResponse>;
 
