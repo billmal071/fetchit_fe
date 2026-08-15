@@ -96,7 +96,14 @@ class ApiClient {
         }
 
         const successResponse = responseData as ApiSuccessResponse<RefreshTokenResponse>;
-        setTokens(successResponse.data.accessToken, successResponse.data.refreshToken);
+        const tokens = successResponse.data?.tokens;
+
+        if (!tokens?.accessToken || !tokens?.refreshToken) {
+          clearTokens();
+          throw new ApiError('Malformed refresh response', response.status, 'Bad Response');
+        }
+
+        setTokens(tokens.accessToken, tokens.refreshToken);
       } catch (error) {
         if (!(error instanceof ApiError)) {
           clearTokens();

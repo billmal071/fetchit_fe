@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  NODE_VERSION: '20'
+  NODE_VERSION: '22'
 
 jobs:
   # ─── Lint ──────────────────────────────────────────────────────────────────
@@ -43,6 +43,93 @@ jobs:
       - name: Run linter
         continue-on-error: true
         run: pnpm lint
+
+  # ─── Type Check ────────────────────────────────────────────────────────────
+  # `next build` does not fail the pipeline on type errors, so tsc is the only
+  # thing that catches them. Blocking on purpose: the tree typechecks clean as
+  # of this job being added, so anything it reports is newly introduced.
+  type-check:
+    name: Type Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run tsc
+        run: pnpm type-check
+
+  # ─── Test ──────────────────────────────────────────────────────────────────
+  # Runs the Jest unit suite (jsdom + testing-library). Passes when there are
+  # no tests yet so the gate is in place and starts enforcing as tests land.
+  # Playwright e2e is intentionally not run here (needs browsers + a running
+  # server); use `pnpm test:e2e` locally.
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run tests
+        run: pnpm test:ci
+
+  # ─── Security Audit ────────────────────────────────────────────────────────
+  # Reports known dependency vulnerabilities (pnpm audit). Non-blocking for
+  # now — there is a backlog of pre-existing transitive advisories; this keeps
+  # them visible on every run. Tighten to a hard gate (drop continue-on-error,
+  # lower --audit-level) once the backlog is triaged.
+  audit:
+    name: Security Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Audit dependencies
+        continue-on-error: true
+        run: pnpm audit --audit-level=high
 
   # ─── Build ─────────────────────────────────────────────────────────────────
   # Bound to a GitHub Environment so it can read env-scoped NEXT_PUBLIC_* vars,
@@ -127,7 +214,7 @@ jobs:
   deploy:
     name: Deploy
     runs-on: ubuntu-latest
-    needs: [lint, build]
+    needs: [lint, type-check, test, build]
     if: github.event_name == 'push'
     environment:
       name: >-
