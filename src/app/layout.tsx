@@ -1,32 +1,57 @@
 import type { Metadata } from "next";
-import { Ubuntu, Ubuntu_Sans, Inter, DM_Sans } from "next/font/google"; // <-- use Ubuntu instead of Geist
+import localFont from "next/font/local";
 import "./globals.css";
 
-const ubuntu = Ubuntu({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"], // Regular, Medium, Bold
-  variable: "--font-ubuntu",      // optional CSS variable
+// Fonts are vendored in ./fonts rather than pulled with next/font/google.
+// next/font/google fetches from fonts.googleapis.com at build time, which made
+// every build depend on that request succeeding — it failed the CI build twice
+// with "Error while requesting resource", each time passing on a plain rerun.
+// These are the same latin-subset woff2 files Google serves, committed so the
+// build is hermetic. To add a weight, download the latin woff2 for it and add
+// an entry below.
+
+const ubuntu = localFont({
+  src: [
+    { path: "./fonts/ubuntu-400.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/ubuntu-500.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/ubuntu-700.woff2", weight: "700", style: "normal" },
+  ],
+  display: "swap",
+  variable: "--font-ubuntu",
 });
 
 // Used alongside Ubuntu in the settings designs: Inter for nav/labels, DM Sans for
 // breadcrumbs, field labels and pill buttons.
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const inter = localFont({
+  src: [
+    { path: "./fonts/inter-400.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/inter-500.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/inter-600.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/inter-700.woff2", weight: "700", style: "normal" },
+  ],
+  display: "swap",
   variable: "--font-inter",
 });
 
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+const dmSans = localFont({
+  src: [
+    { path: "./fonts/dm-sans-400.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/dm-sans-500.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/dm-sans-600.woff2", weight: "600", style: "normal" },
+  ],
+  display: "swap",
   variable: "--font-dm-sans",
 });
 
 // Distinct from classic Ubuntu above: the request cards call for Ubuntu Sans
 // SemiBold (600), a weight classic Ubuntu doesn't ship.
-const ubuntuSans = Ubuntu_Sans({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+const ubuntuSans = localFont({
+  src: [
+    { path: "./fonts/ubuntu-sans-500.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/ubuntu-sans-600.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/ubuntu-sans-700.woff2", weight: "700", style: "normal" },
+  ],
+  display: "swap",
   variable: "--font-ubuntu-sans",
 });
 
