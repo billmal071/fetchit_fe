@@ -5,13 +5,14 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { toast } from 'sonner';
-import { Loader2, ArrowLeft, Pencil, User } from 'lucide-react';
+import { Loader2, ArrowLeft, Pencil } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
+import { ProfileHeader } from '@/app/components/dashboard/handymen/profile-header';
 import {
   useCompleteProfile,
   useHandymanProfile,
@@ -125,7 +126,7 @@ export default function HandymanProfilePage() {
   }
 
   return (
-    <div className="relative mx-auto w-full max-w-3xl">
+    <div className="relative w-full">
       <button
         onClick={() => router.back()}
         className="flex shrink-0 items-center text-sm font-medium text-subtle hover:text-brand mb-6 transition-colors"
@@ -134,38 +135,28 @@ export default function HandymanProfilePage() {
         Back
       </button>
 
-      {/* The card is the scroll region so the Back control stays reachable. */}
-      <Card className="border-hairline/60 shadow-sm transition-all">
+      <SurfaceCard title="Profile">
         {!isEditing ? (
-          <CardContent className="p-6 md:p-8">
-            <div className="flex flex-col md:flex-row gap-8 items-start">
-              {/* Left Column: Avatar & Basic Info */}
-              <div className="flex flex-col items-center space-y-4 w-full md:w-1/3">
-                <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-brand/10 flex items-center justify-center bg-surface-muted shrink-0 shadow-inner">
-                  {userData?.avatar ? (
-                    <img src={userData.avatar} alt="Profile" className="w-full h-full object-cover" />
-                  ) : (
-                    <User className="w-12 h-12 text-subtle" />
-                  )}
-                </div>
-                <div className="text-center w-full">
-                  <h2 className="text-xl md:text-2xl font-bold text-strong truncate px-2">
-                    {userData?.firstName ? `${userData.firstName} ${userData.lastName}` : userData?.username || 'Handyman Professional'}
-                  </h2>
-                  <p className="text-sm text-subtle truncate">{userData?.email || userData?.user?.email || 'No email associated'}</p>
-                  {userData?.phone && <p className="text-sm text-subtle mt-1">{userData.phone}</p>}
-                </div>
-                <Button 
-                  onClick={() => setIsEditing(true)} 
-                  className="w-full mt-4 bg-brand hover:bg-brand-hover shadow-sm transition-all"
+          <div className="flex w-full flex-col gap-6">
+            {/* The same cover + avatar treatment as Settings → Account, so a
+                profile reads identically wherever it is shown. */}
+            <ProfileHeader
+              name={userData?.username}
+              subtitle={userData?.email || userData?.user?.email || 'No email associated'}
+              avatarUrl={userData?.avatar}
+              action={
+                <Button
+                  onClick={() => setIsEditing(true)}
+                  size="sm"
+                  className="shrink-0 bg-brand hover:bg-brand-hover"
                 >
-                  <Pencil className="w-4 h-4 mr-2" />
+                  <Pencil className="mr-2 h-4 w-4" />
                   Edit Profile
                 </Button>
-              </div>
-              
-              {/* Right Column: Profile Details */}
-              <div className="flex-1 space-y-8 w-full md:border-l md:border-hairline md:pl-8 pt-6 md:pt-0 border-t border-hairline md:border-t-0">
+              }
+            />
+
+            <div className="w-full space-y-6">
                 <div>
                   <h3 className="text-xs font-semibold text-subtle uppercase tracking-wider mb-2">Professional Bio</h3>
                   <div className="bg-surface-subtle/50 p-4 rounded-xl border border-hairline/50">
@@ -207,16 +198,15 @@ export default function HandymanProfilePage() {
                 </div>
               </div>
             </div>
-          </CardContent>
         ) : (
           <>
-            <CardHeader className="bg-surface-subtle/50 border-b border-hairline">
-              <CardTitle className="text-2xl font-bold">Edit Profile</CardTitle>
-              <CardDescription>
+            <div className="flex w-full flex-col gap-1 border-b border-hairline pb-3">
+              <p className="font-heading-sans text-base font-bold text-strong">Edit Profile</p>
+              <p className="font-ui text-xs text-subtle">
                 Update your professional details to attract more service requests.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="p-6 md:p-8">
+              </p>
+            </div>
+            <div>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                 <div className="space-y-2">
               <Label htmlFor="bio">Professional Bio</Label>
@@ -364,10 +354,10 @@ export default function HandymanProfilePage() {
               </Button>
             </div>
           </form>
-            </CardContent>
+            </div>
           </>
         )}
-      </Card>
+      </SurfaceCard>
     </div>
   );
 }

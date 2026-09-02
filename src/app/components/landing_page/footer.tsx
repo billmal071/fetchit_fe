@@ -151,29 +151,29 @@ export default function Footer() {
           and the footer stays stacked below it.
           Phone type was also 5–9px, and the 26px chips had p-3 padding that left
           roughly 2px for the icon — so only the chip was visible. */}
-      <div className="mx-auto flex max-w-screen-2xl flex-col items-start gap-8 px-6 md:gap-10 md:px-10 lg:flex-row lg:items-center lg:justify-center lg:gap-[103px] lg:px-[83px]">
-        <div ref={brandRef} className="flex flex-col gap-2 opacity-0 lg:gap-[25px]">
+      <div className="mx-auto flex max-w-screen-2xl flex-col items-start gap-8 px-6 md:gap-10 md:px-10 lg:flex-row lg:items-center lg:justify-center lg:gap-16 xl:gap-24 xl:px-16">
+        <div ref={brandRef} className="flex flex-col gap-2 opacity-0 lg:gap-4">
           <div className="flex items-center gap-2">
             {/* Inherits the footer's fixed dark ink, so the mark stays dark on
                 the yellow in both themes rather than following the text ramp. */}
-            <Logo className="h-8 w-8 md:h-10 md:w-10 lg:h-[54px] lg:w-[54px]" />
-            <span className="text-accent-yellow-foreground text-xl font-medium md:text-2xl lg:text-[32px]">
+            <Logo className="h-8 w-8 md:h-9 md:w-9 xl:h-10 xl:w-10" />
+            <span className="text-accent-yellow-foreground text-xl font-medium md:text-2xl">
               Fetchit
             </span>
           </div>
-          <p className="font-regular text-accent-yellow-foreground text-sm md:text-base lg:text-[25px]">
+          <p className="font-regular text-accent-yellow-foreground text-sm md:text-base">
             Everything You Need. Delivered.
           </p>
         </div>
 
         <div
           ref={newsletterRef}
-          className="flex w-full flex-col gap-3 opacity-0 lg:w-[543px] lg:gap-[30px]"
+          className="flex w-full flex-col gap-3 opacity-0 lg:w-[420px] lg:gap-5"
         >
-          <h3 className="text-accent-yellow-foreground text-base font-medium md:text-lg lg:text-[20px]">
+          <h3 className="text-accent-yellow-foreground text-base font-medium md:text-lg">
             Join Our Newsletter
           </h3>
-          <form onSubmit={handleSubscribe} className="relative flex gap-2 sm:gap-[15px]">
+          <form onSubmit={handleSubscribe} className="relative flex gap-2 sm:gap-3">
             <input
               type="email"
               placeholder="Enter your mail"
@@ -181,15 +181,15 @@ export default function Footer() {
               onChange={(e) => setEmail(e.target.value)}
               required
               disabled={isSubscribed}
-              className="text-accent-yellow-foreground bg-accent-yellow-soft/80 h-12 min-w-0 flex-1 rounded-full border-2 border-black/25 px-4 py-2 text-sm placeholder-black/45 focus:ring-2 focus:ring-black focus:ring-offset-2 focus:ring-offset-yellow-400 focus:outline-none disabled:opacity-50 md:h-14 md:text-base lg:h-20 lg:w-[350px] lg:flex-none lg:text-lg"
+              className="text-accent-yellow-foreground bg-accent-yellow-soft/80 h-12 min-w-0 flex-1 rounded-full border-2 border-black/25 px-4 py-2 text-sm placeholder-black/45 focus:ring-2 focus:ring-black focus:ring-offset-2 focus:ring-offset-yellow-400 focus:outline-none disabled:opacity-50 md:h-12 md:text-base lg:w-[260px] lg:flex-none"
             />
             {isSubscribed ? (
               <div
                 ref={successRef}
-                className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-green-600 px-5 text-white md:h-14 lg:h-20 lg:w-[170px]"
+                className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-green-600 px-5 text-white md:h-12 lg:w-[130px]"
               >
                 <Check className="h-5 w-5 lg:h-6 lg:w-6" />
-                <span className="text-sm md:text-base lg:text-[25px]">Done!</span>
+                <span className="text-sm md:text-base">Done!</span>
               </div>
             ) : (
               <Button
@@ -198,7 +198,7 @@ export default function Footer() {
                 disabled={isSubmitting}
                 onMouseEnter={() => handleButtonHover(true)}
                 onMouseLeave={() => handleButtonHover(false)}
-                className="h-12 shrink-0 cursor-pointer !rounded-full !bg-black px-5 text-sm font-normal text-white transition-colors hover:!bg-gray-800 md:h-14 md:text-base lg:h-20 lg:w-[170px] lg:text-[25px]"
+                className="h-12 shrink-0 cursor-pointer !rounded-full !bg-black px-5 text-sm font-normal text-white transition-colors hover:!bg-gray-800 md:h-12 md:text-base lg:w-[130px]"
               >
                 {isSubmitting ? 'Sending...' : 'Subscribe'}
               </Button>
@@ -217,7 +217,7 @@ export default function Footer() {
             rel="noopener noreferrer"
             onMouseEnter={(e) => handleSocialHover(e, true)}
             onMouseLeave={(e) => handleSocialHover(e, false)}
-            className="text-accent-yellow-foreground flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-white opacity-0 hover:bg-gray-100 md:h-14 md:w-14 lg:h-[100px] lg:w-[100px] lg:rounded-2xl"
+            className="text-accent-yellow-foreground flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-white opacity-0 hover:bg-gray-100 md:h-12 md:w-12 xl:h-14 xl:w-14 xl:rounded-xl"
             aria-label="X (Twitter)"
           >
             <Image
@@ -234,7 +234,7 @@ export default function Footer() {
             rel="noopener noreferrer"
             onMouseEnter={(e) => handleSocialHover(e, true)}
             onMouseLeave={(e) => handleSocialHover(e, false)}
-            className="text-accent-yellow-foreground flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-white opacity-0 hover:bg-gray-100 md:h-14 md:w-14 lg:h-[100px] lg:w-[100px] lg:rounded-2xl"
+            className="text-accent-yellow-foreground flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-white opacity-0 hover:bg-gray-100 md:h-12 md:w-12 xl:h-14 xl:w-14 xl:rounded-xl"
             aria-label="WhatsApp"
           >
             <Image
@@ -251,7 +251,7 @@ export default function Footer() {
             rel="noopener noreferrer"
             onMouseEnter={(e) => handleSocialHover(e, true)}
             onMouseLeave={(e) => handleSocialHover(e, false)}
-            className="text-accent-yellow-foreground flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-white opacity-0 hover:bg-gray-100 md:h-14 md:w-14 lg:h-[100px] lg:w-[100px] lg:rounded-2xl"
+            className="text-accent-yellow-foreground flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-white opacity-0 hover:bg-gray-100 md:h-12 md:w-12 xl:h-14 xl:w-14 xl:rounded-xl"
             aria-label="Instagram"
           >
             <Image

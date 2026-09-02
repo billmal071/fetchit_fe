@@ -37,7 +37,7 @@ export function RequestRow({
   const { user } = request;
 
   return (
-    <div className="flex w-full items-center justify-between gap-4 rounded-xl border-[0.5px] border-hairline bg-surface px-4 py-3 transition-shadow hover:shadow-sm sm:px-5 sm:py-4">
+    <div className="flex w-full items-center justify-between gap-4 rounded-xl border border-hairline bg-surface-subtle px-4 py-3 transition-colors hover:border-brand/30 sm:px-5 sm:py-4">
       <button
         type="button"
         onClick={onViewDetails}

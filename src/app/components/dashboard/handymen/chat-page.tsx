@@ -197,13 +197,13 @@ export function ChatPage() {
       <div
         className={cn(
           'flex flex-col border-r border-hairline bg-surface',
-          'w-full md:w-[600px] md:flex shrink-0',
+          'w-full md:w-[340px] lg:w-[380px] md:flex shrink-0',
           showMobileConversation ? 'hidden' : 'flex'
         )}
       >
         {/* Header — design node 3312:466: 50px row, back arrow + 30px title on
             the left, a bordered 50px settings disc on the right. */}
-        <div className="flex shrink-0 flex-col gap-4 px-4 pt-4 md:gap-[30px] md:px-[17px] md:pt-[80px]">
+        <div className="flex shrink-0 flex-col gap-4 px-4 pt-4 md:gap-5 md:px-4 md:pt-6">
           <div className="flex h-[50px] items-center justify-between">
             <div className="flex items-center gap-1 md:gap-[10px]">
               <button
@@ -213,15 +213,15 @@ export function ChatPage() {
               >
                 <ChevronLeft className="h-5 w-5 md:h-10 md:w-10" />
               </button>
-              <h2 className="font-heading text-[18px] font-medium text-strong md:text-[30px] md:leading-[50px]">
+              <h2 className="font-heading text-lg font-medium text-strong md:text-xl">
                 Chat
               </h2>
             </div>
             <button
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-hairline bg-surface-raised text-strong transition-colors hover:bg-surface-muted md:h-[50px] md:w-[50px]"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-hairline bg-surface-raised text-strong transition-colors hover:bg-surface-muted md:h-11 md:w-11"
               aria-label="Chat settings"
             >
-              <Settings className="h-5 w-5 md:h-[30px] md:w-[30px]" strokeWidth={1.5} />
+              <Settings className="h-5 w-5" strokeWidth={1.5} />
             </button>
           </div>
 
@@ -233,19 +233,19 @@ export function ChatPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="Search conversations"
-              className="h-[48px] w-full rounded-full border border-hairline bg-surface-subtle px-4 text-center text-sm text-strong transition-all focus:outline-none focus:ring-1 focus:ring-hairline md:h-[63px] md:text-[15.674px]"
+              className="h-11 w-full rounded-full border border-hairline bg-surface-subtle px-4 text-center text-sm text-strong transition-all focus:outline-none focus:ring-1 focus:ring-hairline md:h-12"
             />
             {!searchQuery && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center gap-[3.918px] text-subtle">
-                <Search className="h-4 w-4 md:h-[18.8px] md:w-[18.8px]" />
-                <span className="font-ui text-sm md:text-[15.674px]">Search</span>
+                <Search className="h-4 w-4" />
+                <span className="font-ui text-sm">Search</span>
               </div>
             )}
           </div>
         </div>
 
         {/* Conversation list */}
-        <div className="min-h-0 flex-1 overflow-y-auto pb-16 md:mt-[34px] md:px-[17px] md:pb-0">
+        <div className="min-h-0 flex-1 overflow-y-auto pb-16 md:mt-5 md:px-4 md:pb-0">
           {isLoading ? (
             <>
               <SkeletonChatItem />
@@ -262,11 +262,11 @@ export function ChatPage() {
                 onClick={() => handleSelectConversation(conv)}
                 className={cn(
                   'flex cursor-pointer items-center gap-3 border-b border-hairline px-4 py-3 transition-colors last:border-b-0 hover:bg-surface-subtle active:bg-surface-muted',
-                  'md:gap-[17.55px] md:rounded-xl md:px-2 md:py-[11px]',
+                  'md:gap-3 md:rounded-xl md:px-2 md:py-2.5',
                   activeConversation?.id === conv.id && 'bg-surface-subtle'
                 )}
               >
-                <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full md:h-[70px] md:w-[70px]">
+                <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full md:h-12 md:w-12">
                   <Image
                     src={conv.user.avatar}
                     alt={conv.user.name}
@@ -276,15 +276,15 @@ export function ChatPage() {
                   />
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5 md:gap-[13.163px]">
-                  <span className="truncate font-heading text-[14px] leading-tight font-medium text-strong md:text-[26.326px]">
+                  <span className="truncate font-heading text-sm leading-tight font-medium text-strong md:text-base">
                     {conv.user.name}
                   </span>
-                  <p className="truncate font-ui text-[12px] leading-tight text-body md:text-[13.163px]">
+                  <p className="truncate font-ui text-xs leading-tight text-body">
                     {conv.lastMessage}
                   </p>
                 </div>
                 {/* Vertically centred against the whole row, per node 3312:494. */}
-                <span className="shrink-0 self-center font-ui text-[11px] font-medium text-subtle md:text-[13.163px]">
+                <span className="shrink-0 self-center font-ui text-[11px] font-medium text-subtle">
                   {conv.timestamp}
                 </span>
               </div>

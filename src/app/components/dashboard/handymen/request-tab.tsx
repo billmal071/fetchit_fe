@@ -7,14 +7,20 @@ type TabType = 'new' | 'ongoing' | 'completed';
 interface RequestTabsProps {
   activeTab: TabType;
   onTabChange: (tab: TabType) => void;
+  /** Relabel the three tabs; the shopper orders list reuses the strip. */
+  labels?: Partial<Record<TabType, string>>;
 }
 
-export function RequestTabs({ activeTab, onTabChange }: RequestTabsProps) {
-  const tabs: Array<{ id: TabType; label: string }> = [
-    { id: 'new', label: 'New Requests' },
-    { id: 'ongoing', label: 'Ongoing' },
-    { id: 'completed', label: 'Completed' },
-  ];
+const DEFAULT_LABELS: Record<TabType, string> = {
+  new: 'New Requests',
+  ongoing: 'Ongoing',
+  completed: 'Completed',
+};
+
+export function RequestTabs({ activeTab, onTabChange, labels }: RequestTabsProps) {
+  const tabs: Array<{ id: TabType; label: string }> = (
+    ['new', 'ongoing', 'completed'] as const
+  ).map((id) => ({ id, label: labels?.[id] ?? DEFAULT_LABELS[id] }));
 
   return (
     <div className="flex flex-col">

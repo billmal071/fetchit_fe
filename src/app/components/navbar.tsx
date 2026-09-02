@@ -26,15 +26,15 @@ export default function Navbar() {
   return (
     <header className="fixed inset-x-0 top-0 z-50">
       {/* ================= DESKTOP (lg and up) ================= */}
-      <div className="hidden px-8 pt-8 lg:block lg:px-[102px] lg:pt-[50px]">
-        <div className="bg-brand-tint/95 border-hairline mx-auto max-w-screen-2xl rounded-full border px-8 py-4 backdrop-blur lg:px-[51px] lg:py-[25.5px]">
+      <div className="hidden px-6 pt-5 lg:block xl:px-12 2xl:px-[102px] 2xl:pt-8">
+        <div className="bg-brand-tint/95 border-hairline mx-auto max-w-screen-2xl rounded-full border px-6 py-3 backdrop-blur xl:px-10 xl:py-4">
           <nav className="flex items-center justify-between gap-6">
             <Link href="/" className="text-strong flex shrink-0 items-center gap-2">
-              <Logo className="h-12 w-12 lg:h-[51.84px] lg:w-[51.84px]" />
-              <span className="text-xl font-medium lg:text-[32px]">Fetchit</span>
+              <Logo className="h-9 w-9 xl:h-10 xl:w-10" />
+              <span className="text-lg font-medium xl:text-xl">Fetchit</span>
             </Link>
 
-            <div className="text-strong flex gap-6 text-base lg:gap-[30px] lg:text-[22px]">
+            <div className="text-strong flex gap-5 text-sm xl:gap-7 xl:text-base">
               {NAV_LINKS.map((link) => (
                 <Link
                   key={link.href}
@@ -46,14 +46,14 @@ export default function Navbar() {
               ))}
             </div>
 
-            <div className="flex shrink-0 items-center gap-4 lg:gap-6">
+            <div className="flex shrink-0 items-center gap-3 xl:gap-4">
               <ThemeToggle />
-              <Link href="/login" className="text-brand text-base lg:text-[22px]">
+              <Link href="/login" className="text-brand text-sm xl:text-base">
                 Login
               </Link>
               <Link
                 href="/register"
-                className="bg-brand hover:bg-brand-hover flex items-center justify-center rounded-full px-5 py-2 text-base text-white transition-colors lg:h-[55px] lg:w-[137px] lg:text-[22px]"
+                className="bg-brand hover:bg-brand-hover flex items-center justify-center rounded-full px-5 py-2.5 text-sm text-white transition-colors xl:px-6 xl:text-base"
               >
                 Sign Up
               </Link>

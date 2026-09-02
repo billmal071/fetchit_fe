@@ -11,6 +11,7 @@ import { handymanService } from '@/lib/handyman';
 import { useServiceCategories } from '@/hooks/use-handyman';
 import { isUploadConfigured, uploadFile } from '@/lib/uploads';
 import type { DocumentType, UploadDocumentPayload } from '@/types/handyman';
+import { Logo } from '@/app/components/shared/logo';
 
 const DRAFT_KEY = 'handyman_onboarding_draft';
 
@@ -136,7 +137,7 @@ function PersonalDetailsForm() {
 
   const proceedToDashboard = () => {
     if (type === 'shopper') {
-      router.push('/personal-shopper');
+      router.push('/shopper');
     } else {
       router.push('/handymen');
     }
@@ -249,12 +250,10 @@ function PersonalDetailsForm() {
   return (
     <div className="min-h-screen bg-surface flex flex-col">
       {/* Header */}
-      <header className="w-full bg-surface px-8 py-4 border-b border-hairline flex items-center justify-between">
+      <header className="w-full bg-surface px-6 py-4 border-b border-hairline flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 bg-brand rounded items-center justify-center">
-            <span className="text-white font-bold text-xl leading-none italic">f</span>
-          </div>
-          <span className="text-xl font-bold tracking-tight">Fetchit</span>
+          <Logo className="text-strong h-8 w-8" />
+          <span className="text-lg font-bold tracking-tight">Fetchit</span>
         </div>
         <Button 
           variant="outline" 

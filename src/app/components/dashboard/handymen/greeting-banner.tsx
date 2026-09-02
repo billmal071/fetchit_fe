@@ -34,39 +34,36 @@ const COPY: Record<BannerStatus, { subtitle: string; cta: string }> = {
 };
 
 /**
- * The tinted hero at the top of the handyman dashboard: greeting, a one-line
- * nudge, and the CTA into the verification form.
+ * The hero at the top of the handyman dashboard: greeting, a one-line nudge,
+ * and the CTA into the verification form.
+ *
+ * Carries the same /banner-bg.png photo the earlier dashboard banner used,
+ * with a dark scrim over it so the white text stays legible in both themes.
  */
 export function GreetingBanner({ name, status, onAction, isLoading }: GreetingBannerProps) {
   const { subtitle, cta } = COPY[status];
   const firstName = name?.trim().split(/\s+/)[0];
 
   return (
-    <section className="relative overflow-hidden rounded-2xl bg-brand-tint px-5 py-6 sm:px-8 sm:py-7">
-      {/* Decorative chevron wash from the design; purely ornamental. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-y-0 right-0 w-2/3 opacity-[0.07]"
-        style={{
-          backgroundImage:
-            'repeating-linear-gradient(115deg, var(--color-brand) 0 2px, transparent 2px 22px)',
-        }}
-      />
+    <section
+      className="relative overflow-hidden rounded-2xl bg-brand-tint bg-cover bg-center bg-no-repeat px-5 py-6 sm:px-8 sm:py-7"
+      style={{ backgroundImage: "url('/banner-bg.png')" }}
+    >
+      <div aria-hidden className="absolute inset-0 bg-black/45" />
 
       <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
-          <h1 className="font-heading text-xl leading-tight font-bold text-strong sm:text-2xl">
+          <h1 className="font-heading text-xl leading-tight font-bold text-white sm:text-2xl">
             {isLoading ? (
-              <span className="inline-block h-7 w-56 max-w-full animate-pulse rounded-md bg-brand/15 align-middle" />
+              <span className="inline-block h-7 w-56 max-w-full animate-pulse rounded-md bg-white/20 align-middle" />
             ) : (
               <>
                 {greetingFor()}
-                {firstName ? `, ${firstName}` : ''}{' '}
-                <span aria-hidden>👋</span>
+                {firstName ? `, ${firstName}` : ''} <span aria-hidden>👋</span>
               </>
             )}
           </h1>
-          <p className="font-ui mt-2 max-w-xl text-xs leading-relaxed text-body sm:text-sm">
+          <p className="font-ui mt-2 max-w-xl text-xs leading-relaxed text-white/85 sm:text-sm">
             {subtitle}
           </p>
         </div>

@@ -53,10 +53,10 @@ const HiwCard = ({
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent rounded-3xl" />
         {/* Title overlay on image */}
         <div className="absolute bottom-6 left-4 right-4">
-          <h3 className="text-white text-[17.32px] sm:text-[24px] font-bold drop-shadow-lg">
+          <h3 className="text-white text-base sm:text-lg font-bold drop-shadow-lg">
             {title}
           </h3>
-          <p className="text-white/80 text-[10.82px] sm:text-[14px] mt-1">
+          <p className="text-white/80 text-[11px] sm:text-xs mt-1">
             Tap to learn more
           </p>
         </div>
@@ -69,7 +69,7 @@ const HiwCard = ({
         } ${position === 2 ? 'pb-[26px]' : 'pt-[26px]'}`}
       >
         <h3
-          className={`border-body text-body mb-4 ml-2 w-fit rounded-full border-2 px-3 py-2 text-[11.55px] leading-[120%] font-normal sm:px-4 sm:py-2.5 sm:text-[16px] md:mb-11 md:ml-4 ${
+          className={`border-body text-body mb-4 ml-2 w-fit rounded-full border-2 px-3 py-1.5 text-[11px] leading-[120%] font-normal sm:px-4 sm:py-2 sm:text-sm md:mb-8 md:ml-4 ${
             position === 2 && 'bg-surface absolute top-3 z-20 rounded-full sm:top-5'
           }`}
         >
@@ -80,11 +80,11 @@ const HiwCard = ({
             position === 2 ? 'flex-col-reverse' : 'flex-col'
           }`}
         >
-          <h1 className="text-strong max-w-[85%] px-3 text-[17.32px] leading-[140%] font-bold sm:max-w-[65%] sm:text-[24px]">
+          <h1 className="text-strong max-w-[85%] px-3 text-base leading-[140%] font-bold sm:max-w-[65%] sm:text-lg">
             {title}
           </h1>
           <p
-            className={`text-body px-3 text-[10.82px] leading-[156%] font-normal sm:text-[16px] ${
+            className={`text-body px-3 text-[11px] leading-[156%] font-normal sm:text-sm ${
               position === 2 && 'order-first'
             }`}
           >

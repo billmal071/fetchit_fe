@@ -87,7 +87,7 @@ export function RequestCard({
     .toUpperCase();
 
   return (
-    <div className="w-full overflow-hidden rounded-[15px] border-[0.5px] border-hairline bg-surface p-4 transition-shadow hover:shadow-md sm:p-6">
+    <div className="w-full overflow-hidden rounded-xl border border-hairline bg-surface-subtle p-4 transition-colors hover:border-brand/30 sm:p-5">
       <div className="flex w-full flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         {/* Left - user info */}
         <div className="flex min-w-0 items-center gap-[15px]">

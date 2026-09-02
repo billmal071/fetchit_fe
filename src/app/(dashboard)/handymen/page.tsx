@@ -9,6 +9,7 @@ import { StatCard, StatGrid } from '@/app/components/dashboard/handymen/stat-car
 import { RequestRow } from '@/app/components/dashboard/handymen/request-row';
 import { RequestDetailModal } from '@/app/components/dashboard/handymen/request-modal.detail';
 import { EmptyState } from '@/app/components/dashboard/handymen/empty-state';
+import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
 import {
   useApplyToRequest,
   useBrowseRequests,
@@ -96,8 +97,8 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl">
-      <div className="flex flex-col gap-6 sm:gap-7">
+    <div className="w-full">
+      <div className="flex flex-col gap-5 sm:gap-6">
         <GreetingBanner
           name={user?.username}
           status={bannerStatus}
@@ -105,8 +106,7 @@ export default function DashboardPage() {
           isLoading={!user && isDashboardLoading}
         />
 
-        <section>
-          <h2 className="font-heading mb-3 text-sm font-medium text-body">Overview</h2>
+        <SurfaceCard title="Overview">
           <StatGrid>
             <StatCard
               label="Active Jobs"
@@ -131,34 +131,35 @@ export default function DashboardPage() {
           </StatGrid>
 
           {isDashboardError && (
-            <p className="font-ui mt-3 text-xs text-destructive">
+            <p className="font-ui text-xs text-destructive">
               {dashboardError?.message ?? 'Could not load your stats.'}
             </p>
           )}
-        </section>
+        </SurfaceCard>
 
-        <section className="flex flex-col">
-          <div className="mb-3 flex items-center justify-between gap-4">
-            <h2 className="font-heading text-sm font-medium text-body">New Request</h2>
+        <SurfaceCard
+          title="New Request"
+          action={
             <Link
               href="/handymen/services"
-              className="font-ui text-sm font-medium text-brand underline underline-offset-4 hover:text-brand-hover"
+              className="font-ui shrink-0 text-sm font-medium text-brand underline underline-offset-4 hover:text-brand-hover"
             >
               View All
             </Link>
-          </div>
+          }
+        >
 
           {isRequestsLoading ? (
             <div className="space-y-3">
               {Array.from({ length: 2 }).map((_, index) => (
                 <div
                   key={index}
-                  className="h-[76px] animate-pulse rounded-xl border-[0.5px] border-hairline bg-surface-muted/60"
+                  className="h-[76px] animate-pulse rounded-xl border border-hairline bg-surface-muted/60"
                 />
               ))}
             </div>
           ) : !isVerified ? (
-            <div className="rounded-xl border-[0.5px] border-hairline bg-surface py-10">
+            <div className="py-6">
               <EmptyState
                 message={
                   bannerStatus === 'pending'
@@ -168,7 +169,7 @@ export default function DashboardPage() {
               />
             </div>
           ) : requests.length === 0 ? (
-            <div className="rounded-xl border-[0.5px] border-hairline bg-surface py-10">
+            <div className="py-6">
               <EmptyState message="No new requests yet" />
             </div>
           ) : (
@@ -185,7 +186,7 @@ export default function DashboardPage() {
               ))}
             </div>
           )}
-        </section>
+        </SurfaceCard>
       </div>
 
       {selectedRequest && (

@@ -15,6 +15,7 @@ import GoogleSignIn from '@/app/components/auth/google_signin';
 import { loginSchema, type LoginFormData } from '@/lib/validations/auth';
 import { authService } from '@/lib/auth';
 import { setTokens } from '@/lib/api-client';
+import { destinationAfterLogin } from '@/lib/onboarding';
 import { ApiError } from '@/lib/api-client';
 
 export default function LoginPage() {
@@ -44,48 +45,9 @@ export default function LoginPage() {
         setTokens(response.tokens.accessToken, response.tokens.refreshToken);
       }
 
-      const { role, createdAt, lastLoginAt } = response.user;
-      const roleUpper = role?.toUpperCase();
-      const createdAtDate = new Date(createdAt);
-      const now = new Date();
-      
-      // Calculate account age in minutes
-      const minutesSinceCreation = (now.getTime() - createdAtDate.getTime()) / (1000 * 60);
-
-      // Determine if this is essentially the "first login" session
-      // If lastLoginAt is null, it's definitely the first login.
-      // If lastLoginAt is provided, we check if the account was just created (e.g., within the last 30 minutes)
-      const isFirstLogin = !lastLoginAt || minutesSinceCreation < 30;
-
-      // 1. If they have a specialized role already (Handyman or Shopper), always take them to their dashboard
-      if (roleUpper === 'HANDYMAN') {
-        router.push('/handymen');
-        return;
-      } 
-      
-      if (roleUpper === 'PERSONAL_SHOPPER' || roleUpper === 'SHOPPER') {
-        router.push('/personal-shopper');
-        return;
-      }
-
-      // 2. For CUSTOMER role (which is usually the default for new signups):
-      // - If it's their first login, take them to onboarding so they can pick their role.
-      // - If they have logged in before, assume they've already made their choice or are happy as a customer.
-      if (roleUpper === 'CUSTOMER') {
-        if (isFirstLogin) {
-          router.push('/onboarding');
-        } else {
-          router.push('/customer');
-        }
-        return;
-      }
-
-      // 3. Fallback for any other cases
-      router.push('/onboarding');
-
-
-
-
+      // An onboarded user goes straight to their dashboard; the role picker is
+      // only for an account that has never chosen one. See lib/onboarding.ts.
+      router.push(destinationAfterLogin(response.user));
 
     } catch (err) {
       if (err instanceof ApiError) {

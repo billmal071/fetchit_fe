@@ -104,7 +104,7 @@ export function FAQSection() {
     >
       <h2
         ref={titleRef}
-        className="text-strong mb-5 text-center text-[22.4px] font-medium opacity-0 lg:mb-10 lg:text-[32px]"
+        className="text-strong mb-5 text-center text-xl font-medium opacity-0 lg:mb-8 lg:text-2xl xl:text-[28px]"
       >
         Frequently Asked Questions
       </h2>
@@ -114,9 +114,9 @@ export function FAQSection() {
           <div key={item.id} className="overflow-hidden rounded-lg opacity-0">
             <button
               onClick={() => toggleExpand(item.id)}
-              className="bg-brand/60 hover:bg-brand flex w-full items-center justify-between py-[16.45px] pl-[13.74] text-white transition-colors lg:pr-[72.92px] lg:pl-[50px]"
+              className="bg-brand/60 hover:bg-brand flex w-full items-center justify-between px-5 py-4 text-white transition-colors lg:px-8"
             >
-              <span className="text-left text-[17.32px] font-medium text-white lg:py-7 lg:text-[25px]">
+              <span className="text-left text-sm font-medium text-white lg:py-2 lg:text-base">
                 {item.question}
               </span>
               <div className="mr-5 ml-4 shrink-0">
@@ -136,8 +136,8 @@ export function FAQSection() {
               }`}
             >
               <div className="overflow-hidden">
-                <div className="pl:[13.74px] pr:[26.92px] pb:[25.67px] pt:[7.97px] border-brand bg-brand/60 border-t px-6 py-4 text-white lg:pt-[31px] lg:pr-[98px] lg:pb-[94px] lg:pl-[50px]">
-                  <p className="text-[10.83px] leading-[15.62px] font-normal lg:text-[24px] lg:leading-[35px]">
+                <div className="border-brand bg-brand/60 border-t px-5 py-4 text-white lg:px-8 lg:py-6">
+                  <p className="text-xs font-normal leading-relaxed lg:text-sm">
                     {item.answer}
                   </p>
                 </div>

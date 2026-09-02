@@ -8,6 +8,7 @@ import { RequestCard } from '@/app/components/dashboard/handymen/request-card';
 import { RequestTabs } from '@/app/components/dashboard/handymen/request-tab';
 import { RequestDetailModal } from '@/app/components/dashboard/handymen/request-modal.detail';
 import { EmptyState } from '@/app/components/dashboard/handymen/empty-state';
+import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
 import {
   useApplyToRequest,
   useAssignedRequests,
@@ -131,76 +132,74 @@ function JobsPageContent() {
         : 'No completed jobs';
 
   return (
-    <div className="mx-auto w-full max-w-[981px]">
-      <h1 className="font-heading text-lg leading-[1.4] font-bold text-strong sm:text-xl">
-        Job Requests
-      </h1>
+    <div className="w-full">
+      <SurfaceCard title="Job Requests" flush>
+        <div className="px-4 sm:px-5">
+          <RequestTabs activeTab={tab} onTabChange={(next) => setTab(next)} />
+        </div>
 
-      <div className="mt-4">
-        <RequestTabs activeTab={tab} onTabChange={(next) => setTab(next)} />
-      </div>
-
-      <div className="mt-6 flex flex-col gap-4 sm:gap-5">
-        {activeQuery.isLoading ? (
-          Array.from({ length: 3 }).map((_, index) => (
-            <div
-              key={index}
-              className="h-[120px] animate-pulse rounded-[15px] border-[0.5px] border-hairline bg-surface-muted/60"
-            />
-          ))
-        ) : activeQuery.isError ? (
-          <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3 text-center">
-            <p className="font-ui text-sm text-destructive">
-              {activeQuery.error?.statusCode === 403
-                ? 'Browsing open jobs unlocks once your verification is approved.'
-                : (activeQuery.error?.message ?? 'Could not load job requests.')}
-            </p>
-            <button
-              type="button"
-              onClick={() => activeQuery.refetch()}
-              className="font-ui text-sm font-medium text-brand underline underline-offset-4"
-            >
-              Try again
-            </button>
-          </div>
-        ) : requests.length === 0 ? (
-          <div className="flex min-h-[40vh] items-center justify-center">
-            <EmptyState message={emptyMessage} />
-          </div>
-        ) : (
-          requests.map((request) => {
-            const raw = rawById.get(request.id);
-            const hasApplied = tab === 'new' && appliedIds.has(request.id);
-            const needsStart =
-              tab === 'ongoing' && NEEDS_START.has(String(raw?.status ?? '').toUpperCase());
-
-            return (
-              <RequestCard
-                key={request.id}
-                request={request}
-                tabType={tab}
-                isBusy={isBusy}
-                onViewDetails={() => setSelectedRequest(request)}
-                onAccept={() => handleAccept(request)}
-                onDecline={() => hide(request, 'Request hidden')}
-                onStart={needsStart ? () => handleStart(request) : undefined}
-                onComplete={() => handleComplete(request)}
-                onChat={() => router.push('/handymen/chat')}
-                onDelete={() => hide(request, 'Removed from your list')}
-                onCancel={
-                  hasApplied
-                    ? () =>
-                        toast.info('Withdrawing an application isn’t supported yet', {
-                          description:
-                            'The customer can still decline it, or you can message them.',
-                        })
-                    : undefined
-                }
+        <div className="flex flex-col gap-4 p-4 sm:gap-5 sm:p-5">
+          {activeQuery.isLoading ? (
+            Array.from({ length: 3 }).map((_, index) => (
+              <div
+                key={index}
+                className="h-[120px] animate-pulse rounded-xl border border-hairline bg-surface-muted/60"
               />
-            );
-          })
-        )}
-      </div>
+            ))
+          ) : activeQuery.isError ? (
+            <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3 text-center">
+              <p className="font-ui text-sm text-destructive">
+                {activeQuery.error?.statusCode === 403
+                  ? 'Browsing open jobs unlocks once your verification is approved.'
+                  : (activeQuery.error?.message ?? 'Could not load job requests.')}
+              </p>
+              <button
+                type="button"
+                onClick={() => activeQuery.refetch()}
+                className="font-ui text-sm font-medium text-brand underline underline-offset-4"
+              >
+                Try again
+              </button>
+            </div>
+          ) : requests.length === 0 ? (
+            <div className="flex min-h-[40vh] items-center justify-center">
+              <EmptyState message={emptyMessage} />
+            </div>
+          ) : (
+            requests.map((request) => {
+              const raw = rawById.get(request.id);
+              const hasApplied = tab === 'new' && appliedIds.has(request.id);
+              const needsStart =
+                tab === 'ongoing' && NEEDS_START.has(String(raw?.status ?? '').toUpperCase());
+
+              return (
+                <RequestCard
+                  key={request.id}
+                  request={request}
+                  tabType={tab}
+                  isBusy={isBusy}
+                  onViewDetails={() => setSelectedRequest(request)}
+                  onAccept={() => handleAccept(request)}
+                  onDecline={() => hide(request, 'Request hidden')}
+                  onStart={needsStart ? () => handleStart(request) : undefined}
+                  onComplete={() => handleComplete(request)}
+                  onChat={() => router.push('/handymen/chat')}
+                  onDelete={() => hide(request, 'Removed from your list')}
+                  onCancel={
+                    hasApplied
+                      ? () =>
+                          toast.info('Withdrawing an application isn’t supported yet', {
+                            description:
+                              'The customer can still decline it, or you can message them.',
+                          })
+                      : undefined
+                  }
+                />
+              );
+            })
+          )}
+        </div>
+      </SurfaceCard>
 
       {selectedRequest && (
         <RequestDetailModal
@@ -222,7 +221,7 @@ export default function JobsPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto flex h-full w-full max-w-[981px] flex-col">
+        <div className="w-full">
           <div className="h-8 w-48 animate-pulse rounded-md bg-surface-muted" />
         </div>
       }

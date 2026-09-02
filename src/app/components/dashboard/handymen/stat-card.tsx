@@ -15,7 +15,7 @@ export function StatCard({ label, value, isLoading, className }: StatCardProps) 
   return (
     <div
       className={cn(
-        'relative rounded-xl border-[0.5px] border-hairline bg-surface px-4 py-4 sm:px-5',
+        'relative rounded-xl border border-hairline bg-surface-subtle px-4 py-4 sm:px-5',
         className
       )}
     >

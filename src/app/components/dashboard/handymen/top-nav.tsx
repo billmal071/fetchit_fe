@@ -6,12 +6,30 @@ import { useRouter } from 'next/navigation';
 import { Bell, Pencil, User, LogOut } from 'lucide-react';
 import { authService } from '@/lib/auth';
 import { clearTokens } from '@/lib/api-client';
+import { clearOnboardedMarker } from '@/lib/onboarding';
 import { toast } from 'sonner';
 import { ThemeToggle } from '@/app/components/shared/theme-toggle';
 import { Logo } from '@/app/components/shared/logo';
 import { useCurrentUser } from '@/hooks/use-user';
 
-export function TopNav() {
+interface TopNavProps {
+  /** Where the profile menu item navigates. */
+  profileHref?: string;
+  searchPlaceholder?: string;
+  /** Rendered between the search field and the icon cluster. */
+  children?: React.ReactNode;
+}
+
+/**
+ * Shared dashboard header. Defaults to the handyman route; the shopper
+ * section passes its own profile target and placeholder rather than
+ * duplicating the component.
+ */
+export function TopNav({
+  profileHref = '/handymen/profile',
+  searchPlaceholder = 'Search personal shoppers to run errands...',
+  children,
+}: TopNavProps = {}) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -35,6 +53,8 @@ export function TopNav() {
     } finally {
       // Always remove tokens and redirect even if backend logout fails
       clearTokens();
+      // Otherwise the next account on this device skips the role picker.
+      clearOnboardedMarker();
       toast.success('Logged out successfully');
       router.push('/login');
     }
@@ -53,10 +73,12 @@ export function TopNav() {
           <input
             type="text"
             className="bg-surface-muted border-hairline text-strong placeholder:text-subtle focus:ring-brand h-11 w-full rounded-full border pr-4 pl-5 text-sm focus:ring-2 focus:outline-none md:h-12"
-            placeholder="Search personal shoppers to run errands..."
+            placeholder={searchPlaceholder}
           />
         </div>
       </div>
+
+      {children}
 
       {/* Right Icons */}
       <div className="ml-auto flex items-center gap-4">
@@ -90,7 +112,7 @@ export function TopNav() {
               <button 
                 onClick={() => {
                   setIsDropdownOpen(false);
-                  router.push('/handymen/profile');
+                  router.push(profileHref);
                 }}
                 className="text-body hover:bg-surface-subtle hover:text-brand flex w-full items-center gap-2 px-4 py-3 text-left text-sm transition-colors"
               >

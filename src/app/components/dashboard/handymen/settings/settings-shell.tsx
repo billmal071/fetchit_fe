@@ -6,6 +6,7 @@ import { useQueryState, parseAsStringLiteral } from 'nuqs';
 import { toast } from 'sonner';
 import { authService } from '@/lib/auth';
 import { clearTokens } from '@/lib/api-client';
+import { clearOnboardedMarker } from '@/lib/onboarding';
 import { cn } from '@/lib/utils';
 import { GeneralTab } from './general-tab';
 import { PreferenceTab } from './preference-tab';
@@ -44,7 +45,7 @@ export function SettingsShell() {
     >
       {/* Title + breadcrumb */}
       <div className="flex w-full shrink-0 flex-col justify-center gap-1">
-        <h1 className="font-heading text-xl leading-[1.4] font-bold text-strong sm:text-2xl">
+        <h1 className="font-heading text-lg leading-[1.4] font-bold text-strong sm:text-xl">
           Settings
         </h1>
         <nav aria-label="Breadcrumb" className="px-2 sm:px-4">
@@ -84,7 +85,7 @@ export function SettingsShell() {
                   onClick={() => setTab(item.id)}
                   aria-current={isActive ? 'page' : undefined}
                   className={cn(
-                    'font-ui shrink-0 rounded-xl border border-transparent px-4 py-3 text-left text-base font-medium whitespace-nowrap transition-colors sm:py-4 lg:w-full lg:shrink lg:text-xl lg:whitespace-normal',
+                    'font-ui shrink-0 rounded-xl border border-transparent px-4 py-3 text-left text-sm font-medium whitespace-nowrap transition-colors sm:py-3.5 lg:w-full lg:shrink lg:text-base lg:whitespace-normal',
                     'focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none',
                     isActive
                       ? 'border-b-4 border-b-[#6639CA] bg-brand/10 text-body lg:border-b lg:border-b-transparent lg:border-r-4 lg:border-r-[#6639CA]'
@@ -135,6 +136,8 @@ function SettingsFooter({ className }: { className?: string }) {
     } finally {
       // Always clear tokens and redirect even if the backend call fails.
       clearTokens();
+      // Otherwise the next account on this device skips the role picker.
+      clearOnboardedMarker();
       toast.success('Logged out successfully');
       router.push('/login');
     }
@@ -164,7 +167,7 @@ function SettingsFooter({ className }: { className?: string }) {
       <button
         type="button"
         onClick={handleLogout}
-        className="font-ui w-full rounded-lg py-2 text-center text-lg leading-[1.4] font-medium text-destructive transition-colors hover:bg-destructive/5 focus-visible:ring-2 focus-visible:ring-destructive focus-visible:outline-none lg:text-xl"
+        className="font-ui w-full rounded-lg py-2 text-center text-sm leading-[1.4] font-medium text-destructive transition-colors hover:bg-destructive/5 focus-visible:ring-2 focus-visible:ring-destructive focus-visible:outline-none lg:text-base"
       >
         Logout
       </button>
