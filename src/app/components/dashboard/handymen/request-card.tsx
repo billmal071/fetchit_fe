@@ -17,6 +17,13 @@ interface RequestCardProps {
   onDelete?: () => void;
   /** Renders the design's "Cancel Request" pill (Jobs page, node 3440:468). */
   onCancel?: () => void;
+  /**
+   * Shown instead of "Complete" while the job is still assigned — the API
+   * requires PATCH .../start before .../complete will accept it.
+   */
+  onStart?: () => void;
+  /** Disables every pill while a mutation for this card is in flight. */
+  isBusy?: boolean;
 }
 
 type PillVariant = 'accept' | 'neutral' | 'danger';
@@ -27,23 +34,30 @@ const PILL_VARIANTS: Record<PillVariant, string> = {
   danger: 'bg-[rgba(255,22,22,0.06)] text-destructive hover:bg-[rgba(255,22,22,0.12)]',
 };
 
-/** Design pill: 40x20 padding, 20px radius, Inter SemiBold 20px. */
+/**
+ * Design pill. The mock draws these at 20px text with 40x20 padding, which
+ * dwarfs the card on a laptop, so the top step is capped well below that.
+ */
 function ActionPill({
   variant,
   onClick,
+  disabled,
   children,
 }: {
   variant: PillVariant;
   onClick?: () => void;
+  disabled?: boolean;
   children: ReactNode;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       className={cn(
-        'font-ui flex shrink-0 items-center justify-center gap-2 rounded-[20px] px-6 py-3 text-base font-semibold whitespace-nowrap transition-colors lg:px-10 lg:py-5 lg:text-xl',
+        'font-ui flex shrink-0 items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors sm:px-6 sm:py-3 sm:text-base',
         'focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:outline-none',
+        'disabled:cursor-not-allowed disabled:opacity-50',
         PILL_VARIANTS[variant]
       )}
     >
@@ -62,6 +76,8 @@ export function RequestCard({
   onChat,
   onDelete,
   onCancel,
+  onStart,
+  isBusy,
 }: RequestCardProps) {
   const { user } = request;
   const initials = user.name
@@ -71,13 +87,13 @@ export function RequestCard({
     .toUpperCase();
 
   return (
-    <div className="w-full overflow-hidden rounded-[15px] border-[0.5px] border-hairline bg-surface p-5 transition-shadow hover:shadow-md sm:p-[35px]">
-      <div className="flex w-full flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+    <div className="w-full overflow-hidden rounded-[15px] border-[0.5px] border-hairline bg-surface p-4 transition-shadow hover:shadow-md sm:p-6">
+      <div className="flex w-full flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         {/* Left - user info */}
         <div className="flex min-w-0 items-center gap-[15px]">
           <Avatar
             className={cn(
-              'h-[70px] w-[70px] shrink-0 border-2 sm:h-[90px] sm:w-[90px]',
+              'h-14 w-14 shrink-0 border-2 sm:h-16 sm:w-16',
               user.isOnline ? 'border-[#00FF00]' : 'border-hairline'
             )}
           >
@@ -85,9 +101,9 @@ export function RequestCard({
             <AvatarFallback>{initials}</AvatarFallback>
           </Avatar>
 
-          <div className="flex min-w-0 flex-col gap-2 lg:w-[237px] lg:gap-[15px]">
+          <div className="flex min-w-0 flex-col gap-2 lg:gap-3">
             <div className="flex min-w-0 flex-col gap-1">
-              <h3 className="font-heading-sans truncate text-xl leading-normal font-semibold text-strong sm:text-[25px]">
+              <h3 className="font-heading-sans truncate text-base leading-normal font-semibold text-strong sm:text-lg">
                 {user.name}
               </h3>
               <p className="font-ui text-xs leading-normal font-medium text-body">
@@ -96,7 +112,7 @@ export function RequestCard({
               </p>
             </div>
 
-            <div className="font-ui flex flex-wrap items-center gap-x-[7px] gap-y-1 text-[10.345px] leading-normal text-body">
+            <div className="font-ui flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] leading-normal text-body">
               <span>{user.location}</span>
               <span aria-hidden className="h-[3.5px] w-[3.5px] rounded-full bg-subtle" />
               <span>
@@ -127,20 +143,20 @@ export function RequestCard({
         </div>
 
         {/* Right - actions */}
-        <div className="flex shrink-0 flex-wrap items-center gap-3 lg:gap-[30px]">
+        <div className="flex shrink-0 flex-wrap items-center gap-3 lg:gap-4">
           {/* A cancellable request shows only this pill, as in the design. */}
           {onCancel ? (
-            <ActionPill variant="danger" onClick={onCancel}>
+            <ActionPill variant="danger" onClick={onCancel} disabled={isBusy}>
               Cancel Request
             </ActionPill>
           ) : null}
 
           {!onCancel && tabType === 'new' && (
             <>
-              <ActionPill variant="neutral" onClick={onDecline}>
+              <ActionPill variant="neutral" onClick={onDecline} disabled={isBusy}>
                 Decline
               </ActionPill>
-              <ActionPill variant="accept" onClick={onAccept}>
+              <ActionPill variant="accept" onClick={onAccept} disabled={isBusy}>
                 Accept
               </ActionPill>
             </>
@@ -148,18 +164,25 @@ export function RequestCard({
 
           {!onCancel && tabType === 'ongoing' && (
             <>
-              <ActionPill variant="neutral" onClick={onChat}>
+              <ActionPill variant="neutral" onClick={onChat} disabled={isBusy}>
                 <MessageCircle className="h-4 w-4" />
                 Chat
               </ActionPill>
-              <ActionPill variant="accept" onClick={onComplete}>
-                Complete
-              </ActionPill>
+              {/* A job has to be started before the API will complete it. */}
+              {onStart ? (
+                <ActionPill variant="accept" onClick={onStart} disabled={isBusy}>
+                  Start Job
+                </ActionPill>
+              ) : (
+                <ActionPill variant="accept" onClick={onComplete} disabled={isBusy}>
+                  Complete
+                </ActionPill>
+              )}
             </>
           )}
 
           {!onCancel && tabType === 'completed' && (
-            <ActionPill variant="danger" onClick={onDelete}>
+            <ActionPill variant="danger" onClick={onDelete} disabled={isBusy}>
               <Trash2 className="h-4 w-4" />
               Delete
             </ActionPill>

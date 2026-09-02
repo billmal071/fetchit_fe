@@ -10,7 +10,14 @@ interface ProvidersProps {
   children: ReactNode;
 }
 
-export function Providers({ children }: ProvidersProps) {
+/**
+ * React Query only. The root layout already owns the theme, the nuqs adapter
+ * and the toaster, so this stays narrow enough to drop in without doubling
+ * any of them up.
+ */
+export function QueryProvider({ children }: ProvidersProps) {
+  // Created in state so each browser session gets exactly one client, and it
+  // is never shared across requests on the server.
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -25,11 +32,20 @@ export function Providers({ children }: ProvidersProps) {
 
   return (
     <QueryClientProvider client={queryClient}>
+      {children}
+      <ReactQueryDevtools initialIsOpen={false} />
+    </QueryClientProvider>
+  );
+}
+
+/** Full standalone stack, for trees that don't sit under the root layout. */
+export function Providers({ children }: ProvidersProps) {
+  return (
+    <QueryProvider>
       <NuqsAdapter>
         {children}
         <Toaster richColors position="top-right" />
       </NuqsAdapter>
-      <ReactQueryDevtools initialIsOpen={false} />
-    </QueryClientProvider>
+    </QueryProvider>
   );
 }

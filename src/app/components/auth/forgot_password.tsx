@@ -27,15 +27,15 @@ export default function ForgotPasswordPage() {
 
   return (
     <div className="space-y-5">
-      <div className="space-y-2 md:mb-8">
+      <div className="space-y-2 md:mb-4">
         <h1 className="text-card-foreground text-xl font-semibold md:mb-4">Forgot password?</h1>
         <p className="text-muted-foreground text-sm">
           Please enter your email address, we will send you an instruction.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4 md:mb-12">
-        <div className="space-y-2 md:mb-8">
+      <form onSubmit={handleSubmit} className="space-y-4 md:mb-6">
+        <div className="space-y-2 md:mb-4">
           <Label htmlFor="email" className="text-sm text-strong">
             Email Address
           </Label>

@@ -1,13 +1,56 @@
 import { apiClient } from './api-client';
 import type { ApiSuccessResponse } from '@/types/auth';
+import type {
+  ApplyPayload,
+  AssignedRequestParams,
+  CompleteProfilePayload,
+  HandymanApplication,
+  HandymanDashboard,
+  HandymanDocument,
+  HandymanProfile,
+  PaginatedResponse,
+  PaginationParams,
+  ServiceCategory,
+  ServiceRequest,
+  UpdateProfilePayload,
+  UploadDocumentPayload,
+} from '@/types/handyman';
 
+/** Drops undefined entries and stringifies the rest for `URLSearchParams`. */
+function toQuery(params: Record<string, string | number | undefined>): Record<string, string> {
+  return Object.entries(params).reduce<Record<string, string>>((acc, [key, value]) => {
+    if (value !== undefined && value !== '') acc[key] = String(value);
+    return acc;
+  }, {});
+}
+
+/**
+ * Every endpoint under the `Handyman` tag of the API, plus the public
+ * service-categories lookup the profile form needs.
+ *
+ * All handyman routes are `bearer`-guarded, hence `auth: true` throughout.
+ */
 export const handymanService = {
-  /**
-   * Get the current handyman profile.
-   * GET /api/v1/handyman/profile
-   */
-  async getProfile(): Promise<any> {
-    const response = await apiClient.get<ApiSuccessResponse<any>>(
+  /* ---------------------------------------------------------------------- */
+  /* Dashboard                                                               */
+  /* ---------------------------------------------------------------------- */
+
+  /** GET /api/v1/handyman/dashboard — stats block for the home screen. */
+  async getDashboard(): Promise<HandymanDashboard> {
+    const response = await apiClient.get<ApiSuccessResponse<HandymanDashboard>>(
+      '/handyman/dashboard',
+      { auth: true }
+    );
+    return response.data;
+  },
+
+  /* ---------------------------------------------------------------------- */
+  /* Profile                                                                 */
+  /* ---------------------------------------------------------------------- */
+
+  /** GET /api/v1/handyman/profile */
+  async getProfile(): Promise<HandymanProfile> {
+    const response = await apiClient.get<ApiSuccessResponse<HandymanProfile>>(
       '/handyman/profile',
       { auth: true }
     );
@@ -15,11 +58,11 @@ export const handymanService = {
   },
 
   /**
-   * Create or update the handyman profile.
-   * PATCH /api/v1/handyman/profile
+   * PATCH /api/v1/handyman/profile — partial edit of an existing profile.
+   * Use this for ordinary saves; `completeProfile` is the one-time transition.
    */
-  async updateProfile(data: Record<string, any> = {}): Promise<any> {
-    const response = await apiClient.patch<ApiSuccessResponse<any>>(
+  async updateProfile(data: UpdateProfilePayload): Promise<HandymanProfile> {
+    const response = await apiClient.patch<ApiSuccessResponse<HandymanProfile>>(
       '/handyman/profile',
       data,
       { auth: true }
@@ -28,11 +71,11 @@ export const handymanService = {
   },
 
   /**
-   * Mark the handyman profile as complete (final submission step).
-   * POST /api/v1/handyman/profile/complete
+   * POST /api/v1/handyman/profile/complete — moves the profile to
+   * PROFILE_COMPLETE. Requires bio, location, hourlyRate and categoryIds.
    */
-  async completeProfile(data: Record<string, any> = {}): Promise<any> {
-    const response = await apiClient.post<ApiSuccessResponse<any>>(
+  async completeProfile(data: CompleteProfilePayload): Promise<HandymanProfile> {
+    const response = await apiClient.post<ApiSuccessResponse<HandymanProfile>>(
       '/handyman/profile/complete',
       data,
       { auth: true }
@@ -40,26 +83,142 @@ export const handymanService = {
     return response.data;
   },
 
+  /** GET /api/v1/service-categories — public, so no bearer token. */
+  async getCategories(): Promise<ServiceCategory[]> {
+    const response = await apiClient.get<ApiSuccessResponse<ServiceCategory[]>>(
+      '/service-categories'
+    );
+    return response.data ?? [];
+  },
+
+  /* ---------------------------------------------------------------------- */
+  /* Verification documents                                                  */
+  /* ---------------------------------------------------------------------- */
+
   /**
-   * Submit documents for handyman verification.
-   * POST /api/v1/handyman/documents/submit
+   * POST /api/v1/handyman/documents — registers one already-hosted file.
+   * The API has no binary upload route: `fileUrl` must point at storage.
    */
-  async submitDocuments(data?: FormData | any): Promise<any> {
-    const response = await apiClient.post<ApiSuccessResponse<any>>(
-      '/handyman/documents/submit',
+  async uploadDocument(data: UploadDocumentPayload): Promise<HandymanDocument> {
+    const response = await apiClient.post<ApiSuccessResponse<HandymanDocument>>(
+      '/handyman/documents',
       data,
       { auth: true }
     );
     return response.data;
   },
 
+  /** GET /api/v1/handyman/documents */
+  async getDocuments(): Promise<HandymanDocument[]> {
+    const response = await apiClient.get<ApiSuccessResponse<HandymanDocument[]>>(
+      '/handyman/documents',
+      { auth: true }
+    );
+    return response.data ?? [];
+  },
+
+  /** DELETE /api/v1/handyman/documents/{id} */
+  async deleteDocument(id: string): Promise<void> {
+    await apiClient.delete<ApiSuccessResponse<null>>(`/handyman/documents/${id}`, {
+      auth: true,
+    });
+  },
+
   /**
-   * Get all service categories.
-   * GET /api/v1/service-categories
+   * POST /api/v1/handyman/documents/submit — hands the already-uploaded
+   * documents to review. Takes no body; call `uploadDocument` for each file first.
    */
-  async getCategories(): Promise<any> {
-    const response = await apiClient.get<ApiSuccessResponse<any>>(
-      '/service-categories'
+  async submitDocuments(): Promise<HandymanProfile> {
+    const response = await apiClient.post<ApiSuccessResponse<HandymanProfile>>(
+      '/handyman/documents/submit',
+      undefined,
+      { auth: true }
+    );
+    return response.data;
+  },
+
+  /* ---------------------------------------------------------------------- */
+  /* Service requests                                                        */
+  /* ---------------------------------------------------------------------- */
+
+  /**
+   * GET /api/v1/handyman/service-requests — jobs assigned to this handyman.
+   * `filter` is server-side: 'ongoing' | 'completed'.
+   */
+  async getAssignedRequests(
+    params: AssignedRequestParams = {}
+  ): Promise<PaginatedResponse<ServiceRequest>> {
+    return apiClient.get<PaginatedResponse<ServiceRequest>>('/handyman/service-requests', {
+      auth: true,
+      params: toQuery({
+        page: params.page,
+        limit: params.limit,
+        sortBy: params.sortBy,
+        sortOrder: params.sortOrder,
+        filter: params.filter,
+      }),
+    });
+  },
+
+  /**
+   * GET /api/v1/handyman/service-requests/browse — the open-job pool.
+   * Verified handymen only; a 403 here means verification is still pending.
+   */
+  async browseRequests(
+    params: PaginationParams = {}
+  ): Promise<PaginatedResponse<ServiceRequest>> {
+    return apiClient.get<PaginatedResponse<ServiceRequest>>(
+      '/handyman/service-requests/browse',
+      {
+        auth: true,
+        params: toQuery({
+          page: params.page,
+          limit: params.limit,
+          sortBy: params.sortBy,
+          sortOrder: params.sortOrder,
+        }),
+      }
+    );
+  },
+
+  /**
+   * POST /api/v1/handyman/service-requests/{id}/apply — this is what the
+   * "Accept" pill triggers. The customer still has to accept the application.
+   */
+  async applyToRequest(id: string, data: ApplyPayload = {}): Promise<HandymanApplication> {
+    const response = await apiClient.post<ApiSuccessResponse<HandymanApplication>>(
+      `/handyman/service-requests/${id}/apply`,
+      data,
+      { auth: true }
+    );
+    return response.data;
+  },
+
+  /** GET /api/v1/handyman/applications — every application this handyman filed. */
+  async getApplications(): Promise<HandymanApplication[]> {
+    const response = await apiClient.get<ApiSuccessResponse<HandymanApplication[]>>(
+      '/handyman/applications',
+      { auth: true }
+    );
+    return response.data ?? [];
+  },
+
+  /** PATCH /api/v1/handyman/service-requests/{id}/start */
+  async startRequest(id: string): Promise<ServiceRequest> {
+    const response = await apiClient.patch<ApiSuccessResponse<ServiceRequest>>(
+      `/handyman/service-requests/${id}/start`,
+      undefined,
+      { auth: true }
+    );
+    return response.data;
+  },
+
+  /** PATCH /api/v1/handyman/service-requests/{id}/complete */
+  async completeRequest(id: string): Promise<ServiceRequest> {
+    const response = await apiClient.patch<ApiSuccessResponse<ServiceRequest>>(
+      `/handyman/service-requests/${id}/complete`,
+      undefined,
+      { auth: true }
     );
     return response.data;
   },

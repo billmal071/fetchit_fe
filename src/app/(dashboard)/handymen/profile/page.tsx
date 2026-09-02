@@ -12,7 +12,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { handymanService } from '@/lib/handyman';
+import {
+  useCompleteProfile,
+  useHandymanProfile,
+  useServiceCategories,
+  useUpdateProfile,
+} from '@/hooks/use-handyman';
+import type { CompleteProfilePayload, ServiceCategory } from '@/types/handyman';
 
 const profileSchema = z.object({
   bio: z.string().min(10, 'Bio must be at least 10 characters'),
@@ -28,11 +34,20 @@ type ProfileFormValues = z.infer<typeof profileSchema>;
 
 export default function HandymanProfilePage() {
   const router = useRouter();
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
-  const [availableCategories, setAvailableCategories] = useState<any[]>([]);
   const [isEditing, setIsEditing] = useState(false);
-  const [userData, setUserData] = useState<any>(null);
+
+  const profileQuery = useHandymanProfile();
+  const categoriesQuery = useServiceCategories();
+  const updateProfile = useUpdateProfile();
+  const completeProfile = useCompleteProfile();
+
+  const isLoading = profileQuery.isLoading || categoriesQuery.isLoading;
+  const isSaving = updateProfile.isPending || completeProfile.isPending;
+  const availableCategories: ServiceCategory[] = categoriesQuery.data ?? [];
+  const profile = profileQuery.data;
+  // The JSX probes several optional shapes (user record vs. bare profile),
+  // so this stays intentionally loose.
+  const userData = (profile?.user ?? profile) as Record<string, any> | undefined;
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
@@ -47,55 +62,44 @@ export default function HandymanProfilePage() {
     },
   });
 
+  // Seed the form once the profile lands. Keyed on the record's id so a
+  // refetch of the same profile doesn't stomp edits in progress.
   useEffect(() => {
-    async function loadProfile() {
-      try {
-        const [profileRes, categoriesRes] = await Promise.all([
-          handymanService.getProfile(),
-          handymanService.getCategories(),
-        ]);
-        
-        const profile = profileRes.data || profileRes;
-        const categories = categoriesRes.data || categoriesRes || [];
-        setAvailableCategories(categories);
-        setUserData(profile?.user || profile);
-        
-        if (profile) {
-          form.reset({
-            bio: profile.bio || '',
-            location: profile.location || '',
-            latitude: profile.latitude || 0,
-            longitude: profile.longitude || 0,
-            hourlyRate: profile.hourlyRate || 0,
-            yearsOfExperience: profile.yearsOfExperience || 0,
-            categoryIds: profile.categoryIds || [],
-          });
-        }
-      } catch (error) {
-        toast.error('Failed to load profile or categories');
-        console.error(error);
-      } finally {
-        setIsLoading(false);
-      }
-    }
+    if (!profile) return;
+    form.reset({
+      bio: profile.bio ?? '',
+      location: profile.location ?? '',
+      latitude: profile.latitude ?? 0,
+      longitude: profile.longitude ?? 0,
+      hourlyRate: profile.hourlyRate ?? 0,
+      yearsOfExperience: profile.yearsOfExperience ?? 0,
+      categoryIds: profile.categoryIds ?? profile.categories?.map((c) => c.id) ?? [],
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id]);
 
-    loadProfile();
-  }, [form]);
+  useEffect(() => {
+    if (profileQuery.isError) toast.error('Failed to load your profile');
+    if (categoriesQuery.isError) toast.error('Failed to load service categories');
+  }, [profileQuery.isError, categoriesQuery.isError]);
 
   const onSubmit = async (data: ProfileFormValues) => {
-    setIsSaving(true);
+    // /profile/complete is the one-time transition out of UNVERIFIED; once the
+    // profile exists, an ordinary edit belongs on PATCH /handyman/profile.
+    const isFirstCompletion =
+      !profile || profile.verificationStatus === 'UNVERIFIED';
+
     try {
-      // Determine if we are completing the profile or updating it
-      // For this flow, we will call completeProfile to transition status to PROFILE_COMPLETE
-      // as specified in the curl: POST /api/v1/handyman/profile/complete
-      await handymanService.completeProfile(data);
-      toast.success('Profile updated successfully');
+      if (isFirstCompletion) {
+        await completeProfile.mutateAsync(data as CompleteProfilePayload);
+        toast.success('Profile submitted for verification');
+      } else {
+        await updateProfile.mutateAsync(data);
+        toast.success('Profile updated successfully');
+      }
       setIsEditing(false);
     } catch (error) {
-      toast.error('Failed to update profile');
-      console.error(error);
-    } finally {
-      setIsSaving(false);
+      toast.error(error instanceof Error ? error.message : 'Failed to update profile');
     }
   };
 
@@ -114,14 +118,14 @@ export default function HandymanProfilePage() {
 
   if (isLoading) {
     return (
-      <div className="flex h-full min-h-[50vh] items-center justify-center">
+      <div className="flex min-h-[50vh] items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-brand" />
       </div>
     );
   }
 
   return (
-    <div className="p-4 md:p-8 max-w-3xl mx-auto w-full relative flex h-full min-h-0 flex-col">
+    <div className="relative mx-auto w-full max-w-3xl">
       <button
         onClick={() => router.back()}
         className="flex shrink-0 items-center text-sm font-medium text-subtle hover:text-brand mb-6 transition-colors"
@@ -131,7 +135,7 @@ export default function HandymanProfilePage() {
       </button>
 
       {/* The card is the scroll region so the Back control stays reachable. */}
-      <Card className="min-h-0 flex-1 overflow-y-auto border-hairline/60 shadow-sm transition-all">
+      <Card className="border-hairline/60 shadow-sm transition-all">
         {!isEditing ? (
           <CardContent className="p-6 md:p-8">
             <div className="flex flex-col md:flex-row gap-8 items-start">
@@ -194,7 +198,7 @@ export default function HandymanProfilePage() {
                         const cat = availableCategories.find(c => c.id === id);
                         return (
                           <span key={id} className="px-3.5 py-1.5 bg-brand/10 text-brand rounded-full text-sm font-semibold border border-brand/20">
-                            {cat ? (cat.label || cat.name || cat.title || 'Unknown') : 'Unknown'}
+                            {cat?.name ?? 'Unknown'}
                           </span>
                         );
                       })
@@ -322,7 +326,7 @@ export default function HandymanProfilePage() {
                           </svg>
                         )}
                       </div>
-                      <span className="text-sm font-medium">{category.label || category.name || category.title || 'Unknown'}</span>
+                      <span className="text-sm font-medium">{category.name}</span>
                     </div>
                   ))
                 )}

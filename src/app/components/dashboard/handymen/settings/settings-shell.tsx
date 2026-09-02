@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useQueryState, parseAsStringLiteral } from 'nuqs';
 import { toast } from 'sonner';
 import { authService } from '@/lib/auth';
+import { clearTokens } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { GeneralTab } from './general-tab';
 import { PreferenceTab } from './preference-tab';
@@ -37,7 +38,7 @@ export function SettingsShell() {
   return (
     <div
       className={cn(
-        'flex h-full min-h-0 w-full flex-col gap-4 rounded-3xl bg-surface-subtle p-4 sm:gap-6 sm:p-6',
+        'flex w-full flex-col gap-4 rounded-3xl bg-surface-subtle p-4 sm:gap-6 sm:p-6',
         'shadow-[0px_4px_3px_rgba(16,24,40,0.1),0px_10px_7.5px_rgba(16,24,40,0.1)]'
       )}
     >
@@ -65,10 +66,10 @@ export function SettingsShell() {
       </div>
 
       {/* Nav + content */}
-      <div className="flex w-full min-h-0 flex-1 flex-col items-start gap-6 lg:flex-row lg:items-stretch lg:gap-8">
+      <div className="flex w-full flex-col items-start gap-6 lg:flex-row lg:items-start lg:gap-8">
         <div
           className={cn(
-            'flex w-full shrink-0 flex-col gap-6 rounded-2xl border border-hairline bg-surface-subtle px-4 py-4 sm:py-6 lg:w-[400px] lg:min-h-0 lg:overflow-y-auto',
+            'flex w-full shrink-0 flex-col gap-6 rounded-2xl border border-hairline bg-surface-subtle px-4 py-4 sm:py-6 lg:sticky lg:top-24 lg:w-[340px]',
             'shadow-[0px_4px_3px_rgba(16,24,40,0.1),0px_10px_7.5px_rgba(16,24,40,0.1)]'
           )}
         >
@@ -103,7 +104,7 @@ export function SettingsShell() {
         <div
           className={cn(
             // The tab panel is the only region that scrolls on desktop.
-            'flex w-full min-w-0 min-h-0 flex-1 flex-col gap-6 overflow-y-auto rounded-3xl border-x border-t border-hairline bg-surface-subtle p-4 sm:gap-7 sm:p-6',
+            'flex w-full min-w-0 flex-1 flex-col gap-6 rounded-3xl border-x border-t border-hairline bg-surface-subtle p-4 sm:gap-7 sm:p-6',
             'shadow-[0px_1px_1px_rgba(16,24,40,0.1),0px_1px_1.5px_rgba(16,24,40,0.1)]'
           )}
         >
@@ -133,8 +134,7 @@ function SettingsFooter({ className }: { className?: string }) {
       console.error('Logout error:', error);
     } finally {
       // Always clear tokens and redirect even if the backend call fails.
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
+      clearTokens();
       toast.success('Logged out successfully');
       router.push('/login');
     }

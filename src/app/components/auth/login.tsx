@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import GoogleSignIn from '@/app/components/auth/google_signin';
 import { loginSchema, type LoginFormData } from '@/lib/validations/auth';
 import { authService } from '@/lib/auth';
+import { setTokens } from '@/lib/api-client';
 import { ApiError } from '@/lib/api-client';
 
 export default function LoginPage() {
@@ -38,9 +39,9 @@ export default function LoginPage() {
     try {
       const response = await authService.login(data);
       if (response.tokens.accessToken) {
-        localStorage.setItem('accessToken', response.tokens.accessToken);
-        localStorage.setItem('refreshToken', response.tokens.refreshToken);
-        document.cookie = `accessToken=${response.tokens.accessToken}; path=/; max-age=86400`;
+        // Writes localStorage and the middleware cookie together, with the
+        // cookie expiring when the JWT does rather than on a fixed 24h timer.
+        setTokens(response.tokens.accessToken, response.tokens.refreshToken);
       }
 
       const { role, createdAt, lastLoginAt } = response.user;
@@ -101,8 +102,8 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="mt-8 space-y-5">
-      <h1 className="mb-8 text-[25px] font-bold text-strong">Welcome back!</h1>
+    <div className="mt-6 space-y-4">
+      <h1 className="mb-6 text-xl font-bold text-strong sm:text-2xl">Welcome back!</h1>
 
       <GoogleSignIn
         mode="signin"
@@ -142,7 +143,7 @@ export default function LoginPage() {
           {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
         </div>
 
-        <div className="mb-8 space-y-2">
+        <div className="space-y-2">
           <div className="mb-2 flex items-center justify-between">
             <Label htmlFor="password" className="text-strong text-sm">
               Password
@@ -184,7 +185,7 @@ export default function LoginPage() {
         </Link>
       </form>
 
-      <p className="text-sm text-strong md:mb-12">
+      <p className="text-sm text-strong">
         Don&apos;t have an account?{' '}
         <Link href="/register" className="text-primary font-medium hover:underline">
           Sign up

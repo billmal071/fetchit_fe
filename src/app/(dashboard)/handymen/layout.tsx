@@ -12,29 +12,27 @@ export default function DashboardLayout({
   const pathname = usePathname();
   const isChatPage = pathname?.startsWith('/handymen/chat');
 
+  // Chat keeps the fixed shell on purpose: the thread list and the message pane
+  // scroll independently, which only works against a viewport-height container.
   if (isChatPage) {
     return (
       <div className="flex h-screen overflow-hidden bg-surface">
         <Sidebar />
-        <div className="flex-1 overflow-hidden min-w-0">
-          {children}
-        </div>
+        <div className="min-w-0 flex-1 overflow-hidden">{children}</div>
       </div>
     );
   }
 
   return (
-    <div className="flex h-screen bg-brand-tint md:bg-surface-subtle overflow-hidden">
+    // The document scrolls, so the scrollbar sits at the window's right edge
+    // rather than inside a nested pane. The rail and top nav are sticky, so
+    // they still stay put while the content moves under them.
+    <div className="flex min-h-screen bg-brand-tint md:bg-surface-subtle">
       <Sidebar />
-      <div className="flex-1 flex flex-col overflow-hidden relative">
+      <div className="flex min-w-0 flex-1 flex-col">
         <TopNav />
-        {/* From md up the viewport height is the budget: main never scrolls and
-            each page owns which of its own regions gets the overflow. Below md
-            the page scrolls normally so nested scroll areas don't fight touch. */}
-        <main className="flex-1 min-h-0 overflow-y-auto md:overflow-hidden pb-24 md:pb-0">
-          <div className="p-4 md:h-full md:p-6 mb-safe">
-            {children}
-          </div>
+        <main className="flex-1 pb-24 md:pb-8">
+          <div className="mb-safe p-4 md:p-6">{children}</div>
         </main>
       </div>
     </div>

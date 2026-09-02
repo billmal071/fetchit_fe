@@ -74,9 +74,9 @@ export type ApiResponse<T = unknown> = ApiSuccessResponse<T> | ApiErrorResponse;
 export type LoginResponse = ApiResponse<AuthResponseData>;
 export type RegisterResponse = ApiResponse<AuthResponseData>;
 
+/** POST /auth/refresh answers { data: { tokens: {...} } }, not a flat pair. */
 export interface RefreshTokenResponse {
-  accessToken: string;
-  refreshToken: string;
+  tokens: Tokens;
 }
 
 export type RefreshResponse = ApiResponse<RefreshTokenResponse>;

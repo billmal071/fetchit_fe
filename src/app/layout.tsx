@@ -38,6 +38,7 @@ export const metadata: Metadata = {
 import { Toaster } from '@/components/ui/sonner';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import { ThemeProvider } from 'next-themes';
+import { QueryProvider } from '@/lib/providers';
 
 export default function RootLayout({
   children,
@@ -60,7 +61,9 @@ export default function RootLayout({
           enableSystem={false}
           disableTransitionOnChange
         >
-          <NuqsAdapter>{children}</NuqsAdapter>
+          <QueryProvider>
+            <NuqsAdapter>{children}</NuqsAdapter>
+          </QueryProvider>
           {/* Inside the provider so the toasts follow the active theme. */}
           <Toaster />
         </ThemeProvider>
