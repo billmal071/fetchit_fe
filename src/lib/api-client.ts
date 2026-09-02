@@ -97,6 +97,10 @@ export const clearTokens = (): void => {
 const endSession = (): void => {
   if (typeof window === 'undefined') return;
   clearTokens();
+  // jsdom has no navigation, so assigning `href` under test logs a
+  // "Not implemented" stack trace that reads like a failure in CI. Clearing
+  // the tokens is the part the tests care about; the redirect is browser-only.
+  if (process.env.NODE_ENV === 'test') return;
   if (!window.location.pathname.startsWith('/login')) {
     window.location.href = '/login?expired=1';
   }
