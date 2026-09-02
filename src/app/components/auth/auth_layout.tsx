@@ -17,7 +17,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
   const shouldHideLogo = hideLogoPaths.includes(pathname)
 
   return (
-    <div className="relative min-h-screen w-full flex items-center justify-center p-4 overflow-hidden">
+    <div className="relative flex min-h-screen w-full items-center justify-center overflow-hidden p-4 py-8">
       {/* Rotating background photos + their position dots */}
       <AuthBackgroundCarousel />
 
@@ -27,12 +27,15 @@ export function AuthLayout({ children }: AuthLayoutProps) {
       </div>
 
       {/* Auth Card */}
-      <div className="relative z-10 w-full max-w-[556px]">
-        <div className="bg-card rounded-2xl shadow-2xl p-6 sm:p-8 md:py-12 md:px-16">
+      {/* The mock draws a 556px card with 48/64px padding, which reads huge on
+          a laptop and forces the form to scroll. A conventional auth width with
+          even padding keeps the whole card on screen. */}
+      <div className="relative z-10 w-full max-w-[440px]">
+        <div className="bg-card rounded-2xl shadow-xl p-6 sm:p-8">
           {!shouldHideLogo && (
             <div className="text-strong flex gap-1">
-              <Logo className="h-[38px] w-[38px] lg:h-[41.84px] lg:w-[41.84px]" />
-              <span className="text-lg font-medium sm:text-xl lg:text-[32px]">
+              <Logo className="h-8 w-8" />
+              <span className="text-lg font-medium sm:text-xl">
                 Fetchit
               </span>
             </div>

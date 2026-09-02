@@ -8,8 +8,27 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { handymanService } from '@/lib/handyman';
+import { useServiceCategories } from '@/hooks/use-handyman';
+import { isUploadConfigured, uploadFile } from '@/lib/uploads';
+import type { DocumentType, UploadDocumentPayload } from '@/types/handyman';
+import { Logo } from '@/app/components/shared/logo';
 
 const DRAFT_KEY = 'handyman_onboarding_draft';
+
+/**
+ * The API stores a single `hourlyRate` on the profile — there is no price
+ * type, per-job rate or range — so the Price Setting choice only changes how
+ * the one amount is labelled. Whatever is picked posts as `hourlyRate`.
+ */
+const RATE_FIELD: Record<string, { label: string; helper?: string }> = {
+  hour: { label: 'Hourly Rate (₦)' },
+  job: { label: 'Rate per Job (₦)' },
+  negotiable: {
+    label: 'Starting Rate (₦)',
+    helper: 'Your opening figure — you can agree a final price in chat.',
+  },
+};
+const DEFAULT_RATE_FIELD = { label: 'Rate (₦)', helper: undefined };
 
 function PersonalDetailsForm() {
   const router = useRouter();
@@ -26,6 +45,8 @@ function PersonalDetailsForm() {
     location: '',
     address: '',
     nin: '',
+    bio: '',
+    hourlyRate: '',
     serviceType: '',
     priceSetting: '',
     availability: [] as string[],
@@ -34,9 +55,19 @@ function PersonalDetailsForm() {
 
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [certFileName, setCertFileName] = useState<string | null>(null);
+  // Files live outside the localStorage draft: only their names survive a
+  // reload, so a resumed draft has to re-pick them before it can upload.
+  const [selfieFile, setSelfieFile] = useState<File | null>(null);
+  const [certFile, setCertFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const certInputRef = useRef<HTMLInputElement>(null);
   const [isLoaded, setIsLoaded] = useState(false);
+
+  // categoryIds on /profile/complete are UUIDs, so the service picker has to
+  // come from /service-categories rather than hardcoded slugs.
+  const { data: categories = [], isLoading: isCategoriesLoading } = useServiceCategories();
+
+  const rateField = RATE_FIELD[formData.priceSetting] ?? DEFAULT_RATE_FIELD;
 
   // Load from local storage on mount
   useEffect(() => {
@@ -78,6 +109,7 @@ function PersonalDetailsForm() {
         toast.error('Image must be less than 5MB');
         return;
       }
+      setSelfieFile(file);
       const reader = new FileReader();
       reader.onloadend = () => {
         setImagePreview(reader.result as string);
@@ -89,6 +121,7 @@ function PersonalDetailsForm() {
   const handleCertChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      setCertFile(file);
       setCertFileName(file.name);
     }
   };
@@ -104,7 +137,7 @@ function PersonalDetailsForm() {
 
   const proceedToDashboard = () => {
     if (type === 'shopper') {
-      router.push('/personal-shopper');
+      router.push('/shopper');
     } else {
       router.push('/handymen');
     }
@@ -120,28 +153,86 @@ function PersonalDetailsForm() {
     }
   };
 
+  /**
+   * Verification submit, in the order the API requires:
+   *   1. POST /handyman/profile/complete   — creates the profile record
+   *   2. POST /handyman/documents (xN)     — registers each hosted file
+   *   3. POST /handyman/documents/submit   — hands them to review
+   *
+   * Step 3 on its own was a no-op: it only submits documents that already
+   * exist, and nothing was ever uploading them.
+   */
   const handleSubmit = async () => {
     if (!formData.agreedToTerms) {
       toast.error('You must agree to the Terms & Conditions');
       return;
     }
 
+    const hourlyRate = Number(formData.hourlyRate);
+    if (!formData.bio.trim()) {
+      toast.error('Add a short description of the work you do');
+      setCurrentStep(3);
+      return;
+    }
+    if (!formData.serviceType) {
+      toast.error('Select the service you offer');
+      setCurrentStep(3);
+      return;
+    }
+    if (!formData.priceSetting) {
+      toast.error('Choose how you want to be paid');
+      setCurrentStep(3);
+      return;
+    }
+    if (!Number.isFinite(hourlyRate) || hourlyRate <= 0) {
+      toast.error(`Enter a valid ${rateField.label.replace(' (₦)', '').toLowerCase()}`);
+      setCurrentStep(3);
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      // Trigger document submission (backend reviews the already-stored profile)
+      await handymanService.completeProfile({
+        bio: formData.bio.trim(),
+        location: formData.address.trim() || formData.location,
+        hourlyRate,
+        yearsOfExperience: 0,
+        categoryIds: [formData.serviceType],
+      });
+
+      const pending: Array<{ type: DocumentType; file: File }> = [];
+      if (selfieFile) pending.push({ type: 'SELFIE', file: selfieFile });
+      if (certFile) pending.push({ type: 'GOVERNMENT_ID', file: certFile });
+
+      let uploaded = 0;
+      if (pending.length > 0 && isUploadConfigured()) {
+        const documents: UploadDocumentPayload[] = await Promise.all(
+          pending.map(async ({ type, file }) => ({
+            type,
+            fileUrl: await uploadFile(file),
+            fileName: file.name,
+          }))
+        );
+        for (const document of documents) {
+          await handymanService.uploadDocument(document);
+        }
+        uploaded = documents.length;
+      }
+
       await handymanService.submitDocuments();
 
-      toast.success('Documents submitted successfully!');
-      
-      // Set to pending validation
-      localStorage.setItem('handyman_verification_status', 'pending');
+      if (pending.length > 0 && uploaded === 0) {
+        toast.warning('Profile saved, but your documents could not be uploaded', {
+          description: 'File storage is not configured yet — re-upload them from Settings.',
+        });
+      } else {
+        toast.success('Submitted for verification');
+      }
+
       localStorage.removeItem(DRAFT_KEY);
-      
-      setTimeout(() => {
-        proceedToDashboard();
-      }, 1500);
+      setTimeout(proceedToDashboard, 1200);
     } catch (err: any) {
-      toast.error(err.message || 'Failed to submit documents. Please try again.');
+      toast.error(err?.message || 'Failed to submit. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -159,12 +250,10 @@ function PersonalDetailsForm() {
   return (
     <div className="min-h-screen bg-surface flex flex-col">
       {/* Header */}
-      <header className="w-full bg-surface px-8 py-4 border-b border-hairline flex items-center justify-between">
+      <header className="w-full bg-surface px-6 py-4 border-b border-hairline flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 bg-brand rounded items-center justify-center">
-            <span className="text-white font-bold text-xl leading-none italic">f</span>
-          </div>
-          <span className="text-xl font-bold tracking-tight">Fetchit</span>
+          <Logo className="text-strong h-8 w-8" />
+          <span className="text-lg font-bold tracking-tight">Fetchit</span>
         </div>
         <Button 
           variant="outline" 
@@ -300,11 +389,12 @@ function PersonalDetailsForm() {
                   <Label htmlFor="serviceType" className="text-sm font-medium text-body">Select Service</Label>
                   <div className="relative">
                     <select id="serviceType" value={formData.serviceType} onChange={e => handleInputChange('serviceType', e.target.value)} required className="w-full pl-4 pr-10 h-10 bg-surface rounded-md border border-input focus:outline-none focus:ring-2 focus:ring-ring text-sm text-subtle">
-                      <option value="" disabled>Select Service type</option>
-                      <option value="plumbing">Plumbing</option>
-                      <option value="electrical">Electrical</option>
-                      <option value="cleaning">Cleaning</option>
-                      <option value="carpentry">Carpentry</option>
+                      <option value="" disabled>
+                        {isCategoriesLoading ? 'Loading services…' : 'Select Service type'}
+                      </option>
+                      {categories.map(category => (
+                        <option key={category.id} value={category.id}>{category.name}</option>
+                      ))}
                     </select>
                     <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-subtle pointer-events-none" />
                   </div>
@@ -322,6 +412,39 @@ function PersonalDetailsForm() {
                     <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-subtle pointer-events-none" />
                   </div>
                 </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+                <div className="space-y-2">
+                  <Label htmlFor="hourlyRate" className="text-sm font-medium text-body">{rateField.label}</Label>
+                  <Input
+                    id="hourlyRate"
+                    type="number"
+                    min={0}
+                    inputMode="numeric"
+                    placeholder="e.g 5000"
+                    value={formData.hourlyRate}
+                    onChange={e => handleInputChange('hourlyRate', e.target.value)}
+                    required
+                  />
+                  {rateField.helper && (
+                    <p className="text-xs text-subtle">{rateField.helper}</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="bio" className="text-sm font-medium text-body">About your work</Label>
+                <textarea
+                  id="bio"
+                  rows={4}
+                  minLength={10}
+                  placeholder="Tell customers what you do and how long you have been doing it."
+                  value={formData.bio}
+                  onChange={e => handleInputChange('bio', e.target.value)}
+                  required
+                  className="w-full rounded-md border border-input bg-surface p-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                />
               </div>
 
               <div className="space-y-3">

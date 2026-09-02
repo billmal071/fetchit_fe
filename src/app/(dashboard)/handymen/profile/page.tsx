@@ -5,14 +5,21 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { toast } from 'sonner';
-import { Loader2, ArrowLeft, Pencil, User } from 'lucide-react';
+import { Loader2, ArrowLeft, Pencil } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { handymanService } from '@/lib/handyman';
+import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
+import { ProfileHeader } from '@/app/components/dashboard/handymen/profile-header';
+import {
+  useCompleteProfile,
+  useHandymanProfile,
+  useServiceCategories,
+  useUpdateProfile,
+} from '@/hooks/use-handyman';
+import type { CompleteProfilePayload, ServiceCategory } from '@/types/handyman';
 
 const profileSchema = z.object({
   bio: z.string().min(10, 'Bio must be at least 10 characters'),
@@ -28,11 +35,20 @@ type ProfileFormValues = z.infer<typeof profileSchema>;
 
 export default function HandymanProfilePage() {
   const router = useRouter();
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
-  const [availableCategories, setAvailableCategories] = useState<any[]>([]);
   const [isEditing, setIsEditing] = useState(false);
-  const [userData, setUserData] = useState<any>(null);
+
+  const profileQuery = useHandymanProfile();
+  const categoriesQuery = useServiceCategories();
+  const updateProfile = useUpdateProfile();
+  const completeProfile = useCompleteProfile();
+
+  const isLoading = profileQuery.isLoading || categoriesQuery.isLoading;
+  const isSaving = updateProfile.isPending || completeProfile.isPending;
+  const availableCategories: ServiceCategory[] = categoriesQuery.data ?? [];
+  const profile = profileQuery.data;
+  // The JSX probes several optional shapes (user record vs. bare profile),
+  // so this stays intentionally loose.
+  const userData = (profile?.user ?? profile) as Record<string, any> | undefined;
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
@@ -47,55 +63,44 @@ export default function HandymanProfilePage() {
     },
   });
 
+  // Seed the form once the profile lands. Keyed on the record's id so a
+  // refetch of the same profile doesn't stomp edits in progress.
   useEffect(() => {
-    async function loadProfile() {
-      try {
-        const [profileRes, categoriesRes] = await Promise.all([
-          handymanService.getProfile(),
-          handymanService.getCategories(),
-        ]);
-        
-        const profile = profileRes.data || profileRes;
-        const categories = categoriesRes.data || categoriesRes || [];
-        setAvailableCategories(categories);
-        setUserData(profile?.user || profile);
-        
-        if (profile) {
-          form.reset({
-            bio: profile.bio || '',
-            location: profile.location || '',
-            latitude: profile.latitude || 0,
-            longitude: profile.longitude || 0,
-            hourlyRate: profile.hourlyRate || 0,
-            yearsOfExperience: profile.yearsOfExperience || 0,
-            categoryIds: profile.categoryIds || [],
-          });
-        }
-      } catch (error) {
-        toast.error('Failed to load profile or categories');
-        console.error(error);
-      } finally {
-        setIsLoading(false);
-      }
-    }
+    if (!profile) return;
+    form.reset({
+      bio: profile.bio ?? '',
+      location: profile.location ?? '',
+      latitude: profile.latitude ?? 0,
+      longitude: profile.longitude ?? 0,
+      hourlyRate: profile.hourlyRate ?? 0,
+      yearsOfExperience: profile.yearsOfExperience ?? 0,
+      categoryIds: profile.categoryIds ?? profile.categories?.map((c) => c.id) ?? [],
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id]);
 
-    loadProfile();
-  }, [form]);
+  useEffect(() => {
+    if (profileQuery.isError) toast.error('Failed to load your profile');
+    if (categoriesQuery.isError) toast.error('Failed to load service categories');
+  }, [profileQuery.isError, categoriesQuery.isError]);
 
   const onSubmit = async (data: ProfileFormValues) => {
-    setIsSaving(true);
+    // /profile/complete is the one-time transition out of UNVERIFIED; once the
+    // profile exists, an ordinary edit belongs on PATCH /handyman/profile.
+    const isFirstCompletion =
+      !profile || profile.verificationStatus === 'UNVERIFIED';
+
     try {
-      // Determine if we are completing the profile or updating it
-      // For this flow, we will call completeProfile to transition status to PROFILE_COMPLETE
-      // as specified in the curl: POST /api/v1/handyman/profile/complete
-      await handymanService.completeProfile(data);
-      toast.success('Profile updated successfully');
+      if (isFirstCompletion) {
+        await completeProfile.mutateAsync(data as CompleteProfilePayload);
+        toast.success('Profile submitted for verification');
+      } else {
+        await updateProfile.mutateAsync(data);
+        toast.success('Profile updated successfully');
+      }
       setIsEditing(false);
     } catch (error) {
-      toast.error('Failed to update profile');
-      console.error(error);
-    } finally {
-      setIsSaving(false);
+      toast.error(error instanceof Error ? error.message : 'Failed to update profile');
     }
   };
 
@@ -114,14 +119,14 @@ export default function HandymanProfilePage() {
 
   if (isLoading) {
     return (
-      <div className="flex h-full min-h-[50vh] items-center justify-center">
+      <div className="flex min-h-[50vh] items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-brand" />
       </div>
     );
   }
 
   return (
-    <div className="p-4 md:p-8 max-w-3xl mx-auto w-full relative flex h-full min-h-0 flex-col">
+    <div className="relative w-full">
       <button
         onClick={() => router.back()}
         className="flex shrink-0 items-center text-sm font-medium text-subtle hover:text-brand mb-6 transition-colors"
@@ -130,38 +135,28 @@ export default function HandymanProfilePage() {
         Back
       </button>
 
-      {/* The card is the scroll region so the Back control stays reachable. */}
-      <Card className="min-h-0 flex-1 overflow-y-auto border-hairline/60 shadow-sm transition-all">
+      <SurfaceCard title="Profile">
         {!isEditing ? (
-          <CardContent className="p-6 md:p-8">
-            <div className="flex flex-col md:flex-row gap-8 items-start">
-              {/* Left Column: Avatar & Basic Info */}
-              <div className="flex flex-col items-center space-y-4 w-full md:w-1/3">
-                <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-brand/10 flex items-center justify-center bg-surface-muted shrink-0 shadow-inner">
-                  {userData?.avatar ? (
-                    <img src={userData.avatar} alt="Profile" className="w-full h-full object-cover" />
-                  ) : (
-                    <User className="w-12 h-12 text-subtle" />
-                  )}
-                </div>
-                <div className="text-center w-full">
-                  <h2 className="text-xl md:text-2xl font-bold text-strong truncate px-2">
-                    {userData?.firstName ? `${userData.firstName} ${userData.lastName}` : userData?.username || 'Handyman Professional'}
-                  </h2>
-                  <p className="text-sm text-subtle truncate">{userData?.email || userData?.user?.email || 'No email associated'}</p>
-                  {userData?.phone && <p className="text-sm text-subtle mt-1">{userData.phone}</p>}
-                </div>
-                <Button 
-                  onClick={() => setIsEditing(true)} 
-                  className="w-full mt-4 bg-brand hover:bg-brand-hover shadow-sm transition-all"
+          <div className="flex w-full flex-col gap-6">
+            {/* The same cover + avatar treatment as Settings → Account, so a
+                profile reads identically wherever it is shown. */}
+            <ProfileHeader
+              name={userData?.username}
+              subtitle={userData?.email || userData?.user?.email || 'No email associated'}
+              avatarUrl={userData?.avatar}
+              action={
+                <Button
+                  onClick={() => setIsEditing(true)}
+                  size="sm"
+                  className="shrink-0 bg-brand hover:bg-brand-hover"
                 >
-                  <Pencil className="w-4 h-4 mr-2" />
+                  <Pencil className="mr-2 h-4 w-4" />
                   Edit Profile
                 </Button>
-              </div>
-              
-              {/* Right Column: Profile Details */}
-              <div className="flex-1 space-y-8 w-full md:border-l md:border-hairline md:pl-8 pt-6 md:pt-0 border-t border-hairline md:border-t-0">
+              }
+            />
+
+            <div className="w-full space-y-6">
                 <div>
                   <h3 className="text-xs font-semibold text-subtle uppercase tracking-wider mb-2">Professional Bio</h3>
                   <div className="bg-surface-subtle/50 p-4 rounded-xl border border-hairline/50">
@@ -194,7 +189,7 @@ export default function HandymanProfilePage() {
                         const cat = availableCategories.find(c => c.id === id);
                         return (
                           <span key={id} className="px-3.5 py-1.5 bg-brand/10 text-brand rounded-full text-sm font-semibold border border-brand/20">
-                            {cat ? (cat.label || cat.name || cat.title || 'Unknown') : 'Unknown'}
+                            {cat?.name ?? 'Unknown'}
                           </span>
                         );
                       })
@@ -203,16 +198,15 @@ export default function HandymanProfilePage() {
                 </div>
               </div>
             </div>
-          </CardContent>
         ) : (
           <>
-            <CardHeader className="bg-surface-subtle/50 border-b border-hairline">
-              <CardTitle className="text-2xl font-bold">Edit Profile</CardTitle>
-              <CardDescription>
+            <div className="flex w-full flex-col gap-1 border-b border-hairline pb-3">
+              <p className="font-heading-sans text-base font-bold text-strong">Edit Profile</p>
+              <p className="font-ui text-xs text-subtle">
                 Update your professional details to attract more service requests.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="p-6 md:p-8">
+              </p>
+            </div>
+            <div>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                 <div className="space-y-2">
               <Label htmlFor="bio">Professional Bio</Label>
@@ -322,7 +316,7 @@ export default function HandymanProfilePage() {
                           </svg>
                         )}
                       </div>
-                      <span className="text-sm font-medium">{category.label || category.name || category.title || 'Unknown'}</span>
+                      <span className="text-sm font-medium">{category.name}</span>
                     </div>
                   ))
                 )}
@@ -360,10 +354,10 @@ export default function HandymanProfilePage() {
               </Button>
             </div>
           </form>
-            </CardContent>
+            </div>
           </>
         )}
-      </Card>
+      </SurfaceCard>
     </div>
   );
 }

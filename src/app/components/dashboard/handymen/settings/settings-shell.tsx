@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useQueryState, parseAsStringLiteral } from 'nuqs';
 import { toast } from 'sonner';
 import { authService } from '@/lib/auth';
+import { clearTokens } from '@/lib/api-client';
+import { clearOnboardedMarker } from '@/lib/onboarding';
 import { cn } from '@/lib/utils';
 import { GeneralTab } from './general-tab';
 import { PreferenceTab } from './preference-tab';
@@ -37,13 +39,13 @@ export function SettingsShell() {
   return (
     <div
       className={cn(
-        'flex h-full min-h-0 w-full flex-col gap-4 rounded-3xl bg-surface-subtle p-4 sm:gap-6 sm:p-6',
+        'flex w-full flex-col gap-4 rounded-3xl bg-surface-subtle p-4 sm:gap-6 sm:p-6',
         'shadow-[0px_4px_3px_rgba(16,24,40,0.1),0px_10px_7.5px_rgba(16,24,40,0.1)]'
       )}
     >
       {/* Title + breadcrumb */}
       <div className="flex w-full shrink-0 flex-col justify-center gap-1">
-        <h1 className="font-heading text-xl leading-[1.4] font-bold text-strong sm:text-2xl">
+        <h1 className="font-heading text-lg leading-[1.4] font-bold text-strong sm:text-xl">
           Settings
         </h1>
         <nav aria-label="Breadcrumb" className="px-2 sm:px-4">
@@ -65,10 +67,10 @@ export function SettingsShell() {
       </div>
 
       {/* Nav + content */}
-      <div className="flex w-full min-h-0 flex-1 flex-col items-start gap-6 lg:flex-row lg:items-stretch lg:gap-8">
+      <div className="flex w-full flex-col items-start gap-6 lg:flex-row lg:items-start lg:gap-8">
         <div
           className={cn(
-            'flex w-full shrink-0 flex-col gap-6 rounded-2xl border border-hairline bg-surface-subtle px-4 py-4 sm:py-6 lg:w-[400px] lg:min-h-0 lg:overflow-y-auto',
+            'flex w-full shrink-0 flex-col gap-6 rounded-2xl border border-hairline bg-surface-subtle px-4 py-4 sm:py-6 lg:sticky lg:top-24 lg:w-[340px]',
             'shadow-[0px_4px_3px_rgba(16,24,40,0.1),0px_10px_7.5px_rgba(16,24,40,0.1)]'
           )}
         >
@@ -83,7 +85,7 @@ export function SettingsShell() {
                   onClick={() => setTab(item.id)}
                   aria-current={isActive ? 'page' : undefined}
                   className={cn(
-                    'font-ui shrink-0 rounded-xl border border-transparent px-4 py-3 text-left text-base font-medium whitespace-nowrap transition-colors sm:py-4 lg:w-full lg:shrink lg:text-xl lg:whitespace-normal',
+                    'font-ui shrink-0 rounded-xl border border-transparent px-4 py-3 text-left text-sm font-medium whitespace-nowrap transition-colors sm:py-3.5 lg:w-full lg:shrink lg:text-base lg:whitespace-normal',
                     'focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none',
                     isActive
                       ? 'border-b-4 border-b-[#6639CA] bg-brand/10 text-body lg:border-b lg:border-b-transparent lg:border-r-4 lg:border-r-[#6639CA]'
@@ -103,7 +105,7 @@ export function SettingsShell() {
         <div
           className={cn(
             // The tab panel is the only region that scrolls on desktop.
-            'flex w-full min-w-0 min-h-0 flex-1 flex-col gap-6 overflow-y-auto rounded-3xl border-x border-t border-hairline bg-surface-subtle p-4 sm:gap-7 sm:p-6',
+            'flex w-full min-w-0 flex-1 flex-col gap-6 rounded-3xl border-x border-t border-hairline bg-surface-subtle p-4 sm:gap-7 sm:p-6',
             'shadow-[0px_1px_1px_rgba(16,24,40,0.1),0px_1px_1.5px_rgba(16,24,40,0.1)]'
           )}
         >
@@ -133,8 +135,9 @@ function SettingsFooter({ className }: { className?: string }) {
       console.error('Logout error:', error);
     } finally {
       // Always clear tokens and redirect even if the backend call fails.
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
+      clearTokens();
+      // Otherwise the next account on this device skips the role picker.
+      clearOnboardedMarker();
       toast.success('Logged out successfully');
       router.push('/login');
     }
@@ -164,7 +167,7 @@ function SettingsFooter({ className }: { className?: string }) {
       <button
         type="button"
         onClick={handleLogout}
-        className="font-ui w-full rounded-lg py-2 text-center text-lg leading-[1.4] font-medium text-destructive transition-colors hover:bg-destructive/5 focus-visible:ring-2 focus-visible:ring-destructive focus-visible:outline-none lg:text-xl"
+        className="font-ui w-full rounded-lg py-2 text-center text-sm leading-[1.4] font-medium text-destructive transition-colors hover:bg-destructive/5 focus-visible:ring-2 focus-visible:ring-destructive focus-visible:outline-none lg:text-base"
       >
         Logout
       </button>

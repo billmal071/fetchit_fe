@@ -4,10 +4,10 @@ const HowItWorks = () => {
   return (
     <div
       id="how-it-works"
-      className="mx-auto mt-5 mb-12 max-w-screen-2xl rounded-3xl px-6 py-12 md:mt-20 md:mb-0 md:px-12 lg:mt-[100px] lg:px-12"
+      className="mx-auto mt-5 mb-12 max-w-screen-2xl rounded-3xl px-6 py-10 md:mt-16 md:mb-0 md:px-10 xl:px-12"
     >
       <div className="text-center">
-        <h3 className="text-strong mb-[20.04px] text-[22.4px] font-medium lg:mb-10 lg:text-[32px]">
+        <h3 className="text-strong mb-5 text-xl font-medium lg:mb-8 lg:text-2xl xl:text-[28px]">
           How It Works
         </h3>
       </div>

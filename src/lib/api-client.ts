@@ -25,26 +25,85 @@ const TOKEN_KEYS = {
   REFRESH_TOKEN: 'refreshToken',
 } as const;
 
-const getAccessToken = (): string | null => {
+/**
+ * A bad write can leave the literal string "undefined" in storage, which is
+ * truthy and gets sent as `Bearer undefined`. Treat those as absent.
+ */
+const readToken = (key: string): string | null => {
   if (typeof window === 'undefined') return null;
-  return localStorage.getItem(TOKEN_KEYS.ACCESS_TOKEN);
+  const value = localStorage.getItem(key);
+  if (!value || value === 'undefined' || value === 'null') return null;
+  return value;
 };
 
-const getRefreshToken = (): string | null => {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem(TOKEN_KEYS.REFRESH_TOKEN);
+const getAccessToken = (): string | null => readToken(TOKEN_KEYS.ACCESS_TOKEN);
+
+const getRefreshToken = (): string | null => readToken(TOKEN_KEYS.REFRESH_TOKEN);
+
+/** Seconds until a JWT expires, or null when it carries no readable `exp`. */
+const secondsUntilExpiry = (token: string): number | null => {
+  try {
+    const payload = token.split('.')[1];
+    if (!payload) return null;
+    const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
+    const { exp } = JSON.parse(json) as { exp?: number };
+    if (typeof exp !== 'number') return null;
+    return Math.max(0, exp - Math.floor(Date.now() / 1000));
+  } catch {
+    return null;
+  }
 };
 
-const setTokens = (accessToken: string, refreshToken: string): void => {
+/**
+ * The middleware guards routes off an `accessToken` cookie while requests
+ * authenticate from localStorage, so both have to move together — otherwise a
+ * stale cookie waves you into a dashboard whose every call 401s. The cookie
+ * expires with the JWT rather than on a fixed timer, so it can't outlive it.
+ */
+const writeCookie = (accessToken: string): void => {
+  if (typeof document === 'undefined') return;
+  const ttl = secondsUntilExpiry(accessToken);
+  const maxAge = ttl === null ? '' : `; max-age=${ttl}`;
+  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `${TOKEN_KEYS.ACCESS_TOKEN}=${accessToken}; path=/; SameSite=Lax${maxAge}${secure}`;
+};
+
+
+const clearCookie = (): void => {
+  if (typeof document === 'undefined') return;
+  document.cookie = `${TOKEN_KEYS.ACCESS_TOKEN}=; path=/; max-age=0; SameSite=Lax`;
+};
+
+export const setTokens = (accessToken: string, refreshToken: string): void => {
   if (typeof window === 'undefined') return;
   localStorage.setItem(TOKEN_KEYS.ACCESS_TOKEN, accessToken);
   localStorage.setItem(TOKEN_KEYS.REFRESH_TOKEN, refreshToken);
+  writeCookie(accessToken);
 };
 
-const clearTokens = (): void => {
+export const clearTokens = (): void => {
   if (typeof window === 'undefined') return;
   localStorage.removeItem(TOKEN_KEYS.ACCESS_TOKEN);
   localStorage.removeItem(TOKEN_KEYS.REFRESH_TOKEN);
+  // Drop the cookie too, so the middleware bounces to /login instead of
+  // rendering a dashboard that cannot load anything.
+  clearCookie();
+};
+
+/**
+ * A dead session should not leave you sitting on a dashboard where every
+ * request 401s. Drop the credentials and send the browser to /login.
+ */
+const endSession = (): void => {
+  if (typeof window === 'undefined') return;
+  clearTokens();
+  // jsdom has no navigation, so assigning `href` under test logs a
+  // "Not implemented" stack trace that reads like a failure in CI. Clearing
+  // the tokens is the part the tests care about; the redirect is browser-only.
+  if (process.env.NODE_ENV === 'test') return;
+  if (!window.location.pathname.startsWith('/login')) {
+    window.location.href = '/login?expired=1';
+  }
 };
 
 class ApiClient {
@@ -95,14 +154,15 @@ class ApiClient {
           );
         }
 
+        // The API nests these: { data: { tokens: { accessToken, refreshToken } } }.
+        // Reading data.accessToken directly stored "undefined" and wedged the
+        // session into a permanent 401 loop.
         const successResponse = responseData as ApiSuccessResponse<RefreshTokenResponse>;
         const tokens = successResponse.data?.tokens;
-
         if (!tokens?.accessToken || !tokens?.refreshToken) {
           clearTokens();
-          throw new ApiError('Malformed refresh response', response.status, 'Bad Response');
+          throw new ApiError('Malformed refresh response', 401, 'Refresh Failed');
         }
-
         setTokens(tokens.accessToken, tokens.refreshToken);
       } catch (error) {
         if (!(error instanceof ApiError)) {
@@ -176,6 +236,7 @@ class ApiClient {
           await this.refreshAccessToken();
           return this.request<T>(method, endpoint, data, config, retryCount + 1);
         } catch {
+          endSession();
           const errorResponse = responseData as ApiErrorResponse;
           throw new ApiError(
             errorResponse.message || 'Authentication failed',

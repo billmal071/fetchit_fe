@@ -74,11 +74,6 @@ export type ApiResponse<T = unknown> = ApiSuccessResponse<T> | ApiErrorResponse;
 export type LoginResponse = ApiResponse<AuthResponseData>;
 export type RegisterResponse = ApiResponse<AuthResponseData>;
 
-export interface Tokens {
-  accessToken: string;
-  refreshToken: string;
-}
-
 /** `POST /auth/refresh` — same nesting as the login and register responses. */
 export interface RefreshTokenResponse {
   tokens: Tokens;

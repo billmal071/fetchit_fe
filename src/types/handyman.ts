@@ -1,0 +1,240 @@
+/**
+ * Types for the Handyman surface of the API.
+ *
+ * Shapes mirror `https://dev.api.fetchit.com.ng/docs-json`. The Swagger DTOs for
+ * the list endpoints are under-annotated (`ServiceRequestResponseDto` only
+ * declares id/customerId/title/description/status), so fields the backend
+ * clearly persists — location, budget, category, the embedded customer — are
+ * typed optional here and normalised in `lib/handyman-adapters.ts`.
+ */
+
+/** Envelope used by every paginated list endpoint. */
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface PaginatedResponse<T> {
+  success: true;
+  message: string;
+  data: T[];
+  meta: PaginationMeta;
+  timestamp: string;
+}
+
+export interface PaginationParams {
+  page?: number;
+  limit?: number;
+  sortBy?: string;
+  sortOrder?: 'ASC' | 'DESC';
+}
+
+/** `filter` on GET /handyman/service-requests. Omit it for "everything assigned". */
+export type ServiceRequestFilter = 'ongoing' | 'completed';
+
+export interface AssignedRequestParams extends PaginationParams {
+  filter?: ServiceRequestFilter;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Profile                                                                     */
+/* -------------------------------------------------------------------------- */
+
+export type VerificationStatus =
+  | 'UNVERIFIED'
+  | 'PROFILE_COMPLETE'
+  | 'DOCUMENTS_SUBMITTED'
+  | 'PENDING'
+  | 'UNDER_REVIEW'
+  | 'VERIFIED'
+  | 'REJECTED';
+
+export interface HandymanProfile {
+  id: string;
+  userId: string;
+  verificationStatus: VerificationStatus;
+  bio?: string;
+  location?: string;
+  latitude?: number;
+  longitude?: number;
+  hourlyRate?: number;
+  yearsOfExperience?: number;
+  categoryIds?: string[];
+  categories?: ServiceCategory[];
+  rejectionReason?: string;
+  user?: {
+    id: string;
+    username?: string;
+    email?: string;
+    avatar?: string;
+    phone?: string;
+  };
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+/** PATCH /handyman/profile — every field optional. */
+export interface UpdateProfilePayload {
+  bio?: string;
+  location?: string;
+  latitude?: number;
+  longitude?: number;
+  hourlyRate?: number;
+  yearsOfExperience?: number;
+  categoryIds?: string[];
+}
+
+/** POST /handyman/profile/complete — bio, location, hourlyRate, categoryIds required. */
+export interface CompleteProfilePayload extends UpdateProfilePayload {
+  bio: string;
+  location: string;
+  hourlyRate: number;
+  categoryIds: string[];
+}
+
+export interface ServiceCategory {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string;
+  icon?: string;
+  isActive?: boolean;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Documents                                                                   */
+/* -------------------------------------------------------------------------- */
+
+export type DocumentType = 'GOVERNMENT_ID' | 'SELFIE' | 'PROOF_OF_ADDRESS';
+
+export type DocumentStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface HandymanDocument {
+  id: string;
+  handymanProfileId: string;
+  type: DocumentType;
+  fileUrl: string;
+  fileName?: string;
+  status: DocumentStatus;
+  rejectionReason?: string;
+  createdAt?: string;
+}
+
+/**
+ * POST /handyman/documents. `fileUrl` must be an already-hosted URL — the API
+ * exposes no binary upload route, so the file has to reach storage first.
+ */
+export interface UploadDocumentPayload {
+  type: DocumentType;
+  fileUrl: string;
+  fileName: string;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Service requests & applications                                             */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Raw status strings the backend returns. Kept as a loose union so an
+ * unexpected value degrades instead of throwing; `toUiStatus` handles mapping.
+ */
+export type ServiceRequestStatus =
+  | 'OPEN'
+  | 'PENDING'
+  | 'ASSIGNED'
+  | 'ACCEPTED'
+  | 'IN_PROGRESS'
+  | 'COMPLETED'
+  | 'CANCELLED'
+  | (string & {});
+
+export interface ServiceRequestCustomer {
+  id?: string;
+  username?: string;
+  email?: string;
+  avatar?: string;
+  phone?: string;
+}
+
+export interface ServiceRequest {
+  id: string;
+  customerId: string;
+  title: string;
+  status: ServiceRequestStatus;
+  description?: string;
+  categoryId?: string;
+  category?: ServiceCategory;
+  location?: string;
+  latitude?: number;
+  longitude?: number;
+  budgetMin?: number;
+  budgetMax?: number;
+  /** Distance in km, present on `/browse` when the profile has coordinates. */
+  distance?: number;
+  images?: string[];
+  attachments?: string[];
+  customer?: ServiceRequestCustomer;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type ApplicationStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | (string & {});
+
+export interface HandymanApplication {
+  id: string;
+  serviceRequestId: string;
+  handymanProfileId: string;
+  status: ApplicationStatus;
+  coverMessage?: string;
+  proposedRate?: number;
+  serviceRequest?: ServiceRequest;
+  createdAt?: string;
+}
+
+/** POST /handyman/service-requests/{id}/apply — both fields optional per the spec. */
+export interface ApplyPayload {
+  coverMessage?: string;
+  proposedRate?: number;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Dashboard                                                                   */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * GET /handyman/dashboard. The spec documents no 200 schema, so the stat keys
+ * are typed optional and every consumer must supply a fallback. `stats` is
+ * accepted both flattened and nested — `selectDashboard` normalises it.
+ */
+export interface HandymanDashboardStats {
+  activeJobs?: number;
+  jobsCompleted?: number;
+  completedJobs?: number;
+  totalEarnings?: number;
+  earnings?: number;
+  rating?: number;
+  averageRating?: number;
+  pendingApplications?: number;
+}
+
+export interface HandymanDashboard extends HandymanDashboardStats {
+  stats?: HandymanDashboardStats;
+  profile?: HandymanProfile;
+  verificationStatus?: VerificationStatus;
+  newRequests?: ServiceRequest[];
+  recentRequests?: ServiceRequest[];
+  serviceRequests?: ServiceRequest[];
+}
+
+/** Flattened, always-defined view the UI renders from. */
+export interface DashboardView {
+  activeJobs: number;
+  jobsCompleted: number;
+  earnings: number;
+  rating: number;
+  verificationStatus: VerificationStatus;
+  newRequests: ServiceRequest[];
+  profile?: HandymanProfile;
+}

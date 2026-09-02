@@ -1,14 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { User, Package, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { userService, UserRole } from '@/lib/user';
-import { handymanService } from '@/lib/handyman';
 import { toast } from 'sonner';
 import { ApiError } from '@/lib/api-client';
+import { Logo } from '@/app/components/shared/logo';
+import { dashboardForRole, markOnboarded, needsRoleSelection } from '@/lib/onboarding';
+import { useCurrentUser } from '@/hooks/use-user';
+import { Loader2 } from 'lucide-react';
 
 type Role = 'customer' | 'shopper' | 'handyman';
 
@@ -45,6 +48,17 @@ export default function OnboardingPage() {
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
+  // This route is only for an account that has not picked a role yet.
+  // Anyone already onboarded is sent to their dashboard rather than being
+  // shown a picker that would re-assign their role.
+  const { data: user, isLoading: isCheckingUser } = useCurrentUser();
+  const alreadyOnboarded = Boolean(user) && !needsRoleSelection(user!);
+
+  useEffect(() => {
+    if (!user || !alreadyOnboarded) return;
+    router.replace(dashboardForRole(user.role) ?? '/customer');
+  }, [user, alreadyOnboarded, router]);
+
   const roleMap: Record<Role, UserRole> = {
     customer: UserRole.CUSTOMER,
     shopper: UserRole.PERSONAL_SHOPPER,
@@ -57,11 +71,14 @@ export default function OnboardingPage() {
     setIsLoading(true);
     try {
       await userService.onboard(roleMap[selectedRole]);
+      // Remembers the choice locally: the API exposes no onboarding flag, and
+      // CUSTOMER is indistinguishable from "never chose" without one.
+      markOnboarded();
 
       if (selectedRole === 'customer') {
         router.push('/customer');
       } else if (selectedRole === 'shopper') {
-        router.push('/onboarding/personal-details?type=shopper');
+        router.push('/shopper/onboarding');
       } else if (selectedRole === 'handyman') {
         router.push('/onboarding/personal-details?type=handyman');
       }
@@ -76,24 +93,30 @@ export default function OnboardingPage() {
     }
   };
 
+  if (isCheckingUser || alreadyOnboarded) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-surface">
+        <Loader2 className="h-6 w-6 animate-spin text-brand" />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-surface flex flex-col items-center">
       {/* Header */}
-      <header className="w-full p-6 border-b border-hairline flex items-center gap-2">
-        <div className="flex h-8 w-8 bg-brand rounded items-center justify-center">
-          <span className="text-white font-bold text-xl leading-none italic">f</span>
-        </div>
-        <span className="text-xl font-bold tracking-tight">Fetchit</span>
+      <header className="w-full border-b border-hairline px-6 py-4 flex items-center gap-2">
+        <Logo className="text-strong h-8 w-8" />
+        <span className="text-lg font-bold tracking-tight">Fetchit</span>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 w-full max-w-5xl mx-auto px-6 py-12 flex flex-col items-center justify-center">
-        <div className="text-center mb-12">
-          <h1 className="text-3xl font-bold text-strong mb-4">Choose How You Want to Use Fetchit</h1>
-          <p className="text-subtle text-lg">To personalize your experience, please tell us your role on the platform.</p>
+      <main className="flex-1 w-full max-w-4xl mx-auto px-6 py-10 flex flex-col items-center justify-center">
+        <div className="text-center mb-8">
+          <h1 className="text-xl font-bold text-strong mb-3 sm:text-2xl">Choose How You Want to Use Fetchit</h1>
+          <p className="text-subtle text-sm sm:text-base">To personalize your experience, please tell us your role on the platform.</p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full mb-12">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 w-full mb-8">
           {roles.map((role) => {
             const isSelected = selectedRole === role.id;
             const Icon = role.icon;

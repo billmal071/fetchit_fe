@@ -106,7 +106,7 @@ function OtpVerificationContent() {
 
   return (
     <div className="space-y-5">
-      <div className="space-y-2 md:mb-12">
+      <div className="space-y-2 md:mb-6">
         <h1 className="mb-4 text-xl font-semibold text-strong">{getTitle()}</h1>
 
         <p className="text-sm text-subtle">
@@ -122,7 +122,7 @@ function OtpVerificationContent() {
 
             <Button
               type="submit"
-              className="bg-primary hover:bg-primary/90 h-11 w-full text-white md:mt-12 md:mb-6"
+              className="bg-primary hover:bg-primary/90 h-11 w-full text-white md:mt-6 md:mb-6"
               disabled={isLoading || otp.length !== 6}
             >
               {isLoading ? 'Verifying...' : getButtonText()}
@@ -197,7 +197,7 @@ function OtpVerificationContent() {
 
             <Button
               type="submit"
-              className="bg-primary hover:bg-primary/90 h-11 w-full text-white md:mt-12 md:mb-6"
+              className="bg-primary hover:bg-primary/90 h-11 w-full text-white md:mt-6 md:mb-6"
               disabled={isLoading || !newPassword || !confirmPassword}
             >
               {isLoading ? 'Resetting...' : getButtonText()}

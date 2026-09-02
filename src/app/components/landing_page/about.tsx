@@ -97,13 +97,13 @@ export default function About() {
   return (
     <section
       ref={sectionRef}
-      className="mx-auto mb-[25px] w-full max-w-screen-2xl px-6 md:mb-[74px] md:px-12 lg:px-20"
+      className="mx-auto mb-8 w-full max-w-screen-2xl px-6 md:mb-14 md:px-10 xl:px-16"
       id="about"
     >
       {/* Top Caption */}
       <p
         ref={captionRef}
-        className="mb-10 text-center text-sm font-medium opacity-0 md:text-[32px]"
+        className="mb-8 text-center text-sm font-medium opacity-0 md:text-xl xl:text-2xl"
       >
         Committed to simplifying <span className="text-brand">everyday life.</span>
       </p>
@@ -118,14 +118,14 @@ export default function About() {
             onMouseEnter={(e) => mouseTextEffect(e, { speed: 20 })}
             data-value="We are Fetchit"
             ref={headingRef}
-            className="mb-5 text-[26px] leading-[34px] font-medium opacity-0 sm:text-4xl sm:leading-[46px] lg:text-[52px] lg:leading-20"
+            className="mb-5 text-[26px] font-medium leading-tight opacity-0 sm:text-3xl lg:text-[36px] xl:text-[42px]"
           >
             We are Fetchit
           </h2>
 
           <p
             ref={paragraphRef}
-            className="text-body mb-[25px] text-[11px] leading-[17.5px] font-light opacity-0 sm:text-[20px] sm:leading-[32px] lg:mb-5 lg:leading-[35px]"
+            className="text-body mb-6 text-xs font-light leading-relaxed opacity-0 sm:text-base xl:text-lg"
           >
             Fetchit is a lifestyle service platform built to simplify everyday living. We connect
             people to personal shoppers who help them buy essentials, and trusted handymen who
@@ -145,13 +145,13 @@ export default function About() {
         <div className="relative flex w-full justify-center lg:min-h-[465px]">
           <div
             ref={frontImageRef}
-            className="relative -bottom-20 left-15 z-20 h-[202.5px] w-[202.5px] overflow-hidden rounded-xl opacity-0 shadow-md lg:-bottom-35 lg:left-30 lg:h-[337.5px] lg:w-[337.5px]"
+            className="relative -bottom-16 left-10 z-20 h-[170px] w-[170px] overflow-hidden rounded-xl opacity-0 shadow-md lg:-bottom-24 lg:left-20 lg:h-[240px] lg:w-[240px]"
           >
             <Image src="/Frame 9.png" alt="Items" fill className="object-cover" />
           </div>
           <div
             ref={backImageRef}
-            className="absolute h-[202.5px] w-[202.5px] overflow-hidden rounded-xl opacity-0 shadow-md lg:h-[337.5px] lg:w-[337.5px]"
+            className="absolute h-[170px] w-[170px] overflow-hidden rounded-xl opacity-0 shadow-md lg:h-[240px] lg:w-[240px]"
           >
             <Image src="/Rectangle 8.png" alt="Driver" fill className="object-cover" priority />
           </div>

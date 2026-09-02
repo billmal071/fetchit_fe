@@ -1,0 +1,214 @@
+'use client';
+
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseQueryOptions,
+} from '@tanstack/react-query';
+import { handymanService } from '@/lib/handyman';
+import type { ApiError } from '@/lib/api-client';
+import type {
+  ApplyPayload,
+  AssignedRequestParams,
+  CompleteProfilePayload,
+  HandymanApplication,
+  HandymanDashboard,
+  HandymanDocument,
+  HandymanProfile,
+  PaginatedResponse,
+  PaginationParams,
+  ServiceCategory,
+  ServiceRequest,
+  UpdateProfilePayload,
+  UploadDocumentPayload,
+} from '@/types/handyman';
+
+/** Single source of truth for cache keys, so invalidation stays honest. */
+export const handymanKeys = {
+  all: ['handyman'] as const,
+  dashboard: () => [...handymanKeys.all, 'dashboard'] as const,
+  profile: () => [...handymanKeys.all, 'profile'] as const,
+  documents: () => [...handymanKeys.all, 'documents'] as const,
+  applications: () => [...handymanKeys.all, 'applications'] as const,
+  requests: () => [...handymanKeys.all, 'service-requests'] as const,
+  assigned: (params: AssignedRequestParams) =>
+    [...handymanKeys.requests(), 'assigned', params] as const,
+  browse: (params: PaginationParams) =>
+    [...handymanKeys.requests(), 'browse', params] as const,
+  categories: ['service-categories'] as const,
+};
+
+type QueryOpts<T> = Omit<UseQueryOptions<T, ApiError>, 'queryKey' | 'queryFn'>;
+
+/* -------------------------------------------------------------------------- */
+/* Queries                                                                     */
+/* -------------------------------------------------------------------------- */
+
+export function useHandymanDashboard(options?: QueryOpts<HandymanDashboard>) {
+  return useQuery<HandymanDashboard, ApiError>({
+    queryKey: handymanKeys.dashboard(),
+    queryFn: () => handymanService.getDashboard(),
+    ...options,
+  });
+}
+
+export function useHandymanProfile(options?: QueryOpts<HandymanProfile>) {
+  return useQuery<HandymanProfile, ApiError>({
+    queryKey: handymanKeys.profile(),
+    queryFn: () => handymanService.getProfile(),
+    ...options,
+  });
+}
+
+export function useServiceCategories(options?: QueryOpts<ServiceCategory[]>) {
+  return useQuery<ServiceCategory[], ApiError>({
+    queryKey: handymanKeys.categories,
+    queryFn: () => handymanService.getCategories(),
+    // Categories are a seeded lookup table; refetching them per mount is waste.
+    staleTime: 30 * 60 * 1000,
+    ...options,
+  });
+}
+
+export function useHandymanDocuments(options?: QueryOpts<HandymanDocument[]>) {
+  return useQuery<HandymanDocument[], ApiError>({
+    queryKey: handymanKeys.documents(),
+    queryFn: () => handymanService.getDocuments(),
+    ...options,
+  });
+}
+
+export function useHandymanApplications(options?: QueryOpts<HandymanApplication[]>) {
+  return useQuery<HandymanApplication[], ApiError>({
+    queryKey: handymanKeys.applications(),
+    queryFn: () => handymanService.getApplications(),
+    ...options,
+  });
+}
+
+/** Jobs already assigned to this handyman. Pass `filter` to page the tabs server-side. */
+export function useAssignedRequests(
+  params: AssignedRequestParams = {},
+  options?: QueryOpts<PaginatedResponse<ServiceRequest>>
+) {
+  return useQuery<PaginatedResponse<ServiceRequest>, ApiError>({
+    queryKey: handymanKeys.assigned(params),
+    queryFn: () => handymanService.getAssignedRequests(params),
+    ...options,
+  });
+}
+
+/**
+ * The open-job pool. Verified handymen only — the API answers 403 otherwise,
+ * so callers should gate this with `enabled` on the verification status.
+ */
+export function useBrowseRequests(
+  params: PaginationParams = {},
+  options?: QueryOpts<PaginatedResponse<ServiceRequest>>
+) {
+  return useQuery<PaginatedResponse<ServiceRequest>, ApiError>({
+    queryKey: handymanKeys.browse(params),
+    queryFn: () => handymanService.browseRequests(params),
+    retry: false,
+    ...options,
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Mutations                                                                   */
+/* -------------------------------------------------------------------------- */
+
+export function useUpdateProfile() {
+  const queryClient = useQueryClient();
+  return useMutation<HandymanProfile, ApiError, UpdateProfilePayload>({
+    mutationFn: (data) => handymanService.updateProfile(data),
+    onSuccess: (profile) => {
+      queryClient.setQueryData(handymanKeys.profile(), profile);
+      queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
+    },
+  });
+}
+
+export function useCompleteProfile() {
+  const queryClient = useQueryClient();
+  return useMutation<HandymanProfile, ApiError, CompleteProfilePayload>({
+    mutationFn: (data) => handymanService.completeProfile(data),
+    onSuccess: (profile) => {
+      queryClient.setQueryData(handymanKeys.profile(), profile);
+      queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
+    },
+  });
+}
+
+export function useUploadDocument() {
+  const queryClient = useQueryClient();
+  return useMutation<HandymanDocument, ApiError, UploadDocumentPayload>({
+    mutationFn: (data) => handymanService.uploadDocument(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: handymanKeys.documents() });
+    },
+  });
+}
+
+export function useDeleteDocument() {
+  const queryClient = useQueryClient();
+  return useMutation<void, ApiError, string>({
+    mutationFn: (id) => handymanService.deleteDocument(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: handymanKeys.documents() });
+    },
+  });
+}
+
+export function useSubmitDocuments() {
+  const queryClient = useQueryClient();
+  return useMutation<HandymanProfile, ApiError, void>({
+    mutationFn: () => handymanService.submitDocuments(),
+    onSuccess: (profile) => {
+      queryClient.setQueryData(handymanKeys.profile(), profile);
+      // Verification status gates the whole dashboard, so refresh it too.
+      queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
+      queryClient.invalidateQueries({ queryKey: handymanKeys.documents() });
+    },
+  });
+}
+
+/** "Accept" on a browsed job: files an application the customer then accepts. */
+export function useApplyToRequest() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    HandymanApplication,
+    ApiError,
+    { id: string; data?: ApplyPayload }
+  >({
+    mutationFn: ({ id, data }) => handymanService.applyToRequest(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: handymanKeys.applications() });
+      queryClient.invalidateQueries({ queryKey: handymanKeys.requests() });
+      queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
+    },
+  });
+}
+
+export function useStartRequest() {
+  const queryClient = useQueryClient();
+  return useMutation<ServiceRequest, ApiError, string>({
+    mutationFn: (id) => handymanService.startRequest(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: handymanKeys.requests() });
+      queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
+    },
+  });
+}
+
+export function useCompleteRequest() {
+  const queryClient = useQueryClient();
+  return useMutation<ServiceRequest, ApiError, string>({
+    mutationFn: (id) => handymanService.completeRequest(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: handymanKeys.requests() });
+      queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
+    },
+  });
+}
