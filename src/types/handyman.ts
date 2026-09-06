@@ -47,7 +47,11 @@ export interface HandymanProfile {
   location?: string | null;
   latitude?: number | null;
   longitude?: number | null;
-  hourlyRate?: number | null;
+  /**
+   * Prisma `Decimal`, so the API serialises it as a **string** (`"5000"`), not a
+   * number. Coerce before putting it in a numeric form field.
+   */
+  hourlyRate?: number | string | null;
   yearsOfExperience?: number | null;
   verificationStatus: VerificationStatus;
   createdAt?: string;

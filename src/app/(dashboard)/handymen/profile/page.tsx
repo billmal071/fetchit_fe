@@ -68,7 +68,7 @@ export default function HandymanProfilePage() {
             location: profile.location || '',
             latitude: profile.latitude || 0,
             longitude: profile.longitude || 0,
-            hourlyRate: profile.hourlyRate || 0,
+            hourlyRate: Number(profile.hourlyRate) || 0,
             yearsOfExperience: profile.yearsOfExperience || 0,
             // The API returns join rows (`[{ category: {...} }]`), but guard the
             // shape so one malformed entry cannot throw and blank the whole form.
