@@ -70,7 +70,11 @@ export default function HandymanProfilePage() {
             longitude: profile.longitude || 0,
             hourlyRate: profile.hourlyRate || 0,
             yearsOfExperience: profile.yearsOfExperience || 0,
-            categoryIds: profile.categories?.map((entry) => entry.category.id) ?? [],
+            // The API returns join rows (`[{ category: {...} }]`), but guard the
+            // shape so one malformed entry cannot throw and blank the whole form.
+            categoryIds: (profile.categories ?? [])
+              .map((entry) => entry?.category?.id)
+              .filter((id): id is string => typeof id === 'string'),
           });
         }
       } catch (error) {
