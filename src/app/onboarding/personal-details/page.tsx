@@ -95,6 +95,8 @@ function PersonalDetailsForm() {
 
   const [formData, setFormData] = useState<OnboardingFormData>(EMPTY_FORM);
   const [categories, setCategories] = useState<ServiceCategory[]>([]);
+  const [categoriesError, setCategoriesError] = useState<string | null>(null);
+  const [categoriesAttempt, setCategoriesAttempt] = useState(0);
 
   // Files are deliberately NOT persisted in the draft — a File cannot survive
   // JSON.stringify. Only the preview/name is kept so the UI still looks right,
@@ -105,7 +107,6 @@ function PersonalDetailsForm() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [idFileName, setIdFileName] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const idInputRef = useRef<HTMLInputElement>(null);
   // Document types already accepted by the backend in this session, so a retry
   // after a later step failed does not upload the same file twice.
   const uploadedTypesRef = useRef<Set<DocumentType>>(new Set());
@@ -128,33 +129,48 @@ function PersonalDetailsForm() {
     setIsLoaded(true);
   }, []);
 
-  // Save to local storage on change
+  // Save to local storage on change. A profile picture can be up to 5MB, and its
+  // base64 data URL is ~33% larger again, so the draft can blow the localStorage
+  // quota — drop the preview and retry rather than letting the effect throw and
+  // take the page down with it.
   useEffect(() => {
     if (!isLoaded) return;
-    localStorage.setItem(
-      DRAFT_KEY,
-      JSON.stringify({ formData, currentStep, imagePreview, idFileName })
-    );
+    const draft = { formData, currentStep, imagePreview, idFileName };
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    } catch {
+      try {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...draft, imagePreview: null }));
+      } catch (e) {
+        console.error('Could not save onboarding draft', e);
+      }
+    }
   }, [formData, currentStep, imagePreview, idFileName, isLoaded]);
 
   // Service categories drive the "Select Service" dropdown. The backend wants
   // category UUIDs in `categoryIds`, so the options must come from the API —
-  // hardcoded slugs are rejected by `@IsUUID`.
+  // hardcoded slugs are rejected by `@IsUUID`. A failed load leaves onboarding
+  // with nothing selectable, so it needs its own state and a retry rather than a
+  // permanent "Loading…".
   useEffect(() => {
     let cancelled = false;
+    setCategoriesError(null);
     handymanService
       .getCategories()
       .then((result) => {
-        if (!cancelled) setCategories(Array.isArray(result) ? result : []);
+        if (cancelled) return;
+        setCategories(Array.isArray(result) ? result : []);
       })
       .catch((error: unknown) => {
         if (cancelled) return;
-        toast.error(getApiErrorMessage(error, 'Could not load service categories.'));
+        const message = getApiErrorMessage(error, 'Could not load service categories.');
+        setCategoriesError(message);
+        toast.error(message);
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [categoriesAttempt]);
 
   function handleInputChange<K extends keyof OnboardingFormData>(
     field: K,
@@ -294,7 +310,15 @@ function PersonalDetailsForm() {
         console.error('Could not read current verification status', error);
       }
 
-      if (status === VerificationStatus.DOCUMENTS_SUBMITTED || status === VerificationStatus.VERIFIED) {
+      if (status === VerificationStatus.VERIFIED) {
+        toast.success('Your account is already verified.');
+        localStorage.setItem('handyman_verification_status', 'verified');
+        localStorage.removeItem(DRAFT_KEY);
+        proceedToDashboard();
+        return;
+      }
+
+      if (status === VerificationStatus.DOCUMENTS_SUBMITTED) {
         toast.info('Your documents are already with our team for review.');
         localStorage.setItem('handyman_verification_status', 'pending');
         localStorage.removeItem(DRAFT_KEY);
@@ -464,17 +488,19 @@ function PersonalDetailsForm() {
               </div>
 
               <div className="space-y-2">
-                <Label className="text-sm font-medium text-body">Upload Government ID</Label>
+                <Label htmlFor="idDocument" className="text-sm font-medium text-body">Upload Government ID</Label>
                 <div className="relative w-full">
-                  <div onClick={() => idInputRef.current?.click()} className="flex items-center justify-center w-full h-10 px-4 transition bg-surface border border-hairline border-dashed rounded-md appearance-none cursor-pointer hover:border-brand/60 focus:outline-none">
+                  {/* The input stays in the accessibility tree (sr-only, not
+                      `hidden`) so it is reachable by keyboard; the label drives it. */}
+                  <label htmlFor="idDocument" className="flex items-center justify-center w-full h-10 px-4 transition bg-surface border border-hairline border-dashed rounded-md appearance-none cursor-pointer hover:border-brand/60 focus-within:ring-2 focus-within:ring-ring">
                     <span className="flex items-center space-x-2">
                       <Upload className="w-4 h-4 text-body" />
                       <span className="font-medium text-body text-sm">
                         {idFileName ? idFileName : 'Upload'}
                       </span>
                     </span>
-                  </div>
-                  <input type="file" ref={idInputRef} onChange={handleIdDocumentChange} className="hidden" accept=".pdf,image/*" />
+                  </label>
+                  <input id="idDocument" type="file" onChange={handleIdDocumentChange} className="sr-only" accept=".pdf,image/*" />
                 </div>
                 <p className="text-[10px] text-destructive">
                   e.g NIN slip, driver&apos;s licence or international passport. PDF or image, max 5MB.
@@ -497,7 +523,11 @@ function PersonalDetailsForm() {
                   <div className="relative">
                     <select id="categoryId" value={formData.categoryId} onChange={e => handleInputChange('categoryId', e.target.value)} required disabled={categories.length === 0} className="w-full pl-4 pr-10 h-10 bg-surface rounded-md border border-input focus:outline-none focus:ring-2 focus:ring-ring text-sm text-subtle disabled:opacity-60">
                       <option value="" disabled>
-                        {categories.length === 0 ? 'Loading services…' : 'Select Service type'}
+                        {categories.length > 0
+                          ? 'Select Service type'
+                          : categoriesError
+                            ? 'Services unavailable'
+                            : 'Loading services…'}
                       </option>
                       {categories.map(category => (
                         <option key={category.id} value={category.id}>{category.name}</option>
@@ -505,6 +535,18 @@ function PersonalDetailsForm() {
                     </select>
                     <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-subtle pointer-events-none" />
                   </div>
+                  {categoriesError && categories.length === 0 && (
+                    <p className="text-[10px] text-destructive">
+                      {categoriesError}{' '}
+                      <button
+                        type="button"
+                        onClick={() => setCategoriesAttempt(n => n + 1)}
+                        className="underline text-brand"
+                      >
+                        Retry
+                      </button>
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-2">
