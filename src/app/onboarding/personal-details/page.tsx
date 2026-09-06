@@ -96,6 +96,9 @@ function PersonalDetailsForm() {
   const [formData, setFormData] = useState<OnboardingFormData>(EMPTY_FORM);
   const [categories, setCategories] = useState<ServiceCategory[]>([]);
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
+  // Read once on mount so a handyman who already submitted is not trapped behind
+  // the "upload a government ID" guard on a screen they no longer need.
+  const [initialStatus, setInitialStatus] = useState<string | null>(null);
   const [categoriesAttempt, setCategoriesAttempt] = useState(0);
 
   // Files are deliberately NOT persisted in the draft — a File cannot survive
@@ -110,6 +113,7 @@ function PersonalDetailsForm() {
   // Document types already accepted by the backend in this session, so a retry
   // after a later step failed does not upload the same file twice.
   const uploadedTypesRef = useRef<Set<DocumentType>>(new Set());
+  const imageReadTokenRef = useRef(0);
   const [isLoaded, setIsLoaded] = useState(false);
 
   // Load from local storage on mount
@@ -172,6 +176,26 @@ function PersonalDetailsForm() {
     };
   }, [categoriesAttempt]);
 
+  useEffect(() => {
+    let cancelled = false;
+    handymanService
+      .getProfile()
+      .then((profile) => {
+        if (!cancelled) setInitialStatus(profile?.verificationStatus ?? null);
+      })
+      .catch((error: unknown) => {
+        console.error('Could not read verification status', error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  /** True once the backend already holds this handyman's documents. */
+  const documentsAlreadySubmitted =
+    initialStatus === VerificationStatus.DOCUMENTS_SUBMITTED ||
+    initialStatus === VerificationStatus.VERIFIED;
+
   function handleInputChange<K extends keyof OnboardingFormData>(
     field: K,
     value: OnboardingFormData[K]
@@ -192,8 +216,12 @@ function PersonalDetailsForm() {
     }
     setProfileImageFile(file);
     uploadedTypesRef.current.delete(DocumentType.SELFIE);
+    // Two quick picks race: the first read can resolve last and show the wrong
+    // preview. Only the newest read is allowed to set state.
+    const token = ++imageReadTokenRef.current;
     const reader = new FileReader();
     reader.onloadend = () => {
+      if (token !== imageReadTokenRef.current) return;
       setImagePreview(reader.result as string);
     };
     reader.readAsDataURL(file);
@@ -235,7 +263,7 @@ function PersonalDetailsForm() {
 
   const handleNextStep = (e: React.FormEvent) => {
     e.preventDefault();
-    if (currentStep === 2 && !idDocumentFile) {
+    if (currentStep === 2 && !idDocumentFile && !documentsAlreadySubmitted) {
       toast.error('Upload a government ID before continuing.');
       return;
     }
@@ -280,7 +308,7 @@ function PersonalDetailsForm() {
       return;
     }
 
-    if (!idDocumentFile) {
+    if (!idDocumentFile && !documentsAlreadySubmitted) {
       toast.error(
         idFileName
           ? 'Please re-select your government ID — uploads are not kept in the saved draft.'
@@ -340,7 +368,9 @@ function PersonalDetailsForm() {
         uploadedTypesRef.current.add(docType);
       };
 
-      await uploadOnce(idDocumentFile, DocumentType.GOVERNMENT_ID);
+      if (idDocumentFile) {
+        await uploadOnce(idDocumentFile, DocumentType.GOVERNMENT_ID);
+      }
       if (profileImageFile) {
         await uploadOnce(profileImageFile, DocumentType.SELFIE);
       }
@@ -492,6 +522,9 @@ function PersonalDetailsForm() {
                 <div className="relative w-full">
                   {/* The input stays in the accessibility tree (sr-only, not
                       `hidden`) so it is reachable by keyboard; the label drives it. */}
+                  {/* The input is a descendant of the visual label so keyboard
+                      focus on it lights up the control via focus-within, and it
+                      stays in the accessibility tree (sr-only, not `hidden`). */}
                   <label htmlFor="idDocument" className="flex items-center justify-center w-full h-10 px-4 transition bg-surface border border-hairline border-dashed rounded-md appearance-none cursor-pointer hover:border-brand/60 focus-within:ring-2 focus-within:ring-ring">
                     <span className="flex items-center space-x-2">
                       <Upload className="w-4 h-4 text-body" />
@@ -499,8 +532,8 @@ function PersonalDetailsForm() {
                         {idFileName ? idFileName : 'Upload'}
                       </span>
                     </span>
+                    <input id="idDocument" type="file" onChange={handleIdDocumentChange} className="sr-only" accept=".pdf,image/*" />
                   </label>
-                  <input id="idDocument" type="file" onChange={handleIdDocumentChange} className="sr-only" accept=".pdf,image/*" />
                 </div>
                 <p className="text-[10px] text-destructive">
                   e.g NIN slip, driver&apos;s licence or international passport. PDF or image, max 5MB.
