@@ -331,11 +331,18 @@ function PersonalDetailsForm() {
     try {
       // Step 1 — only valid from UNVERIFIED. If a previous attempt already got
       // past it, PATCH the profile instead of retrying an illegal transition.
-      let status: string | null = null;
+      // Without the current status we cannot know which step is legal, and
+      // guessing UNVERIFIED risks an illegal transition and a confusing 400.
+      // Stop and let the user retry instead.
+      let status: string | null;
       try {
         status = (await handymanService.getProfile())?.verificationStatus ?? null;
       } catch (error) {
         console.error('Could not read current verification status', error);
+        toast.error(
+          getApiErrorMessage(error, 'Could not check your verification status. Please try again.')
+        );
+        return;
       }
 
       if (status === VerificationStatus.VERIFIED) {
