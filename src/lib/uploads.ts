@@ -1,61 +1,86 @@
-import { env } from '@/config/env';
+import { apiClient } from '@/lib/api-client';
+import type { ApiSuccessResponse } from '@/types/auth';
+import type { DocumentType, HandymanDocument } from '@/types/handyman';
 
 /**
  * File upload seam.
  *
- * The API has no binary upload route — `POST /handyman/documents` only accepts
- * an already-hosted `fileUrl` (the Swagger example is
- * `https://storage.example.com/doc.pdf`). So a file has to reach object storage
- * before it can be registered as a verification document.
+ * The API stores files itself: `POST /uploads` takes `multipart/form-data` and
+ * answers with the stored object, so a file reaches object storage over the
+ * same authenticated client as every other call — no third-party upload host
+ * and no `NEXT_PUBLIC_UPLOAD_URL` to configure.
  *
- * Point `NEXT_PUBLIC_UPLOAD_URL` at that storage endpoint. It is expected to
- * accept `multipart/form-data` with a `file` field and answer with a JSON body
- * carrying the public URL under `url`, `fileUrl`, `secure_url` or `data.url`
- * (the Cloudinary/S3-signer shapes).
+ * Handyman verification documents go through `POST /handyman/documents/upload`
+ * instead, which stores the file *and* records the document in one call.
  */
 
-export class UploadNotConfiguredError extends Error {
-  constructor() {
-    super(
-      'No file upload host is configured. Set NEXT_PUBLIC_UPLOAD_URL to enable document uploads.'
-    );
-    this.name = 'UploadNotConfiguredError';
+/** What a file is being uploaded for; picks the storage prefix server-side. */
+export type UploadPurpose = 'AVATAR' | 'RECEIPT';
+
+/** Mirrors the API's allowlist, which is enforced by sniffing the bytes. */
+export const ACCEPTED_UPLOAD_TYPES = 'application/pdf,image/jpeg,image/png,image/webp';
+
+/** Mirrors the API's STORAGE_MAX_FILE_SIZE default. */
+export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+export interface UploadedFile {
+  key: string;
+  url: string;
+  size: number;
+  contentType: string;
+}
+
+/**
+ * Rejects a file the API would refuse, so the user hears about it before
+ * spending the round trip.
+ *
+ * @returns an error message, or `null` when the file looks acceptable.
+ */
+export function validateUpload(file: File): string | null {
+  if (file.size > MAX_UPLOAD_BYTES) {
+    return 'File must be less than 5MB';
   }
+  return null;
 }
 
-export function isUploadConfigured(): boolean {
-  return Boolean(env.NEXT_PUBLIC_UPLOAD_URL);
-}
-
-function extractUrl(payload: unknown): string | null {
-  if (!payload || typeof payload !== 'object') return null;
-  const body = payload as Record<string, unknown>;
-  const candidates = [
-    body.url,
-    body.fileUrl,
-    body.secure_url,
-    (body.data as Record<string, unknown> | undefined)?.url,
-    (body.data as Record<string, unknown> | undefined)?.fileUrl,
-  ];
-  return (candidates.find((value) => typeof value === 'string' && value) as string) ?? null;
+function assertValid(file: File): void {
+  const problem = validateUpload(file);
+  if (problem) throw new Error(problem);
 }
 
 /** Uploads one file and resolves to its public URL. */
-export async function uploadFile(file: File): Promise<string> {
-  const endpoint = env.NEXT_PUBLIC_UPLOAD_URL;
-  if (!endpoint) throw new UploadNotConfiguredError();
+export async function uploadFile(file: File, purpose: UploadPurpose = 'AVATAR'): Promise<string> {
+  assertValid(file);
 
   const body = new FormData();
+  body.append('purpose', purpose);
   body.append('file', file);
 
-  const response = await fetch(endpoint, { method: 'POST', body });
-  if (!response.ok) {
-    throw new Error(`Upload failed (${response.status})`);
-  }
-
-  const url = extractUrl(await response.json().catch(() => null));
+  const response = await apiClient.post<ApiSuccessResponse<UploadedFile>>('/uploads', body);
+  const url = response.data?.url;
   if (!url) {
     throw new Error('Upload succeeded but the response contained no file URL');
   }
   return url;
+}
+
+/**
+ * Uploads a verification document and records it against the handyman profile
+ * in a single call. Returns the created document.
+ */
+export async function uploadHandymanDocument(
+  file: File,
+  type: DocumentType
+): Promise<HandymanDocument> {
+  assertValid(file);
+
+  const body = new FormData();
+  body.append('type', type);
+  body.append('file', file);
+
+  const response = await apiClient.post<ApiSuccessResponse<HandymanDocument>>(
+    '/handyman/documents/upload',
+    body
+  );
+  return response.data;
 }

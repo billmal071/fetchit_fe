@@ -10,14 +10,14 @@ import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
 import { OrderProgress } from '@/app/components/dashboard/shopper/order-progress';
 import { QueryState } from '@/app/components/dashboard/shopper/query-state';
 import { useDeleteReceipt, useShopperOrder, useUploadReceipt } from '@/hooks/use-shopper';
-import { isUploadConfigured, uploadFile } from '@/lib/uploads';
+import { ACCEPTED_UPLOAD_TYPES, uploadFile, validateUpload } from '@/lib/uploads';
 
 /**
  * Receipt upload (PRD §18).
  *
- * `POST /shopper/orders/:id/receipts` registers an already-hosted URL, mirroring
- * the handyman documents endpoint — so the file goes to storage first, through
- * the same `lib/uploads` seam.
+ * `POST /shopper/orders/:id/receipts` registers an already-hosted URL, so the
+ * file goes to the API's object storage first (`POST /uploads`) through the
+ * `lib/uploads` seam, and the returned URL is what gets registered.
  */
 export default function OrderReceiptPage() {
   const params = useParams<{ orderId: string }>();
@@ -35,13 +35,6 @@ export default function OrderReceiptPage() {
   const receipts = orderQuery.data?.receipts ?? [];
 
   const handlePick = () => {
-    if (!isUploadConfigured()) {
-      toast.info('File uploads aren’t available yet', {
-        description:
-          'Set NEXT_PUBLIC_UPLOAD_URL — the API stores a receipt URL but has no upload endpoint.',
-      });
-      return;
-    }
     fileInputRef.current?.click();
   };
 
@@ -49,14 +42,15 @@ export default function OrderReceiptPage() {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error('Receipt must be less than 10MB');
+    const problem = validateUpload(file);
+    if (problem) {
+      toast.error(problem);
       return;
     }
 
     setIsUploading(true);
     try {
-      const fileUrl = await uploadFile(file);
+      const fileUrl = await uploadFile(file, 'RECEIPT');
       await uploadReceipt.mutateAsync({
         orderId,
         data: { fileUrl, fileName: file.name, merchant: merchant.trim() || undefined },
@@ -120,7 +114,7 @@ export default function OrderReceiptPage() {
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*,.pdf"
+              accept={ACCEPTED_UPLOAD_TYPES}
               className="hidden"
               onChange={handleFile}
             />

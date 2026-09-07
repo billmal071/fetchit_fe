@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCurrentUser, useUpdateCurrentUser } from '@/hooks/use-user';
-import { isUploadConfigured, uploadFile } from '@/lib/uploads';
+import { uploadFile, validateUpload } from '@/lib/uploads';
 import { ProfileHeader } from '../profile-header';
 import { SettingsCard, EditPillButton } from './settings-card';
 
@@ -61,12 +61,6 @@ export function AccountCard() {
   };
 
   const handleAvatarPick = () => {
-    if (!isUploadConfigured()) {
-      toast.info('Photo uploads aren’t available yet', {
-        description: 'The API stores an avatar URL but has no upload endpoint.',
-      });
-      return;
-    }
     avatarInputRef.current?.click();
   };
 
@@ -74,14 +68,15 @@ export function AccountCard() {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('Image must be less than 5MB');
+    const problem = validateUpload(file);
+    if (problem) {
+      toast.error(problem);
       return;
     }
 
     setIsUploadingAvatar(true);
     try {
-      const avatar = await uploadFile(file);
+      const avatar = await uploadFile(file, 'AVATAR');
       await updateUser.mutateAsync({ avatar });
       toast.success('Photo updated');
     } catch (error) {

@@ -9,8 +9,8 @@ import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { handymanService } from '@/lib/handyman';
 import { useServiceCategories } from '@/hooks/use-handyman';
-import { isUploadConfigured, uploadFile } from '@/lib/uploads';
-import type { DocumentType, UploadDocumentPayload } from '@/types/handyman';
+import { uploadHandymanDocument } from '@/lib/uploads';
+import type { DocumentType } from '@/types/handyman';
 import { Logo } from '@/app/components/shared/logo';
 
 const DRAFT_KEY = 'handyman_onboarding_draft';
@@ -204,30 +204,16 @@ function PersonalDetailsForm() {
       if (selfieFile) pending.push({ type: 'SELFIE', file: selfieFile });
       if (certFile) pending.push({ type: 'GOVERNMENT_ID', file: certFile });
 
-      let uploaded = 0;
-      if (pending.length > 0 && isUploadConfigured()) {
-        const documents: UploadDocumentPayload[] = await Promise.all(
-          pending.map(async ({ type, file }) => ({
-            type,
-            fileUrl: await uploadFile(file),
-            fileName: file.name,
-          }))
-        );
-        for (const document of documents) {
-          await handymanService.uploadDocument(document);
-        }
-        uploaded = documents.length;
+      // One call per document: it stores the file and records it against the
+      // profile, so there is no window where a file is in storage but unknown
+      // to the API.
+      for (const { type, file } of pending) {
+        await uploadHandymanDocument(file, type);
       }
 
       await handymanService.submitDocuments();
 
-      if (pending.length > 0 && uploaded === 0) {
-        toast.warning('Profile saved, but your documents could not be uploaded', {
-          description: 'File storage is not configured yet — re-upload them from Settings.',
-        });
-      } else {
-        toast.success('Submitted for verification');
-      }
+      toast.success('Submitted for verification');
 
       localStorage.removeItem(DRAFT_KEY);
       setTimeout(proceedToDashboard, 1200);
