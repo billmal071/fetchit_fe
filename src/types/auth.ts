@@ -60,6 +60,12 @@ export interface ApiSuccessResponse<T = unknown> {
   timestamp: string;
 }
 
+/** One entry of the `details` array the backend returns for validation failures. */
+export interface ApiValidationError {
+  field: string;
+  message: string;
+}
+
 export interface ApiErrorResponse {
   success: false;
   message: string;
@@ -67,6 +73,10 @@ export interface ApiErrorResponse {
   statusCode: number;
   timestamp: string;
   path: string;
+  /** Domain error code, e.g. `INVALID_VERIFICATION_TRANSITION`. */
+  code?: string;
+  /** Field-level validation errors, or an arbitrary detail object. */
+  details?: ApiValidationError[] | Record<string, unknown>;
 }
 
 export type ApiResponse<T = unknown> = ApiSuccessResponse<T> | ApiErrorResponse;

@@ -13,6 +13,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { handymanService } from '@/lib/handyman';
+import { getApiErrorMessage } from '@/lib/api-client';
+import { VerificationStatus, type ServiceCategory } from '@/types/handyman';
 
 const profileSchema = z.object({
   bio: z.string().min(10, 'Bio must be at least 10 characters'),
@@ -30,9 +32,10 @@ export default function HandymanProfilePage() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [availableCategories, setAvailableCategories] = useState<any[]>([]);
+  const [availableCategories, setAvailableCategories] = useState<ServiceCategory[]>([]);
   const [isEditing, setIsEditing] = useState(false);
   const [userData, setUserData] = useState<any>(null);
+  const [verificationStatus, setVerificationStatus] = useState<string | null>(null);
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
@@ -50,29 +53,32 @@ export default function HandymanProfilePage() {
   useEffect(() => {
     async function loadProfile() {
       try {
-        const [profileRes, categoriesRes] = await Promise.all([
+        const [profile, categories] = await Promise.all([
           handymanService.getProfile(),
           handymanService.getCategories(),
         ]);
-        
-        const profile = profileRes.data || profileRes;
-        const categories = categoriesRes.data || categoriesRes || [];
-        setAvailableCategories(categories);
+
+        setAvailableCategories(Array.isArray(categories) ? categories : []);
         setUserData(profile?.user || profile);
-        
+        setVerificationStatus(profile?.verificationStatus ?? null);
+
         if (profile) {
           form.reset({
             bio: profile.bio || '',
             location: profile.location || '',
             latitude: profile.latitude || 0,
             longitude: profile.longitude || 0,
-            hourlyRate: profile.hourlyRate || 0,
+            hourlyRate: Number(profile.hourlyRate) || 0,
             yearsOfExperience: profile.yearsOfExperience || 0,
-            categoryIds: profile.categoryIds || [],
+            // The API returns join rows (`[{ category: {...} }]`), but guard the
+            // shape so one malformed entry cannot throw and blank the whole form.
+            categoryIds: (profile.categories ?? [])
+              .map((entry) => entry?.category?.id)
+              .filter((id): id is string => typeof id === 'string'),
           });
         }
       } catch (error) {
-        toast.error('Failed to load profile or categories');
+        toast.error(getApiErrorMessage(error, 'Failed to load profile or categories'));
         console.error(error);
       } finally {
         setIsLoading(false);
@@ -85,14 +91,21 @@ export default function HandymanProfilePage() {
   const onSubmit = async (data: ProfileFormValues) => {
     setIsSaving(true);
     try {
-      // Determine if we are completing the profile or updating it
-      // For this flow, we will call completeProfile to transition status to PROFILE_COMPLETE
-      // as specified in the curl: POST /api/v1/handyman/profile/complete
-      await handymanService.completeProfile(data);
+      // `POST /profile/complete` is verification step 1 and is only legal from
+      // UNVERIFIED — from any later status it fails with
+      // INVALID_VERIFICATION_TRANSITION. Onboarding now performs that step, so this
+      // screen only completes a profile for someone who skipped onboarding, and
+      // otherwise PATCHes.
+      if (!verificationStatus || verificationStatus === VerificationStatus.UNVERIFIED) {
+        const profile = await handymanService.completeProfile(data);
+        setVerificationStatus(profile?.verificationStatus ?? VerificationStatus.PROFILE_COMPLETE);
+      } else {
+        await handymanService.updateProfile(data);
+      }
       toast.success('Profile updated successfully');
       setIsEditing(false);
     } catch (error) {
-      toast.error('Failed to update profile');
+      toast.error(getApiErrorMessage(error, 'Failed to update profile'));
       console.error(error);
     } finally {
       setIsSaving(false);
@@ -194,7 +207,7 @@ export default function HandymanProfilePage() {
                         const cat = availableCategories.find(c => c.id === id);
                         return (
                           <span key={id} className="px-3.5 py-1.5 bg-brand/10 text-brand rounded-full text-sm font-semibold border border-brand/20">
-                            {cat ? (cat.label || cat.name || cat.title || 'Unknown') : 'Unknown'}
+                            {cat?.name || 'Unknown'}
                           </span>
                         );
                       })
@@ -322,7 +335,7 @@ export default function HandymanProfilePage() {
                           </svg>
                         )}
                       </div>
-                      <span className="text-sm font-medium">{category.label || category.name || category.title || 'Unknown'}</span>
+                      <span className="text-sm font-medium">{category.name || 'Unknown'}</span>
                     </div>
                   ))
                 )}
