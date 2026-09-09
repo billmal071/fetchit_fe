@@ -9,8 +9,8 @@ import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { handymanService } from '@/lib/handyman';
 import { useServiceCategories } from '@/hooks/use-handyman';
-import { isUploadConfigured, uploadFile } from '@/lib/uploads';
-import type { DocumentType, UploadDocumentPayload } from '@/types/handyman';
+import { ACCEPTED_UPLOAD_TYPES, uploadHandymanDocument, validateUpload } from '@/lib/uploads';
+import type { DocumentType } from '@/types/handyman';
 import { Logo } from '@/app/components/shared/logo';
 
 const DRAFT_KEY = 'handyman_onboarding_draft';
@@ -61,6 +61,9 @@ function PersonalDetailsForm() {
   const [certFile, setCertFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const certInputRef = useRef<HTMLInputElement>(null);
+  // Document types the API already accepted in this session, so a retry after a
+  // later step failed does not upload the same file a second time.
+  const uploadedTypesRef = useRef<Set<DocumentType>>(new Set());
   const [isLoaded, setIsLoaded] = useState(false);
 
   // categoryIds on /profile/complete are UUIDs, so the service picker has to
@@ -105,8 +108,12 @@ function PersonalDetailsForm() {
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error('Image must be less than 5MB');
+      // Same check as every other upload site, rather than a second hardcoded
+      // size limit that can drift from the API's.
+      const problem = validateUpload(file);
+      if (problem) {
+        toast.error(problem);
+        e.target.value = '';
         return;
       }
       setSelfieFile(file);
@@ -120,10 +127,20 @@ function PersonalDetailsForm() {
 
   const handleCertChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setCertFile(file);
-      setCertFileName(file.name);
+    if (!file) return;
+
+    // Validate here, not at submit: an oversized or wrong-typed ID discovered
+    // during submit fails *after* completeProfile has already advanced the
+    // verification status, which is the expensive failure to be in.
+    const problem = validateUpload(file);
+    if (problem) {
+      toast.error(problem);
+      e.target.value = '';
+      return;
     }
+
+    setCertFile(file);
+    setCertFileName(file.name);
   };
 
   const toggleDay = (day: string) => {
@@ -192,42 +209,44 @@ function PersonalDetailsForm() {
 
     setIsSubmitting(true);
     try {
-      await handymanService.completeProfile({
+      const profilePayload = {
         bio: formData.bio.trim(),
         location: formData.address.trim() || formData.location,
         hourlyRate,
         yearsOfExperience: 0,
         categoryIds: [formData.serviceType],
-      });
+      };
+
+      // `completeProfile` is a state transition, legal only from UNVERIFIED.
+      // Calling it again after a later step failed returns
+      // 400 INVALID_VERIFICATION_TRANSITION, which would leave onboarding
+      // permanently unsubmittable — the profile has already advanced, so every
+      // retry hits the same wall. Read the current status and PATCH instead
+      // once the transition has been made.
+      const current = await handymanService.getProfile().catch(() => null);
+      if (!current || current.verificationStatus === 'UNVERIFIED') {
+        await handymanService.completeProfile(profilePayload);
+      } else {
+        await handymanService.updateProfile(profilePayload);
+      }
 
       const pending: Array<{ type: DocumentType; file: File }> = [];
       if (selfieFile) pending.push({ type: 'SELFIE', file: selfieFile });
       if (certFile) pending.push({ type: 'GOVERNMENT_ID', file: certFile });
 
-      let uploaded = 0;
-      if (pending.length > 0 && isUploadConfigured()) {
-        const documents: UploadDocumentPayload[] = await Promise.all(
-          pending.map(async ({ type, file }) => ({
-            type,
-            fileUrl: await uploadFile(file),
-            fileName: file.name,
-          }))
-        );
-        for (const document of documents) {
-          await handymanService.uploadDocument(document);
-        }
-        uploaded = documents.length;
+      // One call per document: it stores the file and records it against the
+      // profile, so there is no window where a file is in storage but unknown
+      // to the API. Types accepted earlier in this session are skipped so a
+      // retry after a partial failure does not upload the same file twice.
+      for (const { type, file } of pending) {
+        if (uploadedTypesRef.current.has(type)) continue;
+        await uploadHandymanDocument(file, type);
+        uploadedTypesRef.current.add(type);
       }
 
       await handymanService.submitDocuments();
 
-      if (pending.length > 0 && uploaded === 0) {
-        toast.warning('Profile saved, but your documents could not be uploaded', {
-          description: 'File storage is not configured yet — re-upload them from Settings.',
-        });
-      } else {
-        toast.success('Submitted for verification');
-      }
+      toast.success('Submitted for verification');
 
       localStorage.removeItem(DRAFT_KEY);
       setTimeout(proceedToDashboard, 1200);
@@ -346,7 +365,7 @@ function PersonalDetailsForm() {
                     <div className="bg-surface-muted rounded-full p-1"><Camera className="w-4 h-4 text-body" /></div>
                   </div>
                 </div>
-                <input type="file" ref={fileInputRef} onChange={handleImageChange} accept="image/*" className="hidden" />
+                <input type="file" ref={fileInputRef} onChange={handleImageChange} accept={ACCEPTED_UPLOAD_TYPES} className="hidden" />
                 <div className="ml-6">
                   <h3 className="text-sm font-medium text-strong mb-1">Upload profile picture</h3>
                   <p className="text-xs text-destructive">Use a clear face photo. This helps customers trust you.</p>
@@ -374,7 +393,7 @@ function PersonalDetailsForm() {
                       </span>
                     </span>
                   </div>
-                  <input type="file" ref={certInputRef} onChange={handleCertChange} className="hidden" accept=".pdf,image/*" />
+                  <input type="file" ref={certInputRef} onChange={handleCertChange} className="hidden" accept={ACCEPTED_UPLOAD_TYPES} />
                 </div>
                 <p className="text-[10px] text-destructive">e.g apprenticeship letter, training certificate, past job photo.</p>
               </div>
