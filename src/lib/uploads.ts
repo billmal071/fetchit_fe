@@ -30,15 +30,27 @@ export interface UploadedFile {
   contentType: string;
 }
 
+/** The same allowlist as ACCEPTED_UPLOAD_TYPES, as a list for comparison. */
+const ACCEPTED_MIME_TYPES = ACCEPTED_UPLOAD_TYPES.split(',');
+
 /**
  * Rejects a file the API would refuse, so the user hears about it before
  * spending the round trip.
+ *
+ * The type check is a courtesy, not a control: the browser reports
+ * `file.type` from the extension, so it is trivially wrong or absent. The API
+ * decides for real by sniffing the bytes. An empty `file.type` is therefore
+ * allowed through rather than rejected — refusing it would block files the API
+ * would have accepted.
  *
  * @returns an error message, or `null` when the file looks acceptable.
  */
 export function validateUpload(file: File): string | null {
   if (file.size > MAX_UPLOAD_BYTES) {
     return 'File must be less than 5MB';
+  }
+  if (file.type && !ACCEPTED_MIME_TYPES.includes(file.type)) {
+    return 'File must be a PDF, JPEG, PNG or WebP';
   }
   return null;
 }

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCurrentUser, useUpdateCurrentUser } from '@/hooks/use-user';
-import { uploadFile, validateUpload } from '@/lib/uploads';
+import { ACCEPTED_UPLOAD_TYPES, uploadFile, validateUpload } from '@/lib/uploads';
 import { ProfileHeader } from '../profile-header';
 import { SettingsCard, EditPillButton } from './settings-card';
 
@@ -131,7 +131,7 @@ export function AccountCard() {
       <input
         ref={avatarInputRef}
         type="file"
-        accept="image/*"
+        accept={ACCEPTED_UPLOAD_TYPES}
         className="hidden"
         onChange={handleAvatarChange}
       />

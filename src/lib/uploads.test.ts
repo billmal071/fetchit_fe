@@ -46,6 +46,22 @@ describe('lib/uploads', () => {
       expect(validateUpload(makeFile())).toBeNull();
     });
 
+
+    it('rejects a type the API would refuse, before the round trip', () => {
+      expect(validateUpload(makeFile('clip.gif', 'image/gif'))).toMatch(/PDF, JPEG, PNG or WebP/);
+      expect(validateUpload(makeFile('photo.heic', 'image/heic'))).toMatch(/PDF, JPEG, PNG or WebP/);
+    });
+
+    it('allows an empty file.type through — the API decides by sniffing bytes', () => {
+      expect(validateUpload(makeFile('mystery', ''))).toBeNull();
+    });
+
+    it('accepts every type on the allowlist', () => {
+      for (const type of ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']) {
+        expect(validateUpload(makeFile('f', type))).toBeNull();
+      }
+    });
+
     it('rejects a file the API would refuse on size', () => {
       const big = makeFile();
       Object.defineProperty(big, 'size', { value: MAX_UPLOAD_BYTES + 1 });
