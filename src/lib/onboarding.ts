@@ -8,44 +8,78 @@ import type { User } from '@/types/auth';
  * previously disagreed, which is how an onboarded user ended up back on the
  * role picker.
  *
- * ⚠ API gap: `UserResponseDto` exposes no "has completed onboarding" flag, and
- * CUSTOMER is the role registration assigns by default. So for a CUSTOMER we
- * cannot tell "chose to stay a customer" from "never picked a role" — the two
- * look identical on the wire. Until the backend adds an explicit flag (e.g.
- * `onboardingCompletedAt`), this falls back to `lastLoginAt` plus a local
- * marker, which is per-device. A specialized role is definitive, because only
- * `POST /users/onboard` can set one.
+ * ⚠ API gap: the database has `users.onboarded_at` (set by `POST
+ * /users/onboard`), but `UserResponseDto` doesn't expose it. CUSTOMER is the
+ * role registration assigns by default, so without that field a CUSTOMER who
+ * chose to stay a customer looks identical to one who never picked a role.
+ * When the API sends `onboardedAt`, it is used and is definitive. Until then
+ * this falls back to `lastLoginAt` plus a local marker keyed by user id. A
+ * specialized role is always definitive, because only onboarding can set one.
  */
 
-const ONBOARDED_KEY = 'fetchit_onboarding_complete';
+const MARKER_PREFIX = 'fetchit_onboarded:';
+/**
+ * Set when login decides an account must pick a role. Needed because
+ * `lastLoginAt` is only null in the login response itself: the API stamps it
+ * during login, so every later `GET /users/me` — including the one the role
+ * picker makes — already says "logged in before" and would skip the picker.
+ */
+const PENDING_PREFIX = 'fetchit_onboarding_pending:';
+/** The old single per-browser marker, which leaked between accounts. */
+const LEGACY_KEY = 'fetchit_onboarding_complete';
 
 /** Called once the role picker succeeds. */
-export function markOnboarded(): void {
+export function markOnboarded(userId: string): void {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(ONBOARDED_KEY, '1');
+    localStorage.setItem(MARKER_PREFIX + userId, '1');
+    localStorage.removeItem(PENDING_PREFIX + userId);
   } catch {
     // Private-mode storage failures must not break the redirect.
   }
 }
 
+function markPending(userId: string | undefined): void {
+  if (typeof window === 'undefined' || !userId) return;
+  try {
+    localStorage.setItem(PENDING_PREFIX + userId, '1');
+  } catch {
+    // Ignore: worst case the picker is skipped, as before.
+  }
+}
+
+function isPending(userId: string | undefined): boolean {
+  if (typeof window === 'undefined' || !userId) return false;
+  try {
+    return localStorage.getItem(PENDING_PREFIX + userId) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Removes the legacy per-browser marker. Per-user markers stay: they belong to
+ * an account, so they can't make a different account skip the role picker.
+ */
 export function clearOnboardedMarker(): void {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.removeItem(ONBOARDED_KEY);
+    localStorage.removeItem(LEGACY_KEY);
   } catch {
     // Ignore.
   }
 }
 
-function hasLocalMarker(): boolean {
-  if (typeof window === 'undefined') return false;
+function hasLocalMarker(userId: string | undefined): boolean {
+  if (typeof window === 'undefined' || !userId) return false;
   try {
-    return localStorage.getItem(ONBOARDED_KEY) === '1';
+    return localStorage.getItem(MARKER_PREFIX + userId) === '1';
   } catch {
     return false;
   }
 }
+
+type OnboardingUser = Pick<User, 'id' | 'role' | 'lastLoginAt' | 'onboardedAt'>;
 
 /** The dashboard for a role that only onboarding can assign, else null. */
 export function dashboardForRole(role: string | undefined): string | null {
@@ -67,17 +101,26 @@ export function dashboardForRole(role: string | undefined): string | null {
  * needing the picker when nothing suggests they have been here before — no
  * previous login and no local marker.
  */
-export function needsRoleSelection(user: Pick<User, 'role' | 'lastLoginAt'>): boolean {
+export function needsRoleSelection(user: OnboardingUser): boolean {
   if (dashboardForRole(user.role)) return false;
 
+  // Definitive once the API exposes it: `null` means never onboarded.
+  if (user.onboardedAt !== undefined) return !user.onboardedAt;
+
+  if (hasLocalMarker(user.id)) return false;
+  // Login already decided this account must choose; don't re-guess from a
+  // `lastLoginAt` that login itself has just set.
+  if (isPending(user.id)) return true;
+
   const role = user.role?.toUpperCase();
+  // The API refuses to re-role an admin, so the picker would be a dead end.
+  if (role === 'ADMIN') return false;
   if (role !== UserRole.CUSTOMER) {
     // An unrecognised or missing role means onboarding never completed.
-    return !hasLocalMarker();
+    return true;
   }
 
-  const hasLoggedInBefore = Boolean(user.lastLoginAt);
-  return !hasLoggedInBefore && !hasLocalMarker();
+  return !user.lastLoginAt;
 }
 
 /**
@@ -88,13 +131,15 @@ export function needsRoleSelection(user: Pick<User, 'role' | 'lastLoginAt'>): bo
  * login, so signing up, onboarding, then logging in again inside half an hour
  * dropped you back on the role picker.
  */
-export function destinationAfterLogin(
-  user: Pick<User, 'role' | 'lastLoginAt'>
-): string {
+export function destinationAfterLogin(user: OnboardingUser): string {
   const dashboard = dashboardForRole(user.role);
   if (dashboard) return dashboard;
 
-  if (needsRoleSelection(user)) return '/onboarding';
+  if (needsRoleSelection(user)) {
+    // Remember the decision for this account until a role is chosen.
+    markPending(user.id);
+    return '/onboarding';
+  }
 
   // Everything else is a customer, including ADMIN, which has no route yet.
   return '/customer';

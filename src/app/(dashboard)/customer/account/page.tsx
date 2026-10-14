@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -48,7 +49,22 @@ export default function CustomerAccountPage() {
     });
 
   return (
-    <div className="mx-auto w-full max-w-3xl">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 sm:gap-6">
+      <SurfaceCard title="Work on Fetchit">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="font-ui text-sm text-body">
+            Want to earn as a handyman or personal shopper? Choose how you use Fetchit. This works
+            if you haven’t picked a role for this account yet.
+          </p>
+          <Link
+            href="/onboarding?change=1"
+            className="font-ui inline-flex h-11 shrink-0 items-center justify-center rounded-full border border-brand px-6 text-sm font-semibold text-brand transition-colors hover:bg-brand/5 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"
+          >
+            Choose my role
+          </Link>
+        </div>
+      </SurfaceCard>
+
       <SurfaceCard title="Account">
         {isLoading ? (
           <div className="flex flex-col gap-4">

@@ -7,6 +7,7 @@ import { Loader2 } from "lucide-react"
 import { clearTokens, setTokens } from "@/lib/api-client"
 import { userService } from "@/lib/user"
 import { destinationAfterLogin } from "@/lib/onboarding"
+import { useSessionCache } from "@/hooks/use-user"
 
 /**
  * Where the API sends the browser after Google sign-in:
@@ -16,6 +17,7 @@ import { destinationAfterLogin } from "@/lib/onboarding"
  */
 export default function OAuthCallbackPage() {
   const router = useRouter()
+  const session = useSessionCache()
   const [error, setError] = useState<string | null>(null)
   const handled = useRef(false)
 
@@ -30,13 +32,19 @@ export default function OAuthCallbackPage() {
     // Remove the tokens from the address bar and browser history.
     window.history.replaceState(null, "", window.location.pathname)
 
+    // Forget any previous account's cached data before loading this one.
+    session.startSession()
+
     const signIn =
       accessToken && refreshToken
         ? (setTokens(accessToken, refreshToken), userService.getMe())
         : Promise.reject(new Error("missing-tokens"))
 
     signIn
-      .then((user) => router.replace(destinationAfterLogin(user)))
+      .then((user) => {
+        session.startSession(user)
+        router.replace(destinationAfterLogin(user))
+      })
       .catch((err: unknown) => {
         clearTokens()
         setError(
@@ -45,7 +53,7 @@ export default function OAuthCallbackPage() {
             : "We couldn't load your account after Google sign-in. Please try again."
         )
       })
-  }, [router])
+  }, [router, session])
 
   if (error) {
     return (

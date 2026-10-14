@@ -65,6 +65,7 @@ Found by reading `fetchit_be` (local `main`, 2026-10-14). Paths are relative to 
 | 13 | P2 | `auth/auth.service.ts:67-97` (`login`) | Login does not check `status`; a suspended user still receives tokens (they are rejected later by `jwt.strategy.ts:40`, giving a confusing error). Same for refresh. | Reject non-`ACTIVE` users at login/refresh with a clear `ACCOUNT_SUSPENDED` error. |
 | 14 | P2 | `service-requests/dto/create-service-request.dto.ts:60-70` | `latitude`/`longitude` optional and not range-checked, so location matching can't work reliably. | Required; `@Min(-90) @Max(90)` / `@Min(-180) @Max(180)` (§A1). |
 | 15 | P2 | `handyman.service.ts:66-91` (`getDashboard`) | Stats are only `ongoingCount` and `completedCount`; two sequential count queries. | §A5. |
+| 18 | P1 | `modules/users/dto/user-response.dto.ts` | `users.onboarded_at` exists and is set by `POST /users/onboard`, but `UserResponseDto` doesn't `@Expose()` it. The frontend can't tell "new account" from "chose to stay a customer", so it guesses from `lastLoginAt` and a browser marker — which is how new accounts have skipped the role picker. | Add `@Expose() onboardedAt?: Date` to `UserResponseDto`. The frontend already uses it when present (`src/lib/onboarding.ts`). |
 | 16 | **P0** | `handyman.service.ts:200-211` (`uploadDocument`, `POST /handyman/documents`) + `dto/upload-document.dto.ts:18` | Legacy endpoint saves **any URL the client sends** as a verification document. It bypasses all upload checks: a handyman can submit someone else's ID image, or a link to a malicious page that an admin then opens during review. It also doesn't block changes while documents are under review. | Remove the endpoint (the safe `POST /handyman/documents/upload` replaces it), or restrict it to admin use. §A20. |
 | 17 | **P0** | `storage/providers/s3-compatible-storage.provider.ts:99`, `local-storage.provider.ts:63`, `HandymanDocument.fileUrl` | Uploaded files get a **permanent public URL** (public bucket domain / `STORAGE_PUBLIC_BASE_URL`), and that URL is stored in the database. **Government IDs, selfies and proof of address are viewable by anyone who has or guesses the link**, forever. | Private bucket; store the **key**, not a URL; serve through short-lived signed URLs only to the owner and admins. §A20. |
 
@@ -97,7 +98,7 @@ The smallest set that gives a working, safe handyman marketplace. Everything mar
 
 | # | Item | Section |
 | --- | --- | --- |
-| 1 | Fix bugs #1–#12, #16, #17 | §0.1 |
+| 1 | Fix bugs #1–#12, #16, #17, #18 | §0.1 |
 | 2 | Phone number verification (SMS OTP) | §A13 |
 | 3 | Address search → coordinates, saved addresses | §A14 |
 | 4 | Location + category matching on browse and apply; customer handyman search | §A1 |

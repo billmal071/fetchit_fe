@@ -16,10 +16,12 @@ import { loginSchema, type LoginFormData } from '@/lib/validations/auth';
 import { authService } from '@/lib/auth';
 import { setTokens } from '@/lib/api-client';
 import { destinationAfterLogin } from '@/lib/onboarding';
+import { useSessionCache } from '@/hooks/use-user';
 import { ApiError } from '@/lib/api-client';
 
 export default function LoginPage() {
   const router = useRouter();
+  const session = useSessionCache();
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +46,8 @@ export default function LoginPage() {
         // cookie expiring when the JWT does rather than on a fixed 24h timer.
         setTokens(response.tokens.accessToken, response.tokens.refreshToken);
       }
+      // Forget any previous account's cached data before routing on this one.
+      session.startSession(response.user);
 
       // An onboarded user goes straight to their dashboard; the role picker is
       // only for an account that has never chosen one. See lib/onboarding.ts.

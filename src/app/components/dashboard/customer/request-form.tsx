@@ -61,7 +61,9 @@ const FIELD = 'h-11 w-full rounded-lg border border-hairline bg-surface px-3 tex
 
 export function RequestForm({ initial, submitLabel, isSubmitting, onSubmit, onCancel }: RequestFormProps) {
   const isEdit = Boolean(initial);
-  const { data: categories = [], isLoading: categoriesLoading } = useServiceCategories();
+  const categoriesQuery = useServiceCategories();
+  const categoriesLoading = categoriesQuery.isLoading;
+  const categories = (categoriesQuery.data ?? []).filter((category) => category.isActive !== false);
   const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(
     initial?.latitude != null && initial?.longitude != null
       ? { latitude: initial.latitude, longitude: initial.longitude }
@@ -130,15 +132,39 @@ export function RequestForm({ initial, submitLabel, isSubmitting, onSubmit, onCa
           className={cn(FIELD, isEdit && 'cursor-not-allowed opacity-70')}
           {...register('categoryId')}
         >
-          <option value="">{categoriesLoading ? 'Loading categories…' : 'Select a category'}</option>
-          {categories
-            .filter((category) => category.isActive !== false)
-            .map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
+          <option value="">
+            {categoriesLoading
+              ? 'Loading services…'
+              : categories.length === 0
+                ? 'No services available'
+                : 'Select a category'}
+          </option>
+          {categories.map((category) => (
+            <option key={category.id} value={category.id}>
+              {category.name}
+            </option>
+          ))}
         </select>
+        {/* An empty dropdown with no explanation reads as a broken form, so
+            say why it's empty and offer a retry. */}
+        {categoriesQuery.isError && (
+          <p role="alert" className="font-ui flex flex-wrap items-center gap-x-2 text-xs text-destructive">
+            We couldn’t load the list of services
+            {categoriesQuery.error?.message ? ` (${categoriesQuery.error.message})` : ''}.
+            <button
+              type="button"
+              onClick={() => categoriesQuery.refetch()}
+              className="font-medium text-brand underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"
+            >
+              Try again
+            </button>
+          </p>
+        )}
+        {!categoriesLoading && !categoriesQuery.isError && categories.length === 0 && (
+          <p className="font-ui text-xs text-subtle">
+            No services are set up yet. Please contact support.
+          </p>
+        )}
         {isEdit && (
           <p className="font-ui text-xs text-subtle">
             The category can’t be changed after posting. Cancel and post a new job if it’s wrong.

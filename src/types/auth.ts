@@ -41,6 +41,12 @@ export interface User {
   createdAt: string;
   updatedAt: string;
   lastLoginAt: string;
+  /**
+   * Set by `POST /users/onboard`. The column exists in the API's database but
+   * `UserResponseDto` doesn't expose it yet; when it does, it becomes the
+   * definitive "has picked a role" signal (see lib/onboarding.ts).
+   */
+  onboardedAt?: string | null;
 }
 
 export interface Tokens {

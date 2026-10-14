@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { User, Package, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -10,7 +10,8 @@ import { toast } from 'sonner';
 import { ApiError } from '@/lib/api-client';
 import { Logo } from '@/app/components/shared/logo';
 import { dashboardForRole, markOnboarded, needsRoleSelection } from '@/lib/onboarding';
-import { useCurrentUser } from '@/hooks/use-user';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCurrentUser, userKeys } from '@/hooks/use-user';
 import { Loader2 } from 'lucide-react';
 
 type Role = 'customer' | 'shopper' | 'handyman';
@@ -44,15 +45,40 @@ const roles: RoleOption[] = [
 ];
 
 export default function OnboardingPage() {
+  // useSearchParams needs a Suspense boundary for the static build.
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-surface">
+          <Loader2 className="h-6 w-6 animate-spin text-brand" />
+        </div>
+      }
+    >
+      <OnboardingContent />
+    </Suspense>
+  );
+}
+
+function OnboardingContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   // This route is only for an account that has not picked a role yet.
   // Anyone already onboarded is sent to their dashboard rather than being
   // shown a picker that would re-assign their role.
-  const { data: user, isLoading: isCheckingUser } = useCurrentUser();
-  const alreadyOnboarded = Boolean(user) && !needsRoleSelection(user!);
+  // Always re-read the account from the API here. This page decides whether
+  // to skip the picker, so it must never act on a cached user — that is how a
+  // new account was once sent to the previous account's dashboard.
+  const { data: user, isFetching } = useCurrentUser({ refetchOnMount: 'always' });
+  const isCheckingUser = !user || isFetching;
+  // `?change=1` (from the customer Account page) reopens the picker for a
+  // customer. The API still decides: it refuses if a role was already chosen.
+  const wantsToChange =
+    searchParams.get('change') === '1' && user?.role?.toUpperCase() === UserRole.CUSTOMER;
+  const alreadyOnboarded = !isCheckingUser && !wantsToChange && !needsRoleSelection(user);
 
   useEffect(() => {
     if (!user || !alreadyOnboarded) return;
@@ -71,9 +97,13 @@ export default function OnboardingPage() {
     setIsLoading(true);
     try {
       await userService.onboard(roleMap[selectedRole]);
+      // The cached account still carries the old role. Mark it stale so the
+      // next screen refetches it — without refetching here, which would
+      // re-run this page's redirect guard and race the navigation below.
+      void queryClient.invalidateQueries({ queryKey: userKeys.me, refetchType: 'none' });
       // Remembers the choice locally: the API exposes no onboarding flag, and
       // CUSTOMER is indistinguishable from "never chose" without one.
-      markOnboarded();
+      if (user) markOnboarded(user.id);
 
       if (selectedRole === 'customer') {
         router.push('/customer');

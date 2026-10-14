@@ -10,7 +10,7 @@ import { clearOnboardedMarker } from '@/lib/onboarding';
 import { toast } from 'sonner';
 import { ThemeToggle } from '@/app/components/shared/theme-toggle';
 import { Logo } from '@/app/components/shared/logo';
-import { useCurrentUser } from '@/hooks/use-user';
+import { useCurrentUser, useSessionCache } from '@/hooks/use-user';
 
 interface TopNavProps {
   /** Where the profile menu item navigates. */
@@ -34,6 +34,7 @@ export function TopNav({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const { data: user } = useCurrentUser();
+  const session = useSessionCache();
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -55,6 +56,8 @@ export function TopNav({
       clearTokens();
       // Otherwise the next account on this device skips the role picker.
       clearOnboardedMarker();
+      // …and inherits this account's cached profile and role.
+      session.endSession();
       toast.success('Logged out successfully');
       router.push('/login');
     }
