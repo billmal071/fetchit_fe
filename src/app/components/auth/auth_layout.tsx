@@ -10,7 +10,7 @@ interface AuthLayoutProps {
   children: ReactNode
 }
 
-const hideLogoPaths = ["/forgot_password", "/reset_password", "/email_verification", "/new_password"]
+const hideLogoPaths = ["/forgot_password", "/auth/reset-password", "/email_verification"]
 
 export function AuthLayout({ children }: AuthLayoutProps) {
   const pathname = usePathname()

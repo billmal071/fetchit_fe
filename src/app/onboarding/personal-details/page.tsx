@@ -9,8 +9,7 @@ import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { handymanService } from '@/lib/handyman';
 import { useServiceCategories } from '@/hooks/use-handyman';
-import { isUploadConfigured, uploadFile } from '@/lib/uploads';
-import type { DocumentType, UploadDocumentPayload } from '@/types/handyman';
+import type { DocumentType } from '@/types/handyman';
 import { Logo } from '@/app/components/shared/logo';
 
 const DRAFT_KEY = 'handyman_onboarding_draft';
@@ -204,29 +203,19 @@ function PersonalDetailsForm() {
       if (selfieFile) pending.push({ type: 'SELFIE', file: selfieFile });
       if (certFile) pending.push({ type: 'GOVERNMENT_ID', file: certFile });
 
-      let uploaded = 0;
-      if (pending.length > 0 && isUploadConfigured()) {
-        const documents: UploadDocumentPayload[] = await Promise.all(
-          pending.map(async ({ type, file }) => ({
-            type,
-            fileUrl: await uploadFile(file),
-            fileName: file.name,
-          }))
-        );
-        for (const document of documents) {
-          await handymanService.uploadDocument(document);
-        }
-        uploaded = documents.length;
+      for (const document of pending) {
+        await handymanService.uploadDocument(document);
       }
 
-      await handymanService.submitDocuments();
-
-      if (pending.length > 0 && uploaded === 0) {
-        toast.warning('Profile saved, but your documents could not be uploaded', {
-          description: 'File storage is not configured yet — re-upload them from Settings.',
-        });
-      } else {
+      // The backend refuses to submit with no documents on file, so only
+      // submit for review once at least one has been uploaded.
+      if (pending.length > 0) {
+        await handymanService.submitDocuments();
         toast.success('Submitted for verification');
+      } else {
+        toast.success('Profile saved', {
+          description: 'Upload your ID and selfie from Settings to get verified.',
+        });
       }
 
       localStorage.removeItem(DRAFT_KEY);
@@ -346,7 +335,7 @@ function PersonalDetailsForm() {
                     <div className="bg-surface-muted rounded-full p-1"><Camera className="w-4 h-4 text-body" /></div>
                   </div>
                 </div>
-                <input type="file" ref={fileInputRef} onChange={handleImageChange} accept="image/*" className="hidden" />
+                <input type="file" ref={fileInputRef} onChange={handleImageChange} accept="image/jpeg,image/png,image/webp" className="hidden" />
                 <div className="ml-6">
                   <h3 className="text-sm font-medium text-strong mb-1">Upload profile picture</h3>
                   <p className="text-xs text-destructive">Use a clear face photo. This helps customers trust you.</p>
@@ -374,7 +363,7 @@ function PersonalDetailsForm() {
                       </span>
                     </span>
                   </div>
-                  <input type="file" ref={certInputRef} onChange={handleCertChange} className="hidden" accept=".pdf,image/*" />
+                  <input type="file" ref={certInputRef} onChange={handleCertChange} className="hidden" accept="application/pdf,image/jpeg,image/png,image/webp" />
                 </div>
                 <p className="text-[10px] text-destructive">e.g apprenticeship letter, training certificate, past job photo.</p>
               </div>

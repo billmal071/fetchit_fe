@@ -49,8 +49,8 @@ export function toUiRequest(request: ServiceRequest): UiRequest {
     },
     jobDescription: request.description ?? request.title ?? '',
     estimatedBudget: {
-      min: request.budgetMin ?? 0,
-      max: request.budgetMax ?? 0,
+      min: toNumber(request.budgetMin) ?? 0,
+      max: toNumber(request.budgetMax) ?? 0,
     },
     images: request.images ?? request.attachments ?? [],
     status: toUiStatus(request.status),
@@ -62,9 +62,27 @@ export function toUiRequests(requests: ServiceRequest[] | undefined): UiRequest[
   return (requests ?? []).map(toUiRequest);
 }
 
-/** First defined number in the list, else 0 — the dashboard keys are unspecced. */
-function firstNumber(...values: Array<number | undefined>): number {
-  return values.find((value) => typeof value === 'number') ?? 0;
+/**
+ * Prisma serialises `Decimal` columns (hourlyRate, budgetMin/Max, proposedRate)
+ * as strings such as "5000.00", so money fields arrive as text. Coerce them
+ * before doing arithmetic, formatting or validating them as numbers.
+ */
+export function toNumber(value: unknown): number | undefined {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+  return undefined;
+}
+
+/** First numeric value in the list, else 0 — the dashboard keys are unspecced. */
+function firstNumber(...values: unknown[]): number {
+  for (const value of values) {
+    const parsed = toNumber(value);
+    if (parsed !== undefined) return parsed;
+  }
+  return 0;
 }
 
 /**
@@ -76,8 +94,8 @@ export function selectDashboard(dashboard: HandymanDashboard | undefined): Dashb
   const stats = dashboard?.stats ?? dashboard ?? {};
 
   return {
-    activeJobs: firstNumber(stats.activeJobs),
-    jobsCompleted: firstNumber(stats.jobsCompleted, stats.completedJobs),
+    activeJobs: firstNumber(stats.ongoingCount, stats.activeJobs),
+    jobsCompleted: firstNumber(stats.completedCount, stats.jobsCompleted, stats.completedJobs),
     earnings: firstNumber(stats.totalEarnings, stats.earnings),
     rating: firstNumber(stats.rating, stats.averageRating),
     verificationStatus:

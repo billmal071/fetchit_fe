@@ -60,7 +60,10 @@ export default function LoginPage() {
     }
   };
 
+  // A full-page redirect, not a fetch: the API hands off to Google and comes
+  // back to /auth/oauth-callback with the tokens.
   const handleGoogleSignIn = () => {
+    window.location.assign(authService.googleSignInUrl());
   };
 
   return (

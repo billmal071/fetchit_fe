@@ -9,6 +9,9 @@ import { Mail } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { toast } from 'sonner';
+import { authService } from '@/lib/auth';
+import { ApiError } from '@/lib/api-client';
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
@@ -20,9 +23,15 @@ export default function ForgotPasswordPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    setIsLoading(false);
-    router.push('/email_verification?type=password&email=' + encodeURIComponent(email));
+    try {
+      await authService.forgotPassword(email.trim());
+      router.push('/email_verification?type=password&email=' + encodeURIComponent(email.trim()));
+    } catch (err) {
+      // The API is throttled (3 requests a minute), so surface its message.
+      toast.error(err instanceof ApiError ? err.message : 'Could not send the reset link. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -58,7 +67,7 @@ export default function ForgotPasswordPage() {
           className="bg-primary hover:bg-primary/90 h-11 w-full"
           disabled={isLoading || !isFormValid}
         >
-          {isLoading ? 'Sending...' : 'Reset my Passsword'}
+          {isLoading ? 'Sending...' : 'Send reset link'}
         </Button>
       </form>
       <div className="border-b border-hairline"></div>

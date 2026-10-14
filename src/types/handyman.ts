@@ -122,14 +122,10 @@ export interface HandymanDocument {
   createdAt?: string;
 }
 
-/**
- * POST /handyman/documents. `fileUrl` must be an already-hosted URL — the API
- * exposes no binary upload route, so the file has to reach storage first.
- */
+/** POST /handyman/documents/upload — the file is sent as multipart/form-data. */
 export interface UploadDocumentPayload {
   type: DocumentType;
-  fileUrl: string;
-  fileName: string;
+  file: File;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -209,6 +205,10 @@ export interface ApplyPayload {
  * accepted both flattened and nested — `selectDashboard` normalises it.
  */
 export interface HandymanDashboardStats {
+  /** What `GET /handyman/dashboard` actually returns today (ASSIGNED + IN_PROGRESS). */
+  ongoingCount?: number;
+  /** What `GET /handyman/dashboard` actually returns today. */
+  completedCount?: number;
   activeJobs?: number;
   jobsCompleted?: number;
   completedJobs?: number;

@@ -33,6 +33,17 @@ export const registerSchema = z.object({
     .regex(/[!@#$%^&*(),.?":{}|<>]/, 'Password must contain at least one special character'),
 });
 
+export const resetPasswordSchema = z
+  .object({
+    password: registerSchema.shape.password,
+    confirmPassword: z.string().min(1, 'Please confirm your password'),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  });
+
 export type LoginFormData = z.infer<typeof loginSchema>;
+export type ResetPasswordFormData = z.infer<typeof resetPasswordSchema>;
 export type RegisterFormData = z.infer<typeof registerSchema>;
 

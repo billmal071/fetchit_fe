@@ -64,7 +64,10 @@ export default function SignUpPage() {
     }
   };
 
+  // A full-page redirect, not a fetch: the API hands off to Google and comes
+  // back to /auth/oauth-callback with the tokens.
   const handleGoogleSignIn = () => {
+    window.location.assign(authService.googleSignInUrl());
   };
 
   const getStrengthColor = () => {
@@ -78,7 +81,7 @@ export default function SignUpPage() {
       <h1 className="text-card-foreground text-xl font-semibold">Create Account</h1>
 
       <GoogleSignIn
-        mode="signin"
+        mode="signup"
         disabled={isLoading}
         isLoading={isLoading}
         onClick={handleGoogleSignIn}

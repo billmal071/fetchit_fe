@@ -1,4 +1,5 @@
 import { apiClient } from './api-client';
+import { toNumber } from './handyman-adapters';
 import type { ApiSuccessResponse } from '@/types/auth';
 import type {
   ApplyPayload,
@@ -25,6 +26,16 @@ function toQuery(params: Record<string, string | number | undefined>): Record<st
 }
 
 /**
+ * `hourlyRate` is a Prisma Decimal, which the API serialises as a string
+ * ("5000.00"). The profile form validates it as a number, so a profile loaded
+ * straight from the API could never be saved. Coerce it on the way in.
+ */
+function normaliseProfile(profile: HandymanProfile): HandymanProfile {
+  if (!profile) return profile;
+  return { ...profile, hourlyRate: toNumber(profile.hourlyRate) };
+}
+
+/**
  * Every endpoint under the `Handyman` tag of the API, plus the public
  * service-categories lookup the profile form needs.
  *
@@ -41,7 +52,10 @@ export const handymanService = {
       '/handyman/dashboard',
       { auth: true }
     );
-    return response.data;
+    const dashboard = response.data;
+    return dashboard?.profile
+      ? { ...dashboard, profile: normaliseProfile(dashboard.profile) }
+      : dashboard;
   },
 
   /* ---------------------------------------------------------------------- */
@@ -54,7 +68,7 @@ export const handymanService = {
       '/handyman/profile',
       { auth: true }
     );
-    return response.data;
+    return normaliseProfile(response.data);
   },
 
   /**
@@ -67,7 +81,7 @@ export const handymanService = {
       data,
       { auth: true }
     );
-    return response.data;
+    return normaliseProfile(response.data);
   },
 
   /**
@@ -80,7 +94,7 @@ export const handymanService = {
       data,
       { auth: true }
     );
-    return response.data;
+    return normaliseProfile(response.data);
   },
 
   /** GET /api/v1/service-categories — public, so no bearer token. */
@@ -96,13 +110,19 @@ export const handymanService = {
   /* ---------------------------------------------------------------------- */
 
   /**
-   * POST /api/v1/handyman/documents — registers one already-hosted file.
-   * The API has no binary upload route: `fileUrl` must point at storage.
+   * POST /api/v1/handyman/documents/upload — sends the file itself as
+   * multipart/form-data. The backend sniffs the real type from the bytes
+   * (PDF, JPEG, PNG, WebP; 5 MB max) and generates the storage key, so this
+   * replaces the old URL-based `POST /handyman/documents`, which accepted any
+   * link the client sent.
    */
-  async uploadDocument(data: UploadDocumentPayload): Promise<HandymanDocument> {
+  async uploadDocument({ type, file }: UploadDocumentPayload): Promise<HandymanDocument> {
+    const body = new FormData();
+    body.append('type', type);
+    body.append('file', file);
     const response = await apiClient.post<ApiSuccessResponse<HandymanDocument>>(
-      '/handyman/documents',
-      data,
+      '/handyman/documents/upload',
+      body,
       { auth: true }
     );
     return response.data;

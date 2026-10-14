@@ -11,23 +11,33 @@ import { authService } from "@/lib/auth"
 function EmailVerificationContent() {
   const searchParams = useSearchParams()
   const type = searchParams.get("type") || "signup"
+  const isPasswordReset = type === "password"
   const email = searchParams.get("email")
   const [isResending, setIsResending] = useState(false)
 
   const handleResend = async () => {
-    // If we have an email in the query params, use it.
-    // If not, we might not be able to resend easily without user input, but we'll try tracking it or prompt user.
     if (!email) {
-      toast.error("Email address is missing. Please try signing up again or logging in to trigger a new email.")
+      toast.error(
+        isPasswordReset
+          ? "Email address is missing. Please request a new reset link."
+          : "Email address is missing. Please try signing up again or logging in to trigger a new email."
+      )
       return
     }
 
     setIsResending(true)
     try {
-      await authService.otp({ email })
-      toast.success("Verification email resent successfully. Please check your inbox.")
+      // A password reset must resend the reset link, not an account
+      // verification email.
+      if (isPasswordReset) {
+        await authService.forgotPassword(email)
+        toast.success("Reset link resent. Please check your inbox.")
+      } else {
+        await authService.otp({ email })
+        toast.success("Verification email resent successfully. Please check your inbox.")
+      }
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to resend verification email. Please try again.")
+      toast.error(err instanceof Error ? err.message : "Failed to resend the email. Please try again.")
     } finally {
       setIsResending(false)
     }
@@ -36,7 +46,7 @@ function EmailVerificationContent() {
   return (
     <div className="space-y-5">
       <Link
-        href={type === "signup" ? "/sign-up" : "/forgot-password"}
+        href={isPasswordReset ? "/forgot_password" : "/register"}
         className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
       >
         <ArrowLeft className="w-4 h-4" />
@@ -49,8 +59,9 @@ function EmailVerificationContent() {
         </div>
         <h1 className="text-2xl font-semibold text-card-foreground">Check your email</h1>
         <p className="text-muted-foreground text-sm max-w-sm">
-          We&apos;ve sent a verification link{email ? ` to ${email}` : ""}. 
-          Please check your inbox and click the link to verify your account.
+          {isPasswordReset
+            ? `If an account exists${email ? ` for ${email}` : ""}, we've sent a password reset link. Click the link in the email to choose a new password.`
+            : `We've sent a verification link${email ? ` to ${email}` : ""}. Please check your inbox and click the link to verify your account.`}
         </p>
       </div>
 
