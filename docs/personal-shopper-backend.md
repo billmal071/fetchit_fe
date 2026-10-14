@@ -4,7 +4,7 @@ Companion to `Fetchit_Personal_Shopper_PRD_and_Route_Specification.docx`.
 
 The frontend for the Personal Shopper order spine is **built and wired**. It calls the
 endpoints below through `src/lib/shopper.ts` and renders whatever they return. None of
-them exist yet: the live spec at `https://dev.api.fetchit.com.ng/docs-json` has 43 paths
+them exist yet: the live spec at `https://fetchit.83.136.251.3.sslip.io/docs-json` has 43 paths
 and zero shopper, order, offer, wallet, payout or advance routes.
 
 This document is the contract. Implement these and the UI works with no frontend change.

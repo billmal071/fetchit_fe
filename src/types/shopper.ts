@@ -4,7 +4,7 @@
  * Derived from `Fetchit_Personal_Shopper_PRD_and_Route_Specification.docx`.
  *
  * IMPORTANT: none of these endpoints exist on the API yet — the live spec
- * (https://dev.api.fetchit.com.ng/docs-json) has no shopper, order, offer,
+ * (https://fetchit.83.136.251.3.sslip.io/docs-json) has no shopper, order, offer,
  * wallet, payout or advance paths. These types are the contract the frontend
  * is wired against; `docs/personal-shopper-backend.md` specifies exactly what
  * the backend must return to satisfy them.

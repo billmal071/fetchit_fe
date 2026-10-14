@@ -8,12 +8,16 @@ const getEnvVar = (key: string, defaultValue?: string): string => {
 
 export const env = {
   NODE_ENV: getEnvVar('NODE_ENV', 'development'),
-  NEXT_PUBLIC_API_URL: getEnvVar('NEXT_PUBLIC_API_URL', 'https://dev.api.fetchit.com.ng/api/v1'),
+  NEXT_PUBLIC_API_URL: getEnvVar(
+    'NEXT_PUBLIC_API_URL',
+    'https://fetchit.83.136.251.3.sslip.io/api/v1'
+  ),
   NEXT_PUBLIC_APP_URL: getEnvVar('NEXT_PUBLIC_APP_URL', 'http://localhost:3000'),
   /**
-   * Object-storage endpoint that turns a File into a public URL. Optional:
-   * the API's document routes only accept an already-hosted `fileUrl`, so
-   * verification uploads stay disabled until this is set. See lib/uploads.ts.
+   * Object-storage endpoint that turns a File into a public URL. Optional, and
+   * only used for avatars and shopper receipts, which have no API upload route
+   * yet. Verification documents go through `POST /handyman/documents/upload`.
+   * See lib/uploads.ts.
    */
   NEXT_PUBLIC_UPLOAD_URL: process.env.NEXT_PUBLIC_UPLOAD_URL ?? '',
 } as const;

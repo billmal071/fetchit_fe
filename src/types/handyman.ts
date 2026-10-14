@@ -1,7 +1,7 @@
 /**
  * Types for the Handyman surface of the API.
  *
- * Shapes mirror `https://dev.api.fetchit.com.ng/docs-json`. The Swagger DTOs for
+ * Shapes mirror `https://fetchit.83.136.251.3.sslip.io/docs-json`. The Swagger DTOs for
  * the list endpoints are under-annotated (`ServiceRequestResponseDto` only
  * declares id/customerId/title/description/status), so fields the backend
  * clearly persists — location, budget, category, the embedded customer — are
