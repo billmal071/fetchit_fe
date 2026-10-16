@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { User, Package, Wrench } from 'lucide-react';
+import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { userService, UserRole } from '@/lib/user';
@@ -20,7 +20,7 @@ interface RoleOption {
   id: Role;
   title: string;
   description: string;
-  icon: React.ElementType;
+  image: string;
 }
 
 const roles: RoleOption[] = [
@@ -28,19 +28,19 @@ const roles: RoleOption[] = [
     id: 'customer',
     title: 'A Customer',
     description: 'I want to request delivery, shopping, errands, or hire a handyman.',
-    icon: User,
+    image: '/customer.png',
   },
   {
     id: 'shopper',
     title: 'Personal Shopper / Delivery Partner',
     description: 'I want to earn money by doing deliveries, shopping, and running errands.',
-    icon: Package,
+    image: '/personalshopper.png',
   },
   {
     id: 'handyman',
     title: 'Handyman / Skilled Worker',
     description: 'I offer services like cleaning, electrical repair, plumbing, installation & more.',
-    icon: Wrench,
+    image: '/handyman.png',
   },
 ];
 
@@ -140,50 +140,48 @@ function OnboardingContent() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 w-full max-w-4xl mx-auto px-6 py-10 flex flex-col items-center justify-center">
+      <main className="flex-1 w-full max-w-[1328px] mx-auto px-6 py-10 flex flex-col items-center justify-center">
         <div className="text-center mb-8">
           <h1 className="text-xl font-bold text-strong mb-3 sm:text-2xl">Choose How You Want to Use Fetchit</h1>
           <p className="text-subtle text-sm sm:text-base">To personalize your experience, please tell us your role on the platform.</p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 w-full mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 w-full max-w-[1280px] mb-8">
           {roles.map((role) => {
             const isSelected = selectedRole === role.id;
-            const Icon = role.icon;
-            
             return (
               <button
                 key={role.id}
                 onClick={() => setSelectedRole(role.id)}
                 className={cn(
-                  "flex flex-col items-center text-center p-8 rounded-3xl border-2 transition-all duration-200 h-full",
-                  isSelected 
-                    ? "border-brand bg-brand/5 shadow-sm"
-                    : "border-hairline hover:border-hairline bg-surface shadow-xs"
+                  "flex h-[400px] w-full flex-col overflow-hidden text-center rounded-3xl border-2 bg-white transition-all duration-200",
+                  isSelected
+                    ? "border-brand shadow-sm"
+                    : "border-hairline hover:border-hairline shadow-xs"
                 )}
               >
-                <div className="flex-1 w-full flex flex-col items-center justify-center mb-6 min-h-[160px]">
-                  {/* Using Lucide icons as placeholders for the illustrations */}
-                  <div className={cn(
-                    "p-6 rounded-full",
-                    isSelected ? "bg-brand/10" : "bg-surface-subtle",
-                    role.id === 'customer' ? "text-brand" :
-                    role.id === 'shopper' ? "text-indigo-400" :
-                    "text-amber-500"
-                  )}>
-                    <Icon className="w-20 h-20 stroke-1" />
-                  </div>
+                {/* The illustration fills everything above the copy, scaled to fit uncropped. */}
+                <div className="relative w-full flex-1">
+                  <Image
+                    src={role.image}
+                    alt=""
+                    fill
+                    sizes="(min-width: 768px) 420px, 100vw"
+                    className="object-contain"
+                  />
                 </div>
-                
-                <h3 className={cn(
-                  "text-lg font-bold mb-3",
-                  isSelected ? "text-brand" : "text-strong"
-                )}>
-                  {role.title}
-                </h3>
-                <p className="text-subtle text-sm leading-relaxed px-2">
-                  {role.description}
-                </p>
+
+                <div className="flex flex-col items-center px-6 pb-6">
+                  <h3 className={cn(
+                    "text-xl font-semibold mb-2",
+                    isSelected ? "text-brand" : "text-black"
+                  )}>
+                    {role.title}
+                  </h3>
+                  <p className="text-black text-xs font-normal leading-relaxed px-2">
+                    {role.description}
+                  </p>
+                </div>
               </button>
             );
           })}

@@ -10,6 +10,8 @@ const AVATAR_FALLBACK = '/images/settings/avatar-default.png';
 
 interface ProfileHeaderProps {
   name?: string;
+  /** Rendered right after the name, e.g. a verified badge. */
+  nameBadge?: ReactNode;
   /** Secondary line under the name — a handle, email or role. */
   subtitle?: string;
   avatarUrl?: string;
@@ -31,6 +33,7 @@ interface ProfileHeaderProps {
  */
 export function ProfileHeader({
   name,
+  nameBadge,
   subtitle,
   avatarUrl,
   coverUrl = COVER_FALLBACK,
@@ -100,9 +103,12 @@ export function ProfileHeader({
 
         <div className="flex min-w-0 flex-1 items-end justify-between gap-3 pb-1">
           <div className="flex min-w-0 flex-col gap-1">
-            <p className="font-heading-sans truncate text-base leading-[1.2] font-bold text-strong sm:text-lg">
-              {name || 'Handyman Professional'}
-            </p>
+            <div className="flex min-w-0 items-center gap-1.5">
+              <p className="font-heading-sans truncate text-base leading-[1.2] font-bold text-strong sm:text-lg">
+                {name || 'Handyman Professional'}
+              </p>
+              {nameBadge}
+            </div>
             {subtitle && (
               <p className="font-ui truncate text-xs leading-[1.2] font-medium text-subtle">
                 {subtitle}

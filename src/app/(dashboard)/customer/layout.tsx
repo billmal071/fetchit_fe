@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { CustomerSidebar } from '@/app/components/dashboard/customer/sidebar';
 import { TopNav } from '@/app/components/dashboard/handymen/top-nav';
 
@@ -8,6 +9,19 @@ import { TopNav } from '@/app/components/dashboard/handymen/top-nav';
  * three sections read as one product.
  */
 export default function CustomerLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+
+  // Chat needs a viewport-height container so the thread list and message
+  // pane scroll independently — the same fixed shell the handyman chat uses.
+  if (pathname?.startsWith('/customer/chat')) {
+    return (
+      <div className="flex h-screen overflow-hidden bg-surface">
+        <CustomerSidebar />
+        <div className="min-w-0 flex-1 overflow-hidden">{children}</div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen bg-brand-tint md:bg-surface-subtle">
       <CustomerSidebar />

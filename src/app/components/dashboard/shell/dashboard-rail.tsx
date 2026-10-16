@@ -11,6 +11,8 @@ export interface RailItem {
   href: string;
   /** Receives `active` so a glyph can fill when selected. */
   icon: (active: boolean) => ReactNode;
+  /** Keeps the item on the desktop rail but out of the crowded mobile bar. */
+  hideOnMobile?: boolean;
 }
 
 interface DashboardRailProps {
@@ -89,7 +91,7 @@ export function DashboardRail({ items, bottomItems = [], fallbackId }: Dashboard
 
       {/* Mobile bottom bar */}
       <nav className="pb-safe fixed bottom-0 left-0 right-0 z-[60] flex items-center justify-around border-t border-hairline bg-surface px-2 py-3 md:hidden">
-        {all.map((item) => (
+        {all.filter((item) => !item.hideOnMobile).map((item) => (
           <div
             key={item.id}
             onClick={() => router.push(item.href)}

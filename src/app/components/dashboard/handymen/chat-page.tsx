@@ -148,7 +148,12 @@ function ChatBubbleIllustration() {
   );
 }
 
-export function ChatPage() {
+interface ChatPageProps {
+  /** Where the header's back arrow goes — each section's own dashboard. */
+  backHref?: string;
+}
+
+export function ChatPage({ backHref = '/handymen' }: ChatPageProps = {}) {
   const router = useRouter();
   const [isLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -207,7 +212,7 @@ export function ChatPage() {
           <div className="flex h-[50px] items-center justify-between">
             <div className="flex items-center gap-1 md:gap-[10px]">
               <button
-                onClick={() => router.push('/handymen')}
+                onClick={() => router.push(backHref)}
                 className="rounded-full p-1.5 text-body transition-colors hover:bg-surface-muted"
                 aria-label="Back"
               >
