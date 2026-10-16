@@ -350,10 +350,11 @@ customer funds through the configured wallet/payment path — the shopper must n
 to touch a customer balance (PRD §13).
 
 **Receipts.** `POST .../receipts` takes an already-hosted `fileUrl`, exactly like
-`POST /handyman/documents`. There is currently **no binary upload endpoint anywhere in the
-API**; the frontend routes files through `src/lib/uploads.ts` (`NEXT_PUBLIC_UPLOAD_URL`),
-which is unconfigured. Either add a real upload endpoint or stand up object storage and
-tell us the URL — this blocks both receipt upload and handyman verification documents.
+`POST /handyman/documents`. The API now stores files itself: the frontend uploads through
+`src/lib/uploads.ts` → `POST /uploads` (multipart `file` + `purpose: RECEIPT`), which
+answers with `{ url }`, and registers that URL here. Handyman verification documents take
+the one-call route instead, `POST /handyman/documents/upload`, which stores the file and
+records the document together.
 
 ### 4.5 Money
 

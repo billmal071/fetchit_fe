@@ -60,6 +60,9 @@ function PersonalDetailsForm() {
   const [certFile, setCertFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const certInputRef = useRef<HTMLInputElement>(null);
+  // Document types the API already accepted in this session, so a retry after a
+  // later step failed does not upload the same file a second time.
+  const uploadedTypesRef = useRef<Set<DocumentType>>(new Set());
   const [isLoaded, setIsLoaded] = useState(false);
 
   // categoryIds on /profile/complete are UUIDs, so the service picker has to
@@ -104,8 +107,12 @@ function PersonalDetailsForm() {
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error('Image must be less than 5MB');
+      // Same check as every other upload site, rather than a second hardcoded
+      // size limit that can drift from the API's.
+      const problem = validateUpload(file);
+      if (problem) {
+        toast.error(problem);
+        e.target.value = '';
         return;
       }
       setSelfieFile(file);
@@ -119,10 +126,20 @@ function PersonalDetailsForm() {
 
   const handleCertChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setCertFile(file);
-      setCertFileName(file.name);
+    if (!file) return;
+
+    // Validate here, not at submit: an oversized or wrong-typed ID discovered
+    // during submit fails *after* completeProfile has already advanced the
+    // verification status, which is the expensive failure to be in.
+    const problem = validateUpload(file);
+    if (problem) {
+      toast.error(problem);
+      e.target.value = '';
+      return;
     }
+
+    setCertFile(file);
+    setCertFileName(file.name);
   };
 
   const toggleDay = (day: string) => {
@@ -191,13 +208,26 @@ function PersonalDetailsForm() {
 
     setIsSubmitting(true);
     try {
-      await handymanService.completeProfile({
+      const profilePayload = {
         bio: formData.bio.trim(),
         location: formData.address.trim() || formData.location,
         hourlyRate,
         yearsOfExperience: 0,
         categoryIds: [formData.serviceType],
-      });
+      };
+
+      // `completeProfile` is a state transition, legal only from UNVERIFIED.
+      // Calling it again after a later step failed returns
+      // 400 INVALID_VERIFICATION_TRANSITION, which would leave onboarding
+      // permanently unsubmittable — the profile has already advanced, so every
+      // retry hits the same wall. Read the current status and PATCH instead
+      // once the transition has been made.
+      const current = await handymanService.getProfile().catch(() => null);
+      if (!current || current.verificationStatus === 'UNVERIFIED') {
+        await handymanService.completeProfile(profilePayload);
+      } else {
+        await handymanService.updateProfile(profilePayload);
+      }
 
       const pending: Array<{ type: DocumentType; file: File }> = [];
       if (selfieFile) pending.push({ type: 'SELFIE', file: selfieFile });
