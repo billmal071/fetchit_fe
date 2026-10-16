@@ -26,6 +26,7 @@ describe('onboarding routing', () => {
   it('routes specialised roles straight to their dashboards', () => {
     expect(destinationAfterLogin({ ...newCustomer, role: UserRole.HANDYMAN })).toBe('/handymen');
     expect(destinationAfterLogin({ ...newCustomer, role: UserRole.PERSONAL_SHOPPER })).toBe('/shopper');
+    expect(destinationAfterLogin({ ...newCustomer, role: UserRole.ADMIN })).toBe('/admin');
   });
 
   it('treats a returning customer as onboarded', () => {

@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { handymanService } from '@/lib/handyman';
+import { validateUpload } from '@/lib/uploads';
 import { useServiceCategories } from '@/hooks/use-handyman';
 import type { DocumentType } from '@/types/handyman';
 import { Logo } from '@/app/components/shared/logo';

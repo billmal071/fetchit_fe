@@ -22,6 +22,8 @@ export enum UserRole {
   CUSTOMER = 'CUSTOMER',
   HANDYMAN = 'HANDYMAN',
   PERSONAL_SHOPPER = 'PERSONAL_SHOPPER',
+  /** Created by the backend seed only; never offered on the role picker. */
+  ADMIN = 'ADMIN',
 }
 
 export enum UserStatus {

@@ -89,6 +89,8 @@ export function dashboardForRole(role: string | undefined): string | null {
     case UserRole.PERSONAL_SHOPPER:
     case 'SHOPPER':
       return '/shopper';
+    case UserRole.ADMIN:
+      return '/admin';
     default:
       return null;
   }
@@ -113,8 +115,6 @@ export function needsRoleSelection(user: OnboardingUser): boolean {
   if (isPending(user.id)) return true;
 
   const role = user.role?.toUpperCase();
-  // The API refuses to re-role an admin, so the picker would be a dead end.
-  if (role === 'ADMIN') return false;
   if (role !== UserRole.CUSTOMER) {
     // An unrecognised or missing role means onboarding never completed.
     return true;
@@ -141,6 +141,6 @@ export function destinationAfterLogin(user: OnboardingUser): string {
     return '/onboarding';
   }
 
-  // Everything else is a customer, including ADMIN, which has no route yet.
+  // Everything else is a customer.
   return '/customer';
 }

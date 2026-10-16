@@ -1,20 +1,22 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { toast } from 'sonner';
-import { Loader2, ArrowLeft, Pencil } from 'lucide-react';
+import { Loader2, ArrowLeft } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
-import { ProfileHeader } from '@/app/components/dashboard/handymen/profile-header';
+import { ProfileView } from '@/app/components/dashboard/handymen/profile-view';
+import { selectDashboard } from '@/lib/handyman-adapters';
 import {
   useCompleteProfile,
+  useHandymanDashboard,
   useHandymanProfile,
   useServiceCategories,
   useUpdateProfile,
@@ -39,6 +41,8 @@ export default function HandymanProfilePage() {
 
   const profileQuery = useHandymanProfile();
   const categoriesQuery = useServiceCategories();
+  const dashboardQuery = useHandymanDashboard();
+  const dashboard = useMemo(() => selectDashboard(dashboardQuery.data), [dashboardQuery.data]);
   const updateProfile = useUpdateProfile();
   const completeProfile = useCompleteProfile();
 
@@ -137,67 +141,23 @@ export default function HandymanProfilePage() {
 
       <SurfaceCard title="Profile">
         {!isEditing ? (
-          <div className="flex w-full flex-col gap-6">
-            {/* The same cover + avatar treatment as Settings → Account, so a
-                profile reads identically wherever it is shown. */}
-            <ProfileHeader
-              name={userData?.username}
-              subtitle={userData?.email || userData?.user?.email || 'No email associated'}
-              avatarUrl={userData?.avatar}
-              action={
-                <Button
-                  onClick={() => setIsEditing(true)}
-                  size="sm"
-                  className="shrink-0 bg-brand hover:bg-brand-hover"
-                >
-                  <Pencil className="mr-2 h-4 w-4" />
-                  Edit Profile
-                </Button>
-              }
-            />
-
-            <div className="w-full space-y-6">
-                <div>
-                  <h3 className="text-xs font-semibold text-subtle uppercase tracking-wider mb-2">Professional Bio</h3>
-                  <div className="bg-surface-subtle/50 p-4 rounded-xl border border-hairline/50">
-                    <p className="text-body text-sm md:text-base leading-relaxed whitespace-pre-wrap">{bio || <span className="text-subtle italic">No professional bio provided. Click Edit Profile to add one.</span>}</p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-6">
-                  <div>
-                    <h3 className="text-xs font-semibold text-subtle uppercase tracking-wider mb-1.5">Primary Location</h3>
-                    <p className="text-strong font-medium">{location || 'Not set'}</p>
-                  </div>
-                  <div>
-                    <h3 className="text-xs font-semibold text-subtle uppercase tracking-wider mb-1.5">Hourly Rate</h3>
-                    <p className="text-strong font-medium">{hourlyRate ? `₦${hourlyRate.toLocaleString()}` : '0'}</p>
-                  </div>
-                  <div>
-                    <h3 className="text-xs font-semibold text-subtle uppercase tracking-wider mb-1.5">Experience</h3>
-                    <p className="text-strong font-medium">{yearsOfExperience || '0'} Years</p>
-                  </div>
-                </div>
-
-                <div>
-                  <h3 className="text-xs font-semibold text-subtle uppercase tracking-wider mb-3">Service Categories</h3>
-                  <div className="flex flex-wrap gap-2">
-                    {currentCategories?.length === 0 ? (
-                      <span className="text-sm text-subtle font-medium italic">No categories selected</span>
-                    ) : (
-                      currentCategories?.map(id => {
-                        const cat = availableCategories.find(c => c.id === id);
-                        return (
-                          <span key={id} className="px-3.5 py-1.5 bg-brand/10 text-brand rounded-full text-sm font-semibold border border-brand/20">
-                            {cat?.name ?? 'Unknown'}
-                          </span>
-                        );
-                      })
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
+          <ProfileView
+            name={userData?.username}
+            email={userData?.email || userData?.user?.email}
+            avatarUrl={userData?.avatar}
+            isVerified={profile?.verificationStatus === 'VERIFIED'}
+            bio={bio}
+            location={location}
+            hourlyRate={hourlyRate}
+            yearsOfExperience={yearsOfExperience}
+            categories={currentCategories
+              .map((id) => availableCategories.find((c) => c.id === id))
+              .filter((c): c is ServiceCategory => Boolean(c))}
+            jobsCompleted={dashboard.jobsCompleted}
+            rating={dashboard.rating}
+            isStatsLoading={dashboardQuery.isLoading}
+            onEdit={() => setIsEditing(true)}
+          />
         ) : (
           <>
             <div className="flex w-full flex-col gap-1 border-b border-hairline pb-3">

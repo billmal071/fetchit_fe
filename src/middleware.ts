@@ -5,7 +5,7 @@ export function middleware(request: NextRequest) {
   const token = request.cookies.get('accessToken')?.value;
 
   // Protect dashboard routes
-  const protectedRoutes = ['/customer', '/handymen', '/shopper'];
+  const protectedRoutes = ['/customer', '/handymen', '/shopper', '/admin'];
   const isProtectedRoute = protectedRoutes.some((route) =>
     request.nextUrl.pathname.startsWith(route)
   );
@@ -19,5 +19,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/customer/:path*', '/handymen/:path*', '/shopper/:path*'],
+  matcher: ['/customer/:path*', '/handymen/:path*', '/shopper/:path*', '/admin/:path*'],
 };
