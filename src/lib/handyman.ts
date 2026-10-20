@@ -1,5 +1,6 @@
 import { apiClient } from './api-client';
 import { toNumber } from './handyman-adapters';
+import { assertValid } from './uploads';
 import type { ApiSuccessResponse } from '@/types/auth';
 import type {
   ApplyPayload,
@@ -117,6 +118,8 @@ export const handymanService = {
    * link the client sent.
    */
   async uploadDocument({ type, file }: UploadDocumentPayload): Promise<HandymanDocument> {
+    assertValid(file);
+
     const body = new FormData();
     body.append('type', type);
     body.append('file', file);

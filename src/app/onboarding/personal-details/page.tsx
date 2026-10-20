@@ -235,7 +235,9 @@ function PersonalDetailsForm() {
       if (certFile) pending.push({ type: 'GOVERNMENT_ID', file: certFile });
 
       for (const document of pending) {
+        if (uploadedTypesRef.current.has(document.type)) continue;
         await handymanService.uploadDocument(document);
+        uploadedTypesRef.current.add(document.type);
       }
 
       // The backend refuses to submit with no documents on file, so only

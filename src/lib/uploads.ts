@@ -55,7 +55,7 @@ export function validateUpload(file: File): string | null {
   return null;
 }
 
-function assertValid(file: File): void {
+export function assertValid(file: File): void {
   const problem = validateUpload(file);
   if (problem) throw new Error(problem);
 }

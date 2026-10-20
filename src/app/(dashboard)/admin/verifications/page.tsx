@@ -20,7 +20,7 @@ export default function AdminVerificationsPage() {
     <SurfaceCard title="Handyman verification">
       <p className="font-ui text-body -mt-2 text-sm">
         {meta
-          ? `${meta.total} handyman${meta.total === 1 ? '' : 'men'} waiting for review, newest first.`
+          ? `${meta.total} handyman profile${meta.total === 1 ? '' : 's'} waiting for review, newest first.`
           : 'Handymen who have submitted their documents, newest first.'}
       </p>
 

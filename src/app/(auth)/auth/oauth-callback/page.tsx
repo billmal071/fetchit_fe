@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation"
 import { Loader2 } from "lucide-react"
 import { clearTokens, setTokens } from "@/lib/api-client"
 import { userService } from "@/lib/user"
-import { destinationAfterLogin } from "@/lib/onboarding"
+import { destinationAfterLogin, markPending } from "@/lib/onboarding"
 import { useSessionCache } from "@/hooks/use-user"
 
 /**
@@ -28,6 +28,11 @@ export default function OAuthCallbackPage() {
     const params = new URLSearchParams(window.location.hash.slice(1))
     const accessToken = params.get("accessToken")
     const refreshToken = params.get("refreshToken")
+    // The backend stamps `lastLoginAt` before this redirect fires, so by the
+    // time we can call getMe() a brand-new signup already looks like a
+    // returning user to needsRoleSelection's usual fallback. isNewUser is the
+    // explicit signal that replaces it for this path.
+    const isNewUser = params.get("isNewUser") === "true"
 
     // Remove the tokens from the address bar and browser history.
     window.history.replaceState(null, "", window.location.pathname)
@@ -43,6 +48,7 @@ export default function OAuthCallbackPage() {
     signIn
       .then((user) => {
         session.startSession(user)
+        if (isNewUser) markPending(user.id)
         router.replace(destinationAfterLogin(user))
       })
       .catch((err: unknown) => {
