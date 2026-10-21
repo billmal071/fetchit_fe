@@ -9,6 +9,9 @@ import { Mail } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { toast } from 'sonner';
+import { authService } from '@/lib/auth';
+import { ApiError } from '@/lib/api-client';
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
@@ -20,22 +23,28 @@ export default function ForgotPasswordPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    setIsLoading(false);
-    router.push('/email_verification?type=password&email=' + encodeURIComponent(email));
+    try {
+      await authService.forgotPassword(email.trim());
+      router.push('/email_verification?type=password&email=' + encodeURIComponent(email.trim()));
+    } catch (err) {
+      // The API is throttled (3 requests a minute), so surface its message.
+      toast.error(err instanceof ApiError ? err.message : 'Could not send the reset link. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
     <div className="space-y-5">
-      <div className="space-y-2 md:mb-8">
+      <div className="space-y-2 md:mb-4">
         <h1 className="text-card-foreground text-xl font-semibold md:mb-4">Forgot password?</h1>
         <p className="text-muted-foreground text-sm">
           Please enter your email address, we will send you an instruction.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4 md:mb-12">
-        <div className="space-y-2 md:mb-8">
+      <form onSubmit={handleSubmit} className="space-y-4 md:mb-6">
+        <div className="space-y-2 md:mb-4">
           <Label htmlFor="email" className="text-sm text-strong">
             Email Address
           </Label>
@@ -58,7 +67,7 @@ export default function ForgotPasswordPage() {
           className="bg-primary hover:bg-primary/90 h-11 w-full"
           disabled={isLoading || !isFormValid}
         >
-          {isLoading ? 'Sending...' : 'Reset my Passsword'}
+          {isLoading ? 'Sending...' : 'Send reset link'}
         </Button>
       </form>
       <div className="border-b border-hairline"></div>

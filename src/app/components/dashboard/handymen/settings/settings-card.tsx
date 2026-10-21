@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { SurfaceCard } from '../surface-card';
 
 interface SettingsCardProps {
   title: string;
@@ -11,29 +12,16 @@ interface SettingsCardProps {
   className?: string;
 }
 
-/** White panel with an underlined Ubuntu Bold heading. */
-export function SettingsCard({
-  title,
-  children,
-  radius = 'xl',
-  className,
-}: SettingsCardProps) {
+/**
+ * Settings panel. Kept as a named export because the settings tabs read
+ * better for it, but the visuals now live in the shared `SurfaceCard` so every
+ * handyman page draws from one definition.
+ */
+export function SettingsCard({ title, children, radius, className }: SettingsCardProps) {
   return (
-    <section
-      className={cn(
-        'flex w-full flex-col gap-4 bg-surface p-4 sm:gap-6 sm:p-5',
-        'shadow-[-2px_2px_6px_rgba(16,24,40,0.06),2px_-2px_8px_rgba(16,24,40,0.06)]',
-        radius === 'xl' ? 'rounded-2xl' : 'rounded-xl',
-        className
-      )}
-    >
-      <header className="flex w-full items-center border-b border-hairline pb-2">
-        <h2 className="font-heading flex-1 text-lg leading-[1.4] font-bold text-strong sm:text-2xl">
-          {title}
-        </h2>
-      </header>
+    <SurfaceCard title={title} radius={radius} className={className}>
       {children}
-    </section>
+    </SurfaceCard>
   );
 }
 

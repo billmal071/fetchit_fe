@@ -22,6 +22,8 @@ export enum UserRole {
   CUSTOMER = 'CUSTOMER',
   HANDYMAN = 'HANDYMAN',
   PERSONAL_SHOPPER = 'PERSONAL_SHOPPER',
+  /** Created by the backend seed only; never offered on the role picker. */
+  ADMIN = 'ADMIN',
 }
 
 export enum UserStatus {
@@ -41,6 +43,12 @@ export interface User {
   createdAt: string;
   updatedAt: string;
   lastLoginAt: string;
+  /**
+   * Set by `POST /users/onboard`. The column exists in the API's database but
+   * `UserResponseDto` doesn't expose it yet; when it does, it becomes the
+   * definitive "has picked a role" signal (see lib/onboarding.ts).
+   */
+  onboardedAt?: string | null;
 }
 
 export interface Tokens {
@@ -83,11 +91,6 @@ export type ApiResponse<T = unknown> = ApiSuccessResponse<T> | ApiErrorResponse;
 
 export type LoginResponse = ApiResponse<AuthResponseData>;
 export type RegisterResponse = ApiResponse<AuthResponseData>;
-
-export interface Tokens {
-  accessToken: string;
-  refreshToken: string;
-}
 
 /** `POST /auth/refresh` — same nesting as the login and register responses. */
 export interface RefreshTokenResponse {

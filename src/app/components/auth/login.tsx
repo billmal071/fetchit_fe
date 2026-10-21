@@ -14,10 +14,14 @@ import { Label } from '@/components/ui/label';
 import GoogleSignIn from '@/app/components/auth/google_signin';
 import { loginSchema, type LoginFormData } from '@/lib/validations/auth';
 import { authService } from '@/lib/auth';
+import { setTokens } from '@/lib/api-client';
+import { destinationAfterLogin } from '@/lib/onboarding';
+import { useSessionCache } from '@/hooks/use-user';
 import { ApiError } from '@/lib/api-client';
 
 export default function LoginPage() {
   const router = useRouter();
+  const session = useSessionCache();
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,53 +42,16 @@ export default function LoginPage() {
     try {
       const response = await authService.login(data);
       if (response.tokens.accessToken) {
-        localStorage.setItem('accessToken', response.tokens.accessToken);
-        localStorage.setItem('refreshToken', response.tokens.refreshToken);
-        document.cookie = `accessToken=${response.tokens.accessToken}; path=/; max-age=86400`;
+        // Writes localStorage and the middleware cookie together, with the
+        // cookie expiring when the JWT does rather than on a fixed 24h timer.
+        setTokens(response.tokens.accessToken, response.tokens.refreshToken);
       }
+      // Forget any previous account's cached data before routing on this one.
+      session.startSession(response.user);
 
-      const { role, createdAt, lastLoginAt } = response.user;
-      const roleUpper = role?.toUpperCase();
-      const createdAtDate = new Date(createdAt);
-      const now = new Date();
-      
-      // Calculate account age in minutes
-      const minutesSinceCreation = (now.getTime() - createdAtDate.getTime()) / (1000 * 60);
-
-      // Determine if this is essentially the "first login" session
-      // If lastLoginAt is null, it's definitely the first login.
-      // If lastLoginAt is provided, we check if the account was just created (e.g., within the last 30 minutes)
-      const isFirstLogin = !lastLoginAt || minutesSinceCreation < 30;
-
-      // 1. If they have a specialized role already (Handyman or Shopper), always take them to their dashboard
-      if (roleUpper === 'HANDYMAN') {
-        router.push('/handymen');
-        return;
-      } 
-      
-      if (roleUpper === 'PERSONAL_SHOPPER' || roleUpper === 'SHOPPER') {
-        router.push('/personal-shopper');
-        return;
-      }
-
-      // 2. For CUSTOMER role (which is usually the default for new signups):
-      // - If it's their first login, take them to onboarding so they can pick their role.
-      // - If they have logged in before, assume they've already made their choice or are happy as a customer.
-      if (roleUpper === 'CUSTOMER') {
-        if (isFirstLogin) {
-          router.push('/onboarding');
-        } else {
-          router.push('/customer');
-        }
-        return;
-      }
-
-      // 3. Fallback for any other cases
-      router.push('/onboarding');
-
-
-
-
+      // An onboarded user goes straight to their dashboard; the role picker is
+      // only for an account that has never chosen one. See lib/onboarding.ts.
+      router.push(destinationAfterLogin(response.user));
 
     } catch (err) {
       if (err instanceof ApiError) {
@@ -97,12 +64,15 @@ export default function LoginPage() {
     }
   };
 
+  // A full-page redirect, not a fetch: the API hands off to Google and comes
+  // back to /auth/oauth-callback with the tokens.
   const handleGoogleSignIn = () => {
+    window.location.assign(authService.googleSignInUrl());
   };
 
   return (
-    <div className="mt-8 space-y-5">
-      <h1 className="mb-8 text-[25px] font-bold text-strong">Welcome back!</h1>
+    <div className="mt-6 space-y-4">
+      <h1 className="mb-6 text-xl font-bold text-strong sm:text-2xl">Welcome back!</h1>
 
       <GoogleSignIn
         mode="signin"
@@ -142,7 +112,7 @@ export default function LoginPage() {
           {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
         </div>
 
-        <div className="mb-8 space-y-2">
+        <div className="space-y-2">
           <div className="mb-2 flex items-center justify-between">
             <Label htmlFor="password" className="text-strong text-sm">
               Password
@@ -184,7 +154,7 @@ export default function LoginPage() {
         </Link>
       </form>
 
-      <p className="text-sm text-strong md:mb-12">
+      <p className="text-sm text-strong">
         Don&apos;t have an account?{' '}
         <Link href="/register" className="text-primary font-medium hover:underline">
           Sign up

@@ -1,5 +1,5 @@
 import { apiClient } from './api-client';
-import { ApiSuccessResponse, UserRole } from '@/types/auth';
+import { ApiSuccessResponse, User, UserRole } from '@/types/auth';
 
 export { UserRole };
 
@@ -29,6 +29,28 @@ export const userService = {
       { role },
       { auth: true }
     );
+    return response.data;
+  },
+
+  /**
+   * Get the currently authenticated user.
+   * GET /api/v1/users/me
+   */
+  async getMe(): Promise<User> {
+    const response = await apiClient.get<ApiSuccessResponse<User>>('/users/me', {
+      auth: true,
+    });
+    return response.data;
+  },
+
+  /**
+   * Update the currently authenticated user.
+   * PATCH /api/v1/users/me
+   */
+  async updateMe(data: Partial<Pick<User, 'username' | 'phone' | 'avatar'>>): Promise<User> {
+    const response = await apiClient.patch<ApiSuccessResponse<User>>('/users/me', data, {
+      auth: true,
+    });
     return response.data;
   },
 };

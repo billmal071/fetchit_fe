@@ -39,7 +39,7 @@ export function Sidebar() {
   // Design node 2965:799 draws the rail's glyphs at 48px; the mobile bar keeps
   // them at 24px. `active` only changes the home icon's shape (it fills), every
   // other icon just inherits the brand colour.
-  const iconClass = 'h-6 w-6 md:h-12 md:w-12 transition-colors';
+  const iconClass = 'h-6 w-6 md:h-7 md:w-7 xl:h-8 xl:w-8 transition-colors';
 
   const mainNavItems: Array<{ id: NavItem; icon: React.ReactNode; label: string }> = [
     {
@@ -79,21 +79,28 @@ export function Sidebar() {
   return (
     <>
       {/* Desktop sidebar */}
-      {/* 105px rail: logo at 45px from the top, the icon stack 125px below it
-          with 60px gaps, settings pinned 120px off the bottom (node 2965:799). */}
-      <aside className="hidden md:flex w-[105px] border-r border-hairline bg-surface flex-col items-center pt-[45px] shrink-0 h-screen sticky top-0 z-40">
+      {/* The design's rail is drawn at a fixed 105px with 48px glyphs and 60px
+          gaps. Those overshoot on ordinary laptop widths, so the rail steps up
+          with the viewport instead of jumping straight to the mock's size. */}
+      <aside className="sticky top-0 z-40 hidden h-screen w-20 shrink-0 flex-col items-center border-r border-hairline bg-surface pt-6 md:flex xl:w-[105px] xl:pt-10">
         {/* Logo */}
         <div className="shrink-0">
-          <Image src="/purple-logo.svg" alt="Logo" width={60} height={60} />
+          <Image
+            src="/purple-logo.svg"
+            alt="Logo"
+            width={60}
+            height={60}
+            className="h-9 w-9 xl:h-12 xl:w-12"
+          />
         </div>
 
         {/* Main nav */}
-        <div className="flex flex-col gap-[60px] mt-[125px]">
+        <div className="mt-10 flex w-full flex-col gap-8 xl:mt-16 xl:gap-12">
           {mainNavItems.map((item) => (
             <div
               key={item.id}
               onClick={() => handleNav(item.id)}
-              className="relative group cursor-pointer"
+              className="group relative w-full cursor-pointer"
             >
               <div
                 className={cn(
@@ -105,7 +112,7 @@ export function Sidebar() {
               >
                 {item.icon}
               </div>
-              <span className="pointer-events-none absolute left-16 top-1/2 -translate-y-[40%] translate-x-0 whitespace-nowrap rounded-md bg-brand px-4 py-2 text-base text-white opacity-0 shadow-lg transition-all duration-200 group-hover:opacity-100 group-hover:translate-x-1">
+              <span className="pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-[40%] translate-x-0 whitespace-nowrap rounded-md bg-brand px-3 py-1.5 text-xs text-white opacity-0 shadow-lg transition-all duration-200 group-hover:opacity-100 group-hover:translate-x-1">
                 {item.label}
               </span>
             </div>
@@ -115,12 +122,12 @@ export function Sidebar() {
         <div className="flex-1" />
 
         {/* Bottom nav */}
-        <div className="flex flex-col gap-2 mb-[120px]">
+        <div className="mb-12 flex w-full flex-col gap-2 xl:mb-20">
           {bottomNavItems.map((item) => (
             <div
               key={item.id}
               onClick={() => handleNav(item.id)}
-              className="relative group cursor-pointer"
+              className="group relative w-full cursor-pointer"
             >
               <div
                 className={cn(
@@ -132,7 +139,7 @@ export function Sidebar() {
               >
                 {item.icon}
               </div>
-              <span className="pointer-events-none absolute left-16 top-1/2 -translate-y-[40%] translate-x-0 whitespace-nowrap rounded-md bg-brand px-4 py-2 text-base text-white opacity-0 shadow-lg transition-all duration-200 group-hover:opacity-100 group-hover:translate-x-1">
+              <span className="pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-[40%] translate-x-0 whitespace-nowrap rounded-md bg-brand px-3 py-1.5 text-xs text-white opacity-0 shadow-lg transition-all duration-200 group-hover:opacity-100 group-hover:translate-x-1">
                 {item.label}
               </span>
             </div>

@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import GoogleSignIn from './google_signin';
 import { registerSchema, type RegisterFormData } from '@/lib/validations/auth';
 import { authService } from '@/lib/auth';
+import { setTokens } from '@/lib/api-client';
 import { ApiError } from '@/lib/api-client';
 import { checkPasswordRequirements, getPasswordStrength } from '@/lib/utils/password-strength';
 import { normalizePhoneNumber } from '@/lib/utils/phone';
@@ -49,8 +50,7 @@ export default function SignUpPage() {
       };
       const response = await authService.register(normalizedData);
       if (response.tokens.accessToken) {
-        localStorage.setItem('accessToken', response.tokens.accessToken);
-        localStorage.setItem('refreshToken', response.tokens.refreshToken);
+        setTokens(response.tokens.accessToken, response.tokens.refreshToken);
       }
       router.push(`/email_verification?type=signup&email=${encodeURIComponent(data.email)}`);
     } catch (err) {
@@ -64,7 +64,10 @@ export default function SignUpPage() {
     }
   };
 
+  // A full-page redirect, not a fetch: the API hands off to Google and comes
+  // back to /auth/oauth-callback with the tokens.
   const handleGoogleSignIn = () => {
+    window.location.assign(authService.googleSignInUrl());
   };
 
   const getStrengthColor = () => {
@@ -78,7 +81,7 @@ export default function SignUpPage() {
       <h1 className="text-card-foreground text-xl font-semibold">Create Account</h1>
 
       <GoogleSignIn
-        mode="signin"
+        mode="signup"
         disabled={isLoading}
         isLoading={isLoading}
         onClick={handleGoogleSignIn}
@@ -226,7 +229,7 @@ export default function SignUpPage() {
         </Button>
       </form>
 
-      <p className="text-sm text-strong md:mb-12">
+      <p className="text-sm text-strong md:mb-6">
         Already have an account?{' '}
         <Link href="/login" className="text-accent-yellow font-medium hover:underline">
           Sign in

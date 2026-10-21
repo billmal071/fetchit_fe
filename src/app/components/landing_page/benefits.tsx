@@ -109,14 +109,14 @@ export default function Benefits() {
       ref={sectionRef}
       // Height is driven by content up to lg rather than a fixed 1044px, so the
       // yellow band grows with the cards when they wrap on tablet.
-      className="mt-20 w-full bg-[url('/mobile_bg.png')] bg-cover bg-center px-4 py-16 md:mt-24 lg:mt-30 lg:h-[650px] lg:bg-[url('/desktop_bg.png')] lg:bg-contain"
+      className="mt-16 w-full bg-[url('/mobile_bg.png')] bg-cover bg-center px-4 py-12 md:mt-20 lg:bg-[url('/desktop_bg.png')] lg:bg-cover lg:py-16"
     >
       {/* Title */}
       <h2
         ref={titleRef}
         // The section sits on the yellow torn-paper band in both themes, so this
         // heading keeps a fixed dark ink rather than following the text ramp.
-        className="text-accent-yellow-foreground mb-10 text-center text-[17.92px] font-medium opacity-0 md:text-[32px]"
+        className="text-accent-yellow-foreground mb-8 text-center text-base font-medium opacity-0 md:text-xl xl:text-2xl"
       >
         Exclusive Benefits of Using Fetchit
       </h2>
@@ -126,7 +126,7 @@ export default function Benefits() {
         ref={cardsRef}
         // flex-wrap: the cards are a fixed 280px each, so three in a row overflow
         // a tablet viewport. They wrap to 2 + 1 until there's room for all three.
-        className="mx-auto flex max-w-screen-2xl flex-col flex-wrap items-center justify-center gap-[12.6px] md:flex-row lg:gap-[18px]"
+        className="mx-auto flex max-w-screen-2xl flex-col flex-wrap items-center justify-center gap-4 md:flex-row lg:gap-5"
       >
         {benefits.map((item, index) => (
           <BenefitCard

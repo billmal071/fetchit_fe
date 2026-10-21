@@ -47,15 +47,15 @@ export function TestimonialsGrid() {
   // mobile, 40px from lg — it used to be a 120px chasm.
   return (
     <div
-      className="mt-20 flex w-full flex-col items-center justify-center px-6 md:mt-24 lg:mt-[100px] lg:pb-10"
+      className="mt-16 flex w-full flex-col items-center justify-center px-6 md:mt-20 lg:pb-10"
       id="testimonials"
     >
-      <h2 className="text-strong mb-[20.04px] text-center text-[22.4px] font-medium lg:mb-10 lg:text-[32px]">
+      <h2 className="text-strong mb-5 text-center text-xl font-medium lg:mb-8 lg:text-2xl xl:text-[28px]">
         Testimonials - Meet Our Experts
       </h2>
       {/* The tile artwork is near-white, so it only shows in light mode —
           in dark it would read as a big white slab behind the cards. */}
-      <div className="flex w-full justify-center bg-contain bg-center py-4 lg:h-[1500px] lg:bg-[url('/Testimonial_bg.png')] lg:py-16 lg:dark:bg-none">
+      <div className="flex w-full justify-center bg-contain bg-center py-4 lg:bg-[url('/Testimonial_bg.png')] lg:bg-cover lg:py-12 lg:dark:bg-none">
         <div
           ref={gridRef}
           className="testimonials-grid mx-auto flex w-full max-w-6xl flex-col gap-2 md:grid md:gap-3"

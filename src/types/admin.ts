@@ -1,0 +1,39 @@
+/**
+ * Admin side of handyman verification — the `/admin/handyman-verification`
+ * routes in fetchit_be's `AdminVerificationController`.
+ *
+ * The list returns bare profiles with `user`; the review endpoint adds
+ * `documents` and `categories`, where each category arrives wrapped in its
+ * join row (`{ category: {...} }`). `lib/admin.ts` flattens that.
+ */
+import type {
+  DocumentStatus,
+  HandymanDocument,
+  HandymanProfile,
+  PaginationParams,
+  ServiceCategory,
+} from './handyman';
+
+export interface AdminHandymanDocument extends HandymanDocument {
+  reviewedAt?: string | null;
+  reviewedById?: string | null;
+}
+
+export interface AdminHandymanProfile extends Omit<HandymanProfile, 'categories'> {
+  categories?: ServiceCategory[];
+  documents?: AdminHandymanDocument[];
+}
+
+export type PendingHandymenParams = Pick<PaginationParams, 'page' | 'limit'>;
+
+/** PATCH /admin/handyman-verification/:id/reject */
+export interface RejectHandymanPayload {
+  reason: string;
+}
+
+/** PATCH /admin/handyman-verification/:id/documents/:docId/review */
+export interface ReviewDocumentPayload {
+  status: Extract<DocumentStatus, 'APPROVED' | 'REJECTED'>;
+  /** Required by the UI when rejecting; the API stores it for the handyman. */
+  rejectionReason?: string;
+}

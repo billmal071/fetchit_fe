@@ -14,8 +14,8 @@ export function EmptyState({
   message = 'Complete your profile to start getting discovered by customers.',
 }: EmptyStateProps) {
   return (
-    <div className="flex h-full max-h-full min-h-0 w-full flex-col items-center justify-center px-4 py-6 text-center sm:py-10">
-      <div className="flex h-full min-h-0 w-full max-w-[565px] flex-col items-center justify-center gap-6 sm:gap-[35px]">
+    <div className="flex w-full flex-col items-center justify-center px-4 py-6 text-center sm:py-10">
+      <div className="flex w-full max-w-[565px] flex-col items-center justify-center gap-6 sm:gap-8">
         {/* Shrinkable: when the viewport is short the illustration gives up
             height (object-contain keeps the ratio) rather than pushing the
             caption out of view and forcing the page to scroll. */}
@@ -25,10 +25,10 @@ export function EmptyState({
           width={209}
           height={166}
           unoptimized
-          className="h-auto max-h-full min-h-0 w-[160px] max-w-full shrink object-contain sm:w-[209px]"
+          className="h-auto w-[140px] max-w-full object-contain sm:w-[180px]"
           priority
         />
-        <p className="font-heading shrink-0 text-base leading-normal font-medium text-strong sm:text-[20px]">
+        <p className="font-heading text-sm leading-normal font-medium text-strong sm:text-base">
           {message}
         </p>
       </div>

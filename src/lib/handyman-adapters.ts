@@ -1,0 +1,138 @@
+import type { Request as UiRequest } from '@/types/dashboard';
+import type {
+  DashboardView,
+  HandymanDashboard,
+  ServiceRequest,
+  ServiceRequestStatus,
+  VerificationStatus,
+} from '@/types/handyman';
+
+/** Statuses that mean "already mine and in flight". */
+const ONGOING_STATUSES = new Set(['ASSIGNED', 'ACCEPTED', 'IN_PROGRESS']);
+const COMPLETED_STATUSES = new Set(['COMPLETED', 'CLOSED']);
+
+/**
+ * Collapses the backend's status vocabulary onto the three tabs the design
+ * uses. Anything unrecognised falls through to 'new' so an unexpected status
+ * still renders instead of vanishing from every tab.
+ */
+export function toUiStatus(status: ServiceRequestStatus): UiRequest['status'] {
+  const normalised = String(status ?? '').toUpperCase();
+  if (COMPLETED_STATUSES.has(normalised)) return 'completed';
+  if (ONGOING_STATUSES.has(normalised)) return 'ongoing';
+  return 'new';
+}
+
+function displayName(request: ServiceRequest): string {
+  const customer = request.customer;
+  return customer?.username?.trim() || 'Customer';
+}
+
+/**
+ * Maps an API service request onto the `Request` shape the dashboard cards
+ * render. The Swagger DTO only guarantees id/customerId/title/description/
+ * status, so everything else is defensively defaulted.
+ */
+export function toUiRequest(request: ServiceRequest): UiRequest {
+  return {
+    id: request.id,
+    user: {
+      id: request.customer?.id ?? request.customerId,
+      name: displayName(request),
+      avatar: request.customer?.avatar ?? '',
+      // The card labels this "Service requested:", so the category is the
+      // right value here — not the customer's own role.
+      role: request.category?.name ?? request.title ?? 'Service',
+      location: request.location ?? '',
+      distance: request.distance,
+      isOnline: false,
+    },
+    jobDescription: request.description ?? request.title ?? '',
+    estimatedBudget: {
+      min: toNumber(request.budgetMin) ?? 0,
+      max: toNumber(request.budgetMax) ?? 0,
+    },
+    images: request.images ?? request.attachments ?? [],
+    status: toUiStatus(request.status),
+    createdAt: request.createdAt ? new Date(request.createdAt) : new Date(),
+  };
+}
+
+export function toUiRequests(requests: ServiceRequest[] | undefined): UiRequest[] {
+  return (requests ?? []).map(toUiRequest);
+}
+
+/**
+ * Prisma serialises `Decimal` columns (hourlyRate, budgetMin/Max, proposedRate)
+ * as strings such as "5000.00", so money fields arrive as text. Coerce them
+ * before doing arithmetic, formatting or validating them as numbers.
+ */
+export function toNumber(value: unknown): number | undefined {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+  return undefined;
+}
+
+/** First numeric value in the list, else 0 — the dashboard keys are unspecced. */
+function firstNumber(...values: unknown[]): number {
+  for (const value of values) {
+    const parsed = toNumber(value);
+    if (parsed !== undefined) return parsed;
+  }
+  return 0;
+}
+
+/**
+ * Flattens GET /handyman/dashboard into an always-defined view. The endpoint
+ * documents no 200 schema, so stats are read from both the top level and a
+ * nested `stats` object and every key has a fallback.
+ */
+export function selectDashboard(dashboard: HandymanDashboard | undefined): DashboardView {
+  const stats = dashboard?.stats ?? dashboard ?? {};
+
+  return {
+    activeJobs: firstNumber(stats.ongoingCount, stats.activeJobs),
+    jobsCompleted: firstNumber(stats.completedCount, stats.jobsCompleted, stats.completedJobs),
+    earnings: firstNumber(stats.totalEarnings, stats.earnings),
+    rating: firstNumber(stats.rating, stats.averageRating),
+    verificationStatus:
+      dashboard?.verificationStatus ?? dashboard?.profile?.verificationStatus ?? 'UNVERIFIED',
+    newRequests:
+      dashboard?.newRequests ?? dashboard?.recentRequests ?? dashboard?.serviceRequests ?? [],
+    profile: dashboard?.profile,
+  };
+}
+
+/** Banner state derived from the profile's verification status. */
+export type BannerStatus = 'unverified' | 'pending' | 'verified';
+
+export function toBannerStatus(status: VerificationStatus | undefined): BannerStatus {
+  switch (status) {
+    case 'VERIFIED':
+      return 'verified';
+    case 'DOCUMENTS_SUBMITTED':
+      // The backend's VerificationStatus enum has no PENDING/UNDER_REVIEW
+      // value (prisma/schema.prisma) — DOCUMENTS_SUBMITTED is the only
+      // "awaiting review" state it actually sends.
+      return 'pending';
+    default:
+      return 'unverified';
+  }
+}
+
+const NGN = new Intl.NumberFormat('en-NG', {
+  style: 'currency',
+  currency: 'NGN',
+  maximumFractionDigits: 0,
+});
+
+export function formatEarnings(value: number): string {
+  return NGN.format(value);
+}
+
+export function formatRating(value: number): string {
+  return value > 0 ? value.toFixed(2) : '—';
+}

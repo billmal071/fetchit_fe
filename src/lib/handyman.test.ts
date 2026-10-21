@@ -47,7 +47,7 @@ describe('handymanService.uploadDocument', () => {
     });
 
     const file = new File(['id-bytes'], 'nin.pdf', { type: 'application/pdf' });
-    const result = await handymanService.uploadDocument(file, 'GOVERNMENT_ID');
+    const result = await handymanService.uploadDocument({ file, type: 'GOVERNMENT_ID' });
 
     expect(result).toEqual({ id: 'doc-1', type: 'GOVERNMENT_ID', status: 'PENDING' });
     expect(calls).toHaveLength(1);
@@ -65,10 +65,10 @@ describe('handymanService.uploadDocument', () => {
   it('leaves Content-Type unset so the browser can add the multipart boundary', async () => {
     const calls = captureFetch({ success: true, message: 'ok', data: {} });
 
-    await handymanService.uploadDocument(
-      new File(['selfie'], 'me.png', { type: 'image/png' }),
-      'SELFIE'
-    );
+    await handymanService.uploadDocument({
+      file: new File(['selfie'], 'me.png', { type: 'image/png' }),
+      type: 'SELFIE',
+    });
 
     const headers = calls[0].init.headers as Record<string, string>;
     expect(headers['Content-Type']).toBeUndefined();
