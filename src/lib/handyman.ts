@@ -76,7 +76,7 @@ export const handymanService = {
    * PATCH /api/v1/handyman/profile — partial edit of an existing profile.
    * Use this for ordinary saves; `completeProfile` is the one-time transition.
    */
-  async updateProfile(data: UpdateProfilePayload): Promise<HandymanProfile> {
+  async updateProfile(data: UpdateProfilePayload = {}): Promise<HandymanProfile> {
     const response = await apiClient.patch<ApiSuccessResponse<HandymanProfile>>(
       '/handyman/profile',
       data,

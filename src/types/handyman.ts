@@ -42,14 +42,18 @@ export interface AssignedRequestParams extends PaginationParams {
 /* Profile                                                                     */
 /* -------------------------------------------------------------------------- */
 
-export type VerificationStatus =
-  | 'UNVERIFIED'
-  | 'PROFILE_COMPLETE'
-  | 'DOCUMENTS_SUBMITTED'
-  | 'PENDING'
-  | 'UNDER_REVIEW'
-  | 'VERIFIED'
-  | 'REJECTED';
+// Matches the backend's VerificationStatus enum exactly (prisma/schema.prisma).
+// Exported as a value too: onboarding and the profile page branch on specific
+// statuses at runtime, not just in type positions.
+export const VerificationStatus = {
+  UNVERIFIED: 'UNVERIFIED',
+  PROFILE_COMPLETE: 'PROFILE_COMPLETE',
+  DOCUMENTS_SUBMITTED: 'DOCUMENTS_SUBMITTED',
+  VERIFIED: 'VERIFIED',
+  REJECTED: 'REJECTED',
+} as const;
+
+export type VerificationStatus = (typeof VerificationStatus)[keyof typeof VerificationStatus];
 
 export interface HandymanProfile {
   id: string;
@@ -59,7 +63,11 @@ export interface HandymanProfile {
   location?: string;
   latitude?: number;
   longitude?: number;
-  hourlyRate?: number;
+  /**
+   * Prisma `Decimal`, so the API serialises it as a **string** (`"5000"`),
+   * not a number. Coerce before putting it in a numeric form field.
+   */
+  hourlyRate?: number | string;
   yearsOfExperience?: number;
   categoryIds?: string[];
   categories?: ServiceCategory[];
@@ -107,7 +115,15 @@ export interface ServiceCategory {
 /* Documents                                                                   */
 /* -------------------------------------------------------------------------- */
 
-export type DocumentType = 'GOVERNMENT_ID' | 'SELFIE' | 'PROOF_OF_ADDRESS';
+// Exported as a value too: onboarding deletes/compares by specific types at
+// runtime (e.g. DocumentType.SELFIE), not just in type positions.
+export const DocumentType = {
+  GOVERNMENT_ID: 'GOVERNMENT_ID',
+  SELFIE: 'SELFIE',
+  PROOF_OF_ADDRESS: 'PROOF_OF_ADDRESS',
+} as const;
+
+export type DocumentType = (typeof DocumentType)[keyof typeof DocumentType];
 
 export type DocumentStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
