@@ -114,8 +114,9 @@ export function toBannerStatus(status: VerificationStatus | undefined): BannerSt
     case 'VERIFIED':
       return 'verified';
     case 'DOCUMENTS_SUBMITTED':
-    case 'PENDING':
-    case 'UNDER_REVIEW':
+      // The backend's VerificationStatus enum has no PENDING/UNDER_REVIEW
+      // value (prisma/schema.prisma) — DOCUMENTS_SUBMITTED is the only
+      // "awaiting review" state it actually sends.
       return 'pending';
     default:
       return 'unverified';

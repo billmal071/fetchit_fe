@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
 import { ProfileView } from '@/app/components/dashboard/handymen/profile-view';
-import { selectDashboard } from '@/lib/handyman-adapters';
+import { selectDashboard, toNumber } from '@/lib/handyman-adapters';
 import {
   useCompleteProfile,
   useHandymanDashboard,
@@ -76,7 +76,7 @@ export default function HandymanProfilePage() {
       location: profile.location ?? '',
       latitude: profile.latitude ?? 0,
       longitude: profile.longitude ?? 0,
-      hourlyRate: profile.hourlyRate ?? 0,
+      hourlyRate: toNumber(profile.hourlyRate) ?? 0,
       yearsOfExperience: profile.yearsOfExperience ?? 0,
       categoryIds: profile.categoryIds ?? profile.categories?.map((c) => c.id) ?? [],
     });
