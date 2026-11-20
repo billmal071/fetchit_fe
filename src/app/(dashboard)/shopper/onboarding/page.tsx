@@ -5,7 +5,13 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/app/components/shared/logo';
-import { useSubmitOnboarding } from '@/hooks/use-shopper';
+import {
+  useExtraServices,
+  useShoppingCategories,
+  useShoppingLocations,
+  useSubmitOnboarding,
+} from '@/hooks/use-shopper';
+import { resolveOnboardingReferences } from '@/lib/shopper-onboarding';
 import { useCurrentUser } from '@/hooks/use-user';
 import {
   EMPTY_DRAFT,
@@ -48,6 +54,11 @@ export default function ShopperOnboardingPage() {
   const router = useRouter();
   const { data: user } = useCurrentUser();
   const submitOnboarding = useSubmitOnboarding();
+  // The form stores labels; the API takes ids, so labels are resolved against
+  // the server's lookups when the application is submitted.
+  const categoriesQuery = useShoppingCategories();
+  const locationsQuery = useShoppingLocations();
+  const servicesQuery = useExtraServices();
 
   const [step, setStep] = useState(1);
   const [draft, setDraft] = useState<ShopperOnboardingDraft>(EMPTY_DRAFT);
@@ -96,15 +107,10 @@ export default function ShopperOnboardingPage() {
 
   /* ------------------------------------------------------------- draft edit */
 
-  const set = <K extends keyof ShopperOnboardingDraft>(
-    key: K,
-    value: ShopperOnboardingDraft[K]
-  ) => setDraft((prev) => ({ ...prev, [key]: value }));
+  const set = <K extends keyof ShopperOnboardingDraft>(key: K, value: ShopperOnboardingDraft[K]) =>
+    setDraft((prev) => ({ ...prev, [key]: value }));
 
-  const toggle = (
-    key: 'categories' | 'expertise' | 'locations' | 'workingDays',
-    value: string
-  ) =>
+  const toggle = (key: 'categories' | 'expertise' | 'locations' | 'workingDays', value: string) =>
     setDraft((prev) => {
       const list = prev[key];
       const next = list.includes(value)
@@ -149,7 +155,9 @@ export default function ShopperOnboardingPage() {
 
   /* ------------------------------------------------------------------ submit */
 
-  const buildPayload = (): ShopperOnboardingPayload => ({
+  const buildPayload = (
+    references: Pick<ShopperOnboardingPayload, 'categoryIds' | 'locationIds' | 'serviceIds'>
+  ): ShopperOnboardingPayload => ({
     displayName: fullNameOf(draft),
     bio: draft.bio.trim(),
     phone: draft.phone.trim() || undefined,
@@ -164,14 +172,7 @@ export default function ShopperOnboardingPage() {
             : draft.experience === '5+ years'
               ? 5
               : undefined,
-    // Taxonomy labels stand in until the API exposes id-based lookups.
-    categoryIds: draft.categories,
-    locationIds: draft.market.trim()
-      ? [...draft.locations, draft.market.trim()]
-      : draft.locations,
-    // The shopper opts into the whole catalogue rather than picking services:
-    // the customer requests one and Fetchit prices it.
-    serviceIds: draft.offersExtraServices ? ['ALL'] : undefined,
+    ...references,
     availability:
       draft.workingDays.length > 0
         ? draft.workingDays.map(
@@ -184,6 +185,77 @@ export default function ShopperOnboardingPage() {
           )
         : undefined,
   });
+
+  /**
+   * Categories, locations and services as the API wants them: ids from its own
+   * lookups. Returns null when the shopper has to be told something first.
+   */
+  const resolveReferences = (): Pick<
+    ShopperOnboardingPayload,
+    'categoryIds' | 'locationIds' | 'serviceIds'
+  > | null => {
+    const lookupError = categoriesQuery.error ?? locationsQuery.error ?? servicesQuery.error;
+
+    if (lookupError?.statusCode === 404) {
+      // The API predates the shopper endpoints, so there is nothing to resolve
+      // against. Send the labels as before: the submit below 404s too and takes
+      // the "Saved locally" path.
+      return {
+        categoryIds: draft.categories,
+        locationIds: draft.market.trim()
+          ? [...draft.locations, draft.market.trim()]
+          : draft.locations,
+        serviceIds: draft.offersExtraServices ? ['ALL'] : undefined,
+      };
+    }
+    if (lookupError) {
+      toast.error('Could not load the category and location lists', {
+        description: 'Check your connection and try again.',
+      });
+      void Promise.all([
+        categoriesQuery.refetch(),
+        locationsQuery.refetch(),
+        servicesQuery.refetch(),
+      ]);
+      return null;
+    }
+    if (!categoriesQuery.data || !locationsQuery.data || !servicesQuery.data) {
+      toast.info('Still loading the category and location lists — try again in a moment');
+      return null;
+    }
+
+    const resolved = resolveOnboardingReferences(draft, {
+      categories: categoriesQuery.data,
+      locations: locationsQuery.data,
+      services: servicesQuery.data,
+    });
+
+    if (resolved.categoryIds.length === 0 || resolved.locationIds.length === 0) {
+      const missing = [
+        resolved.categoryIds.length === 0 && 'a shopping category',
+        resolved.locationIds.length === 0 && 'a market or location',
+      ].filter(Boolean);
+      toast.error(`Pick ${missing.join(' and ')} from the lists`, {
+        description: 'Entries typed in by hand can’t be matched yet.',
+      });
+      setStep(2);
+      window.scrollTo(0, 0);
+      return null;
+    }
+
+    const { categories, locations } = resolved.unmatched;
+    if (categories.length > 0 || locations.length > 0) {
+      toast.warning('Some entries weren’t saved', {
+        description: `Not on Fetchit’s lists yet: ${[...categories, ...locations].join(', ')}.`,
+      });
+    }
+
+    return {
+      categoryIds: resolved.categoryIds,
+      locationIds: resolved.locationIds,
+      serviceIds: resolved.serviceIds,
+    };
+  };
 
   const handleSubmit = () => {
     const outstanding = incompleteSteps(draft);
@@ -199,7 +271,12 @@ export default function ShopperOnboardingPage() {
       return;
     }
 
-    submitOnboarding.mutate(buildPayload(), {
+    const references = resolveReferences();
+    if (!references) {
+      return;
+    }
+
+    submitOnboarding.mutate(buildPayload(references), {
       onSuccess: () => {
         setStatus('Submitted');
         setStep(TOTAL_STEPS);
@@ -255,8 +332,8 @@ export default function ShopperOnboardingPage() {
   const outstanding = missingFor(step, draft);
 
   return (
-    <div className="flex min-h-screen flex-col bg-surface">
-      <header className="flex w-full items-center justify-between border-b border-hairline bg-surface px-6 py-4">
+    <div className="bg-surface flex min-h-screen flex-col">
+      <header className="border-hairline bg-surface flex w-full items-center justify-between border-b px-6 py-4">
         <div className="flex items-center gap-2">
           <Logo className="text-strong h-8 w-8" />
           <span className="text-lg font-bold tracking-tight">Fetchit</span>
@@ -265,7 +342,7 @@ export default function ShopperOnboardingPage() {
           <Button
             variant="outline"
             onClick={handleSkip}
-            className="rounded-full border-brand/20 bg-brand/10 px-6 text-brand hover:bg-brand/15"
+            className="border-brand/20 bg-brand/10 text-brand hover:bg-brand/15 rounded-full px-6"
           >
             Skip
           </Button>
@@ -294,16 +371,16 @@ export default function ShopperOnboardingPage() {
         </nav>
 
         <div className="mb-8">
-          <h1 className="mb-2 text-2xl font-bold text-strong">
+          <h1 className="text-strong mb-2 text-2xl font-bold">
             Step {step} - {meta.title}
           </h1>
-          <p className="text-sm text-subtle">{meta.subtitle}</p>
+          <p className="text-subtle text-sm">{meta.subtitle}</p>
 
           {/* A hint, not a gate: you can still continue. */}
           {outstanding.length > 0 && (
-            <p className="mt-3 rounded-md bg-accent-yellow-soft px-3 py-2 text-xs font-medium text-accent-yellow-foreground">
-              Still needed before you can submit: {outstanding.join(', ')}. You can come
-              back to this later.
+            <p className="bg-accent-yellow-soft text-accent-yellow-foreground mt-3 rounded-md px-3 py-2 text-xs font-medium">
+              Still needed before you can submit: {outstanding.join(', ')}. You can come back to
+              this later.
             </p>
           )}
         </div>
@@ -349,7 +426,7 @@ export default function ShopperOnboardingPage() {
           {isSubmitted && <StepSubmitted onGoToDashboard={() => router.push('/shopper')} />}
 
           {!isSubmitted && (
-            <div className="flex items-center justify-between gap-4 border-t border-hairline pt-6">
+            <div className="border-hairline flex items-center justify-between gap-4 border-t pt-6">
               {step > 1 ? (
                 <Button type="button" variant="ghost" onClick={goBack}>
                   Back
@@ -360,7 +437,7 @@ export default function ShopperOnboardingPage() {
               <Button
                 type="submit"
                 disabled={submitOnboarding.isPending}
-                className="bg-brand px-8 hover:bg-brand-hover"
+                className="bg-brand hover:bg-brand-hover px-8"
               >
                 {step === 1 && !user
                   ? 'Create Account & Continue'
