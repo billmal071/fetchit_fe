@@ -19,6 +19,8 @@ interface ReasonDialogProps {
   description: string;
   confirmLabel: string;
   placeholder?: string;
+  /** Longest reason the API accepts; the textarea stops there. */
+  maxLength?: number;
   /** Resolves when the request succeeds; the dialog closes then, and stays open on failure. */
   onConfirm: (reason: string) => Promise<unknown>;
 }
@@ -33,6 +35,7 @@ export function ReasonDialog({
   description,
   confirmLabel,
   placeholder = 'Explain what needs to change…',
+  maxLength,
   onConfirm,
 }: ReasonDialogProps) {
   const [open, setOpen] = useState(false);
@@ -67,6 +70,7 @@ export function ReasonDialog({
           onChange={(event) => setReason(event.target.value)}
           placeholder={placeholder}
           rows={4}
+          maxLength={maxLength}
           aria-label="Reason"
           className="border-input bg-background placeholder:text-muted-foreground focus-visible:ring-ring flex min-h-[100px] w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
         />
