@@ -332,8 +332,8 @@ export default function ShopperOnboardingPage() {
   const outstanding = missingFor(step, draft);
 
   return (
-    <div className="bg-surface flex min-h-screen flex-col">
-      <header className="border-hairline bg-surface flex w-full items-center justify-between border-b px-6 py-4">
+    <div className="flex min-h-screen flex-col bg-surface">
+      <header className="flex w-full items-center justify-between border-b border-hairline bg-surface px-6 py-4">
         <div className="flex items-center gap-2">
           <Logo className="text-strong h-8 w-8" />
           <span className="text-lg font-bold tracking-tight">Fetchit</span>
@@ -342,7 +342,7 @@ export default function ShopperOnboardingPage() {
           <Button
             variant="outline"
             onClick={handleSkip}
-            className="border-brand/20 bg-brand/10 text-brand hover:bg-brand/15 rounded-full px-6"
+            className="rounded-full border-brand/20 bg-brand/10 px-6 text-brand hover:bg-brand/15"
           >
             Skip
           </Button>
@@ -371,16 +371,16 @@ export default function ShopperOnboardingPage() {
         </nav>
 
         <div className="mb-8">
-          <h1 className="text-strong mb-2 text-2xl font-bold">
+          <h1 className="mb-2 text-2xl font-bold text-strong">
             Step {step} - {meta.title}
           </h1>
-          <p className="text-subtle text-sm">{meta.subtitle}</p>
+          <p className="text-sm text-subtle">{meta.subtitle}</p>
 
           {/* A hint, not a gate: you can still continue. */}
           {outstanding.length > 0 && (
-            <p className="bg-accent-yellow-soft text-accent-yellow-foreground mt-3 rounded-md px-3 py-2 text-xs font-medium">
-              Still needed before you can submit: {outstanding.join(', ')}. You can come back to
-              this later.
+            <p className="mt-3 rounded-md bg-accent-yellow-soft px-3 py-2 text-xs font-medium text-accent-yellow-foreground">
+              Still needed before you can submit: {outstanding.join(', ')}. You can come
+              back to this later.
             </p>
           )}
         </div>
@@ -426,7 +426,7 @@ export default function ShopperOnboardingPage() {
           {isSubmitted && <StepSubmitted onGoToDashboard={() => router.push('/shopper')} />}
 
           {!isSubmitted && (
-            <div className="border-hairline flex items-center justify-between gap-4 border-t pt-6">
+            <div className="flex items-center justify-between gap-4 border-t border-hairline pt-6">
               {step > 1 ? (
                 <Button type="button" variant="ghost" onClick={goBack}>
                   Back
@@ -437,7 +437,7 @@ export default function ShopperOnboardingPage() {
               <Button
                 type="submit"
                 disabled={submitOnboarding.isPending}
-                className="bg-brand hover:bg-brand-hover px-8"
+                className="bg-brand px-8 hover:bg-brand-hover"
               >
                 {step === 1 && !user
                   ? 'Create Account & Continue'
