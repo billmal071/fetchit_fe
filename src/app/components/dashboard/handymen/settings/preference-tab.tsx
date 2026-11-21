@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useTheme } from 'next-themes';
 import { ToggleSwitch } from '@/app/components/shared/toggle-switch';
+import { PushNotificationsToggle } from '@/app/components/dashboard/shell/push-notifications-toggle';
 import { SettingsCard } from './settings-card';
 
 export function PreferenceTab() {
@@ -15,6 +16,7 @@ export function PreferenceTab() {
   const isDark = mounted && resolvedTheme === 'dark';
 
   return (
+    <>
     <SettingsCard title="Theme Mode" radius="lg">
       <div className="flex w-full items-center gap-4 py-1">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -32,5 +34,9 @@ export function PreferenceTab() {
         />
       </div>
     </SettingsCard>
+    <SettingsCard title="Notifications" radius="lg">
+      <PushNotificationsToggle />
+    </SettingsCard>
+    </>
   );
 }

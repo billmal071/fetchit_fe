@@ -1,0 +1,168 @@
+import {
+  urlBase64ToUint8Array,
+  isPushSupported,
+  subscriptionToBody,
+  pushService,
+  teardownPushSubscription,
+} from './push';
+
+const originalFetch = global.fetch;
+
+const buf = (...bytes: number[]) => new Uint8Array(bytes).buffer;
+
+describe('lib/push helpers', () => {
+  it('decodes base64url (with - and _, no padding)', () => {
+    // "+/8=" in standard base64 -> bytes 0xfb 0xff
+    expect(Array.from(urlBase64ToUint8Array('-_8'))).toEqual([0xfb, 0xff]);
+    expect(Array.from(urlBase64ToUint8Array('AQID'))).toEqual([1, 2, 3]);
+    expect(Array.from(urlBase64ToUint8Array('AQI'))).toEqual([1, 2]);
+  });
+
+  describe('isPushSupported', () => {
+    afterEach(() => {
+      delete (navigator as unknown as Record<string, unknown>).serviceWorker;
+      delete (window as unknown as Record<string, unknown>).PushManager;
+      delete (window as unknown as Record<string, unknown>).Notification;
+    });
+
+    it('is false when any API is missing', () => {
+      expect(isPushSupported()).toBe(false);
+      Object.defineProperty(navigator, 'serviceWorker', { value: {}, configurable: true });
+      (window as unknown as Record<string, unknown>).PushManager = class {};
+      expect(isPushSupported()).toBe(false);
+    });
+
+    it('is true when all three exist', () => {
+      Object.defineProperty(navigator, 'serviceWorker', { value: {}, configurable: true });
+      (window as unknown as Record<string, unknown>).PushManager = class {};
+      (window as unknown as Record<string, unknown>).Notification = class {};
+      expect(isPushSupported()).toBe(true);
+    });
+  });
+
+  describe('subscriptionToBody', () => {
+    const sub = (keys: Record<string, ArrayBuffer | null>) => ({
+      endpoint: 'https://push.example/abc',
+      getKey: (name: string) => keys[name] ?? null,
+    });
+
+    it('maps endpoint and base64url keys', () => {
+      const body = subscriptionToBody(
+        sub({ p256dh: buf(0xfb, 0xff), auth: buf(1, 2, 3) }) as never,
+        'UA/1'
+      );
+      expect(body).toEqual({
+        endpoint: 'https://push.example/abc',
+        keys: { p256dh: '-_8', auth: 'AQID' },
+        userAgent: 'UA/1',
+      });
+    });
+
+    it('omits userAgent when not given and throws without keys', () => {
+      expect(subscriptionToBody(sub({ p256dh: buf(1), auth: buf(2) }) as never)).not.toHaveProperty(
+        'userAgent'
+      );
+      expect(() => subscriptionToBody(sub({ p256dh: buf(1) }) as never)).toThrow(/keys/);
+    });
+  });
+});
+
+describe('pushService', () => {
+  let last: { url: string; init: RequestInit | undefined };
+
+  beforeEach(() => {
+    localStorage.setItem('accessToken', 'tok');
+    last = { url: '', init: undefined };
+    global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      last = { url: String(input), init };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          message: 'ok',
+          data: { enabled: true, publicKey: 'KEY' },
+        }),
+      } as Response;
+    }) as unknown as typeof fetch;
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  it('GETs /push/config and unwraps data', async () => {
+    await expect(pushService.getConfig()).resolves.toEqual({ enabled: true, publicKey: 'KEY' });
+    expect(last.url).toMatch(/\/push\/config$/);
+    expect(last.init?.method).toBe('GET');
+  });
+
+  it('POSTs the subscription body', async () => {
+    const body = { endpoint: 'e', keys: { p256dh: 'a', auth: 'b' }, userAgent: 'ua' };
+    await pushService.subscribe(body);
+    expect(last.url).toMatch(/\/push\/subscriptions$/);
+    expect(last.init?.method).toBe('POST');
+    expect(JSON.parse(last.init?.body as string)).toEqual(body);
+    expect((last.init?.headers as Record<string, string>).Authorization).toBe('Bearer tok');
+  });
+
+  it('DELETEs with the endpoint in the body', async () => {
+    await pushService.unsubscribe('https://push.example/abc');
+    expect(last.url).toMatch(/\/push\/subscriptions$/);
+    expect(last.init?.method).toBe('DELETE');
+    expect(JSON.parse(last.init?.body as string)).toEqual({ endpoint: 'https://push.example/abc' });
+  });
+});
+
+describe('teardownPushSubscription', () => {
+  const originalFetch2 = global.fetch;
+  afterEach(() => {
+    global.fetch = originalFetch2;
+    delete (navigator as unknown as Record<string, unknown>).serviceWorker;
+    delete (window as unknown as Record<string, unknown>).PushManager;
+    delete (window as unknown as Record<string, unknown>).Notification;
+  });
+
+  function setup(deleteOk: boolean) {
+    const unsubscribe = jest.fn().mockResolvedValue(true);
+    const sub = { endpoint: 'https://push/e1', unsubscribe };
+    Object.defineProperty(navigator, 'serviceWorker', {
+      value: {
+        getRegistration: jest
+          .fn()
+          .mockResolvedValue({ pushManager: { getSubscription: async () => sub } }),
+      },
+      configurable: true,
+    });
+    (window as unknown as Record<string, unknown>).PushManager = class {};
+    (window as unknown as Record<string, unknown>).Notification = class {};
+    const fetchMock = jest.fn(async () => ({
+      ok: deleteOk,
+      status: deleteOk ? 200 : 500,
+      json: async () => ({ success: deleteOk, message: 'x' }),
+    }));
+    global.fetch = fetchMock as unknown as typeof fetch;
+    return { unsubscribe, fetchMock };
+  }
+
+  it('DELETEs the endpoint then unsubscribes in the browser', async () => {
+    localStorage.setItem('accessToken', 'tok');
+    const { unsubscribe, fetchMock } = setup(true);
+    await teardownPushSubscription();
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(String(url)).toMatch(/\/push\/subscriptions$/);
+    expect(init.method).toBe('DELETE');
+    expect(JSON.parse(String(init.body))).toEqual({ endpoint: 'https://push/e1' });
+    expect(unsubscribe).toHaveBeenCalled();
+  });
+
+  it('still unsubscribes and does not throw when the DELETE fails', async () => {
+    const { unsubscribe } = setup(false);
+    await expect(teardownPushSubscription()).resolves.toBeUndefined();
+    expect(unsubscribe).toHaveBeenCalled();
+  });
+
+  it('is a no-op when push is unsupported', async () => {
+    await expect(teardownPushSubscription()).resolves.toBeUndefined();
+  });
+});

@@ -308,6 +308,11 @@ class ApiClient {
   delete<T>(endpoint: string, config?: RequestConfig): Promise<T> {
     return this.request<T>('DELETE', endpoint, undefined, config);
   }
+
+  /** DELETE for endpoints that identify the target in the JSON body. */
+  deleteWithBody<T>(endpoint: string, data: unknown, config?: RequestConfig): Promise<T> {
+    return this.request<T>('DELETE', endpoint, data, config);
+  }
 }
 
 export const apiClient = new ApiClient(env.NEXT_PUBLIC_API_URL);
