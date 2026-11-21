@@ -25,7 +25,6 @@ import type {
   RequestSubstitutionPayload,
   ShopperDashboard,
   ShopperEarnings,
-  ShopperNotification,
   ShopperOffer,
   ShopperOrder,
   ShopperOrderEvent,
@@ -48,7 +47,6 @@ export const shopperKeys = {
   categories: () => [...shopperKeys.all, 'categories'] as const,
   locations: () => [...shopperKeys.all, 'locations'] as const,
   services: () => [...shopperKeys.all, 'services'] as const,
-  notifications: () => [...shopperKeys.all, 'notifications'] as const,
   requests: () => [...shopperKeys.all, 'requests'] as const,
   requestList: (params: RequestFeedParams) => [...shopperKeys.requests(), params] as const,
   request: (id: string) => [...shopperKeys.requests(), id] as const,
@@ -111,14 +109,6 @@ export function useExtraServices(options?: QueryOpts<ExtraService[]>) {
     queryKey: shopperKeys.services(),
     queryFn: () => shopperService.getServices(),
     staleTime: 30 * 60 * 1000,
-    ...options,
-  });
-}
-
-export function useShopperNotifications(options?: QueryOpts<ShopperNotification[]>) {
-  return useQuery<ShopperNotification[], ApiError>({
-    queryKey: shopperKeys.notifications(),
-    queryFn: () => shopperService.getNotifications(),
     ...options,
   });
 }
@@ -429,16 +419,6 @@ export function useRequestAdvance() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: shopperKeys.advanceEligibility() });
       queryClient.invalidateQueries({ queryKey: shopperKeys.walletTransactions() });
-    },
-  });
-}
-
-export function useMarkNotificationRead() {
-  const queryClient = useQueryClient();
-  return useMutation<void, ApiError, string>({
-    mutationFn: (id) => shopperService.markNotificationRead(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: shopperKeys.notifications() });
     },
   });
 }

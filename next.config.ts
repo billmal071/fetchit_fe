@@ -11,6 +11,18 @@ const nextConfig: NextConfig = {
   // own/fix app source here, so skip the blocking type-check to let CI produce
   // the standalone bundle (equivalent to the current manual deploy).
   typescript: { ignoreBuildErrors: true },
+  async headers() {
+    return [
+      {
+        // The worker must always be revalidated so updates reach users promptly.
+        source: '/sw.js',
+        headers: [
+          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+          { key: 'Service-Worker-Allowed', value: '/' },
+        ],
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {
