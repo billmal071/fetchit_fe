@@ -1,4 +1,5 @@
 import { env } from '@/config/env';
+import { endPushSession } from '@/lib/push-session';
 import type {
   ApiErrorResponse,
   ApiSuccessResponse,
@@ -111,6 +112,9 @@ export const clearTokens = (): void => {
   // Drop the cookie too, so the middleware bounces to /login instead of
   // rendering a dashboard that cannot load anything.
   clearCookie();
+  // The browser push subscription belongs to the user whose session just
+  // ended; drop it so the next account on this browser can't receive it.
+  endPushSession();
 };
 
 /**

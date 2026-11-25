@@ -1,5 +1,11 @@
 import { apiClient } from '@/lib/api-client';
 import type { ApiSuccessResponse } from '@/types/auth';
+import { SERVICE_WORKER_URL, clearPushOwner, isPushSupported } from '@/lib/push-session';
+
+export { SERVICE_WORKER_URL, isPushSupported };
+
+/** Backend DTO limit (@MaxLength) for the userAgent field. */
+const MAX_USER_AGENT_LENGTH = 512;
 
 /** GET /push/config */
 export interface PushConfig {
@@ -14,9 +20,6 @@ export interface PushSubscriptionBody {
   userAgent?: string;
 }
 
-/** Path of the service worker served from /public; registered at the site root. */
-export const SERVICE_WORKER_URL = '/sw.js';
-
 /** Decode a base64url VAPID public key into the bytes `pushManager.subscribe` wants. */
 export function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -25,12 +28,6 @@ export function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuf
   const output = new Uint8Array(new ArrayBuffer(raw.length));
   for (let i = 0; i < raw.length; i += 1) output[i] = raw.charCodeAt(i);
   return output;
-}
-
-/** True when the browser can register a worker, push, and show notifications. */
-export function isPushSupported(): boolean {
-  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
-  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
 
 function bufferToBase64Url(buffer: ArrayBuffer | null): string | null {
@@ -53,7 +50,7 @@ export function subscriptionToBody(
   const auth = bufferToBase64Url(subscription.getKey('auth'));
   if (!p256dh || !auth) throw new Error('Push subscription is missing encryption keys');
   const body: PushSubscriptionBody = { endpoint: subscription.endpoint, keys: { p256dh, auth } };
-  if (userAgent) body.userAgent = userAgent;
+  if (userAgent) body.userAgent = userAgent.slice(0, MAX_USER_AGENT_LENGTH);
   return body;
 }
 
@@ -64,6 +61,7 @@ export function subscriptionToBody(
  * blocked by it.
  */
 export async function teardownPushSubscription(timeoutMs = 3000): Promise<void> {
+  clearPushOwner();
   if (!isPushSupported()) return;
   const work = (async () => {
     const registration = await navigator.serviceWorker.getRegistration(SERVICE_WORKER_URL);

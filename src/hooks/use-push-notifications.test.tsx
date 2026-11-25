@@ -1,8 +1,18 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { renderToString } from 'react-dom/server';
+import { hydrateRoot, type Root } from 'react-dom/client';
+import { toast } from 'sonner';
 import { usePushNotifications } from './use-push-notifications';
 import { pushService } from '@/lib/push';
+import { getPushOwner, setPushOwner } from '@/lib/push-session';
+
+const mockUser: { data: { id: string } | undefined; isLoading: boolean } = {
+  data: { id: 'u1' },
+  isLoading: false,
+};
+jest.mock('@/hooks/use-user', () => ({ useCurrentUser: () => mockUser }));
 
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 jest.mock('@/lib/push', () => {
@@ -57,6 +67,9 @@ function setupBrowser(opts: { existing?: ReturnType<typeof makeSub> | null; perm
 describe('usePushNotifications', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    localStorage.clear();
+    mockUser.data = { id: 'u1' };
+    mockUser.isLoading = false;
     svc.subscribe.mockResolvedValue(undefined);
     svc.getConfig.mockResolvedValue({ enabled: true, publicKey: 'AQID' });
   });
@@ -67,6 +80,7 @@ describe('usePushNotifications', () => {
   });
 
   it('re-POSTs an existing subscription once so the server rebinds it', async () => {
+    setPushOwner('u1');
     setupBrowser({ existing: makeSub() });
     const { result, rerender } = renderHook(() => usePushNotifications(), { wrapper });
     await waitFor(() => expect(svc.subscribe).toHaveBeenCalledTimes(1));
@@ -77,6 +91,7 @@ describe('usePushNotifications', () => {
   });
 
   it('swallows rebind errors', async () => {
+    setPushOwner('u1');
     setupBrowser({ existing: makeSub() });
     svc.subscribe.mockRejectedValue(new Error('boom'));
     const { result } = renderHook(() => usePushNotifications(), { wrapper });
@@ -85,6 +100,7 @@ describe('usePushNotifications', () => {
   });
 
   it('does not rebind when permission is not granted', async () => {
+    setPushOwner('u1');
     setupBrowser({ existing: makeSub(), permission: 'default' });
     const { result } = renderHook(() => usePushNotifications(), { wrapper });
     await waitFor(() => expect(result.current.status).toBe('subscribed'));
@@ -99,6 +115,7 @@ describe('usePushNotifications', () => {
     ],
   ])('stays "subscribed" (toggle renders) when %s', async (_n, arrange) => {
     arrange();
+    setPushOwner('u1');
     setupBrowser({ existing: makeSub() });
     const { result } = renderHook(() => usePushNotifications(), { wrapper });
     await waitFor(() => expect(result.current.status).toBe('subscribed'));
@@ -124,6 +141,7 @@ describe('usePushNotifications', () => {
   });
 
   it('enable(): keeps a reused subscription when the POST fails', async () => {
+    setPushOwner('u1');
     const existing = makeSub();
     setupBrowser({ existing });
     svc.getConfig.mockResolvedValue({ enabled: true, publicKey: 'AQID' });
@@ -136,4 +154,90 @@ describe('usePushNotifications', () => {
     });
     expect(existing.unsubscribe).not.toHaveBeenCalled();
   });
+
+  it('never adopts a subscription owned by someone else', async () => {
+    setPushOwner('other');
+    setupBrowser({ existing: makeSub() });
+    const { result } = renderHook(() => usePushNotifications(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
+    expect(svc.subscribe).not.toHaveBeenCalled();
+  });
+
+  it('does not adopt a subscription with no recorded owner', async () => {
+    setupBrowser({ existing: makeSub() });
+    const { result } = renderHook(() => usePushNotifications(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
+    expect(svc.subscribe).not.toHaveBeenCalled();
+  });
+
+  it('enable() records the current user as owner after the POST succeeds', async () => {
+    setupBrowser({ existing: null });
+    const { result } = renderHook(() => usePushNotifications(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
+    await act(async () => {
+      await result.current.enable();
+    });
+    expect(getPushOwner()).toBe('u1');
+    expect(result.current.status).toBe('subscribed');
+  });
+
+  it('enable() does not set the owner when the POST fails', async () => {
+    setupBrowser({ existing: null });
+    const { result } = renderHook(() => usePushNotifications(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
+    svc.subscribe.mockRejectedValue(new Error('nope'));
+    await act(async () => {
+      await result.current.enable();
+    });
+    expect(getPushOwner()).toBeNull();
+  });
+
+  it('enable() does not subscribe when the user is unknown', async () => {
+    mockUser.data = undefined;
+    const { pushManager } = setupBrowser({ existing: null });
+    const { result } = renderHook(() => usePushNotifications(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
+    await act(async () => {
+      await result.current.enable();
+    });
+    expect(pushManager.subscribe).not.toHaveBeenCalled();
+    expect(svc.subscribe).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalled();
+  });
+
+  it('disable() clears the owner', async () => {
+    setPushOwner('u1');
+    setupBrowser({ existing: makeSub() });
+    svc.unsubscribe.mockResolvedValue(undefined);
+    const { result } = renderHook(() => usePushNotifications(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('subscribed'));
+    await act(async () => {
+      await result.current.disable();
+    });
+    expect(getPushOwner()).toBeNull();
+    expect(result.current.status).toBe('unsubscribed');
+  });
+
+  it('hydrates without a mismatch: server renders unsupported, then updates after mount', async () => {
+    setupBrowser({ existing: null });
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    // Server HTML: the server snapshot is always "unsupported".
+    container.innerHTML = renderToString(wrapper({ children: <Probe /> }));
+    expect(container.textContent).toBe('unsupported');
+    let root!: Root;
+    await act(async () => {
+      root = hydrateRoot(container, wrapper({ children: <Probe /> }));
+    });
+    await waitFor(() => expect(container.textContent).toBe('unsubscribed'));
+    expect(errorSpy).not.toHaveBeenCalled();
+    await act(async () => root.unmount());
+    container.remove();
+    errorSpy.mockRestore();
+  });
 });
+
+function Probe() {
+  return <span>{usePushNotifications().status}</span>;
+}

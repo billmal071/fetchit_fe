@@ -1,9 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { getApiErrorMessage, type ApiError } from '@/lib/api-client';
+import { useCurrentUser } from '@/hooks/use-user';
+import { clearPushOwner, getPushOwner, setPushOwner } from '@/lib/push-session';
 import {
   SERVICE_WORKER_URL,
   isPushSupported,
@@ -23,8 +25,15 @@ export type PushStatus =
 
 export const pushKeys = { config: ['push', 'config'] as const };
 
+const subscribeNoop = () => () => undefined;
+
 export function usePushNotifications() {
-  const supported = isPushSupported();
+  // false on the server and during hydration, then the real value: keeps the
+  // first client render identical to the server HTML.
+  const supported = useSyncExternalStore(subscribeNoop, isPushSupported, () => false);
+  const currentUser = useCurrentUser();
+  const userId = currentUser.data?.id;
+  const userPending = currentUser.isLoading;
   const config = useQuery<PushConfig, ApiError>({
     queryKey: pushKeys.config,
     queryFn: () => pushService.getConfig(),
@@ -40,14 +49,15 @@ export function usePushNotifications() {
 
   // Read-only inspection of existing state: never prompts for permission.
   useEffect(() => {
-    if (!supported) return;
+    if (!supported || userPending) return;
     let cancelled = false;
     (async () => {
       try {
         const registration = await navigator.serviceWorker.getRegistration(SERVICE_WORKER_URL);
         const existing = await registration?.pushManager.getSubscription();
         if (cancelled) return;
-        if (existing) setBrowserState('subscribed');
+        // A subscription made by someone else is not this user's.
+        if (existing && userId && getPushOwner() === userId) setBrowserState('subscribed');
         else if (Notification.permission === 'denied') setBrowserState('denied');
         else setBrowserState('unsubscribed');
       } catch {
@@ -58,18 +68,21 @@ export function usePushNotifications() {
     return () => {
       cancelled = true;
     };
-  }, [supported]);
+  }, [supported, userPending, userId]);
 
   // The browser may hold a subscription from a previous session on this
   // device. Re-POST it once per mount so the server rebinds the endpoint to the
   // user who is logged in now. Idempotent server-side; errors are swallowed.
   const canRebind =
     supported &&
+    Boolean(userId) &&
     browserState === 'subscribed' &&
     Boolean(config.data?.enabled && config.data.publicKey);
   useEffect(() => {
     if (!canRebind || rebound.current) return;
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    // Never adopt a subscription someone else made.
+    if (!userId || getPushOwner() !== userId) return;
     rebound.current = true;
     (async () => {
       try {
@@ -81,7 +94,7 @@ export function usePushNotifications() {
         // best effort
       }
     })();
-  }, [canRebind]);
+  }, [canRebind, userId]);
 
   let status: PushStatus;
   if (!supported) status = 'unsupported';
@@ -100,6 +113,10 @@ export function usePushNotifications() {
   const enable = useCallback(async () => {
     const publicKey = config.data?.publicKey;
     if (!isPushSupported() || !config.data?.enabled || !publicKey) return;
+    if (!userId) {
+      toast.error('Could not enable browser notifications.');
+      return;
+    }
     setBusy(true);
     try {
       const permission = await Notification.requestPermission();
@@ -129,6 +146,7 @@ export function usePushNotifications() {
         if (!reused) await subscription.unsubscribe().catch(() => undefined);
         throw error;
       }
+      setPushOwner(userId);
       setBrowserState('subscribed');
       toast.success('Browser notifications enabled');
     } catch (error) {
@@ -136,7 +154,7 @@ export function usePushNotifications() {
     } finally {
       setBusy(false);
     }
-  }, [config.data]);
+  }, [config.data, userId]);
 
   const disable = useCallback(async () => {
     if (!isPushSupported()) return;
@@ -149,6 +167,7 @@ export function usePushNotifications() {
         await pushService.unsubscribe(endpoint);
         await subscription.unsubscribe();
       }
+      clearPushOwner();
       setBrowserState('unsubscribed');
       toast.success('Browser notifications turned off');
     } catch (error) {
