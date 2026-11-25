@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { ThemeToggle } from '@/app/components/shared/theme-toggle';
 import { Logo } from '@/app/components/shared/logo';
 import { useCurrentUser, useSessionCache } from '@/hooks/use-user';
+import { usePushOwnershipGuard } from '@/hooks/use-push-ownership-guard';
 
 interface TopNavProps {
   /** Where the profile menu item navigates. */
@@ -36,6 +37,7 @@ export function TopNav({
   const router = useRouter();
   const { data: user } = useCurrentUser();
   const session = useSessionCache();
+  usePushOwnershipGuard();
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {

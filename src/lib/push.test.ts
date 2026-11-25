@@ -58,6 +58,14 @@ describe('lib/push helpers', () => {
       });
     });
 
+    it('truncates a 600-char userAgent to 512 chars', () => {
+      const body = subscriptionToBody(
+        sub({ p256dh: buf(1), auth: buf(2) }) as never,
+        'x'.repeat(600)
+      );
+      expect(body.userAgent).toHaveLength(512);
+    });
+
     it('omits userAgent when not given and throws without keys', () => {
       expect(subscriptionToBody(sub({ p256dh: buf(1), auth: buf(2) }) as never)).not.toHaveProperty(
         'userAgent'
@@ -144,6 +152,13 @@ describe('teardownPushSubscription', () => {
     global.fetch = fetchMock as unknown as typeof fetch;
     return { unsubscribe, fetchMock };
   }
+
+  it('clears the push owner', async () => {
+    localStorage.setItem('push:owner', 'u1');
+    setup(true);
+    await teardownPushSubscription();
+    expect(localStorage.getItem('push:owner')).toBeNull();
+  });
 
   it('DELETEs the endpoint then unsubscribes in the browser', async () => {
     localStorage.setItem('accessToken', 'tok');
