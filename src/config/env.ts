@@ -9,7 +9,7 @@ const getEnvVar = (key: string, defaultValue?: string): string => {
 export const env = {
   NODE_ENV: getEnvVar('NODE_ENV', 'development'),
   NEXT_PUBLIC_API_URL:
-    process.env.NEXT_PUBLIC_API_URL ?? 'https://fetchit.83.136.251.3.sslip.io/api/v1',
+    process.env.NEXT_PUBLIC_API_URL || 'https://fetchit.83.136.251.3.sslip.io/api/v1',
   // Static access: Next only inlines `process.env.NEXT_PUBLIC_*` written out in
   // full, so a lookup through getEnvVar is undefined in the browser bundle.
   NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000',

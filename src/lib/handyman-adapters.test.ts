@@ -1,5 +1,12 @@
+import type { HandymanApplication, ServiceRequest } from '@/types/handyman';
 import {
+  declinedRequests,
+  findNewlyAcceptedApplication,
+  hiddenRequestIds,
+  isRequestHiddenByApplication,
   markAcceptanceNoticeSeen,
+  ongoingApplicationCount,
+  shouldRedirectToOngoing,
   resetAcceptanceNoticeMemory,
   toKnownApplicationStatus,
   wasAcceptanceNoticeSeen,
@@ -56,5 +63,139 @@ describe('wasUpdatedAfterLogin', () => {
       wasUpdatedAfterLogin('2026-11-25T11:59:00.000Z', '2026-11-25T12:00:00.000Z')
     ).toBe(false);
     expect(wasUpdatedAfterLogin(undefined, '2026-11-25T12:00:00.000Z')).toBe(false);
+  });
+});
+
+const LOGIN = '2026-11-25T12:00:00.000Z';
+const AFTER = '2026-11-25T12:30:00.000Z';
+const BEFORE = '2026-11-25T11:00:00.000Z';
+
+function app(
+  status: string,
+  requestStatus?: string,
+  overrides: Partial<HandymanApplication> = {}
+): HandymanApplication {
+  return {
+    id: `app-${status}-${requestStatus ?? 'none'}`,
+    serviceRequestId: `req-${status}-${requestStatus ?? 'none'}`,
+    status,
+    updatedAt: AFTER,
+    ...(requestStatus
+      ? {
+          serviceRequest: {
+            id: `req-${status}-${requestStatus}`,
+            status: requestStatus,
+          } as ServiceRequest,
+        }
+      : {}),
+    ...overrides,
+  } as HandymanApplication;
+}
+
+describe('findNewlyAcceptedApplication', () => {
+  it('finds an acceptance from this session whose job is ASSIGNED', () => {
+    const accepted = app('ACCEPTED', 'ASSIGNED');
+    expect(findNewlyAcceptedApplication([app('PENDING', 'OPEN'), accepted], LOGIN)).toBe(accepted);
+  });
+
+  it('ignores old acceptances and started jobs', () => {
+    expect(
+      findNewlyAcceptedApplication([app('ACCEPTED', 'ASSIGNED', { updatedAt: BEFORE })], LOGIN)
+    ).toBeUndefined();
+    expect(findNewlyAcceptedApplication([app('ACCEPTED', 'IN_PROGRESS')], LOGIN)).toBeUndefined();
+  });
+
+  it('shows no notice and does not crash when serviceRequest is absent', () => {
+    expect(findNewlyAcceptedApplication([app('ACCEPTED')], LOGIN)).toBeUndefined();
+  });
+});
+
+describe('declinedRequests', () => {
+  it('returns requests rejected in this session, except cancelled ones', () => {
+    const result = declinedRequests(
+      [app('REJECTED', 'OPEN'), app('REJECTED', 'CANCELLED'), app('REJECTED', 'ASSIGNED', { updatedAt: BEFORE })],
+      LOGIN
+    );
+    expect(result.map((r) => r.status)).toEqual(['OPEN']);
+  });
+
+  it('skips rejections without serviceRequest', () => {
+    expect(declinedRequests([app('REJECTED')], LOGIN)).toEqual([]);
+  });
+});
+
+describe('ongoingApplicationCount', () => {
+  it('counts accepted applications whose job is underway', () => {
+    expect(
+      ongoingApplicationCount([
+        app('ACCEPTED', 'ASSIGNED'),
+        app('ACCEPTED', 'IN_PROGRESS', { id: 'x', serviceRequestId: 'y' }),
+        app('ACCEPTED', 'COMPLETED'),
+        app('PENDING', 'ASSIGNED'),
+      ])
+    ).toBe(2);
+  });
+
+  it('counts 0 without serviceRequest', () => {
+    expect(ongoingApplicationCount([app('ACCEPTED')])).toBe(0);
+  });
+});
+
+describe('shouldRedirectToOngoing', () => {
+  const application = app('ACCEPTED', 'ASSIGNED');
+
+  it('redirects from the new tab for an unseen acceptance', () => {
+    expect(shouldRedirectToOngoing({ tab: 'new', application, seen: () => false })).toBe(true);
+  });
+
+  it('redirects only once: after it is marked seen, returning to New does not bounce', () => {
+    sessionStorage.clear();
+    resetAcceptanceNoticeMemory();
+    const seen = wasAcceptanceNoticeSeen;
+    expect(shouldRedirectToOngoing({ tab: 'new', application, seen })).toBe(true);
+    markAcceptanceNoticeSeen(application.id);
+    expect(shouldRedirectToOngoing({ tab: 'new', application, seen })).toBe(false);
+    resetAcceptanceNoticeMemory();
+    sessionStorage.clear();
+  });
+
+  it('never redirects from other tabs or without an application', () => {
+    expect(shouldRedirectToOngoing({ tab: 'ongoing', application, seen: () => false })).toBe(false);
+    expect(shouldRedirectToOngoing({ tab: 'new', seen: () => false })).toBe(false);
+  });
+
+  it('treats a tab-less page (dashboard) like the new tab', () => {
+    expect(shouldRedirectToOngoing({ application, seen: () => false })).toBe(true);
+  });
+});
+
+describe('request visibility for the handyman own application', () => {
+  it('keeps a reopened (OPEN) request visible after a REJECTED application', () => {
+    expect(isRequestHiddenByApplication(app('REJECTED', 'OPEN'))).toBe(false);
+  });
+
+  it('hides a request given to someone else', () => {
+    expect(isRequestHiddenByApplication(app('REJECTED', 'ASSIGNED'))).toBe(true);
+    expect(isRequestHiddenByApplication(app('REJECTED', 'IN_PROGRESS'))).toBe(true);
+  });
+
+  it('hides an accepted request, whatever its status', () => {
+    expect(isRequestHiddenByApplication(app('ACCEPTED', 'ASSIGNED'))).toBe(true);
+    expect(isRequestHiddenByApplication(app('ACCEPTED'))).toBe(true);
+  });
+
+  it('falls back to hiding REJECTED when serviceRequest is absent', () => {
+    expect(isRequestHiddenByApplication(app('REJECTED'))).toBe(true);
+  });
+
+  it('does not hide PENDING or WITHDRAWN', () => {
+    expect(isRequestHiddenByApplication(app('PENDING', 'OPEN'))).toBe(false);
+    expect(isRequestHiddenByApplication(app('WITHDRAWN', 'OPEN'))).toBe(false);
+  });
+
+  it('builds the hidden id set', () => {
+    const open = app('REJECTED', 'OPEN');
+    const taken = app('REJECTED', 'ASSIGNED');
+    expect(hiddenRequestIds([open, taken])).toEqual(new Set([taken.serviceRequestId]));
   });
 });

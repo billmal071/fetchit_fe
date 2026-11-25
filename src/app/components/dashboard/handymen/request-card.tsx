@@ -175,7 +175,7 @@ export function RequestCard({
                 </ActionPill>
               }
               title="Withdraw your application?"
-              description={`${user.name} will no longer see your application, and you can’t apply to this job again.`}
+              description={`${user.name} will no longer see your application, and you can apply again while the job is still open.`}
               confirmLabel="Withdraw"
               cancelLabel="Keep it"
               destructive
@@ -208,7 +208,7 @@ export function RequestCard({
                     </ActionPill>
                   }
                   title="Back out of this job?"
-                  description={`${user.name} will be told, and the job goes back to other handymen. Let them know why before you cancel. You can’t take this job again.`}
+                  description={`${user.name} will be told, and the job goes back to the open pool, and the customer may choose someone else. Let them know why before you cancel. You can apply to it again while it is open.`}
                   confirmLabel="Cancel job"
                   cancelLabel="Keep job"
                   destructive

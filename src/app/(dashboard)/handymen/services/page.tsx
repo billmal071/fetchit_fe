@@ -21,13 +21,17 @@ import {
   useWithdrawApplication,
 } from '@/hooks/use-handyman';
 import {
+  declinedApplications,
+  declinedRequests as selectDeclinedRequests,
+  findNewlyAcceptedApplication,
+  hiddenRequestIds,
   markAcceptanceNoticeSeen,
+  shouldRedirectToOngoing,
   toBannerStatus,
   toKnownApplicationStatus,
   toUiRequest,
   toUiRequests,
   wasAcceptanceNoticeSeen,
-  wasUpdatedAfterLogin,
 } from '@/lib/handyman-adapters';
 import type { Request } from '@/types/dashboard';
 import type { ServiceRequest } from '@/types/handyman';
@@ -90,13 +94,7 @@ function JobsPageContent() {
     [applications]
   );
   const currentSessionRejectedApplications = useMemo(
-    () =>
-      applications.filter(
-        (application) =>
-          application.status === 'REJECTED' &&
-          application.serviceRequest?.status !== 'CANCELLED' &&
-          wasUpdatedAfterLogin(application.updatedAt, user?.lastLoginAt)
-      ),
+    () => declinedApplications(applications, user?.lastLoginAt),
     [applications, user?.lastLoginAt]
   );
   const currentSessionRejectedIds = useMemo(
@@ -105,13 +103,7 @@ function JobsPageContent() {
   );
 
   const newlyAcceptedApplication = useMemo(
-    () =>
-      applications.find(
-        (application) =>
-          application.status === 'ACCEPTED' &&
-          application.serviceRequest?.status === 'ASSIGNED' &&
-          wasUpdatedAfterLogin(application.updatedAt, user?.lastLoginAt)
-      ),
+    () => findNewlyAcceptedApplication(applications, user?.lastLoginAt),
     [applications, user?.lastLoginAt]
   );
 
@@ -119,8 +111,15 @@ function JobsPageContent() {
   // changed, so a handyman with an accepted job that hadn't started was bounced
   // back to Ongoing every time they opened "New requests".
   useEffect(() => {
-    if (tab !== 'new' || !newlyAcceptedApplication) return;
-    if (wasAcceptanceNoticeSeen(newlyAcceptedApplication.id)) return;
+    if (
+      !newlyAcceptedApplication ||
+      !shouldRedirectToOngoing({
+        tab,
+        application: newlyAcceptedApplication,
+        seen: wasAcceptanceNoticeSeen,
+      })
+    )
+      return;
     markAcceptanceNoticeSeen(newlyAcceptedApplication.id);
     setTab('ongoing');
     toast.success('Customer accepted your application', {
@@ -148,23 +147,10 @@ function JobsPageContent() {
 
   const requests = useMemo(
     () => {
-      const declinedRequests = tab === 'new'
-        ? currentSessionRejectedApplications
-            .map((application) => application.serviceRequest)
-            .filter((request): request is ServiceRequest => Boolean(request))
-        : [];
+      const declinedRequests =
+        tab === 'new' ? selectDeclinedRequests(applications, user?.lastLoginAt) : [];
       const declinedIds = new Set(declinedRequests.map((request) => request.id));
-      const hiddenApplicationIds =
-        tab === 'new'
-          ? new Set(
-              applications
-                .filter(
-                  (application) =>
-                    application.status === 'REJECTED' || application.status === 'ACCEPTED'
-                )
-                .map((application) => application.serviceRequestId)
-            )
-          : new Set<string>();
+      const hiddenApplicationIds = tab === 'new' ? hiddenRequestIds(applications) : new Set<string>();
       const availableRequests = (activeQuery.data?.data ?? []).filter(
         (request) => !hiddenApplicationIds.has(request.id) && !declinedIds.has(request.id)
       );
@@ -173,7 +159,7 @@ function JobsPageContent() {
         (request) => !dismissed.has(request.id)
       );
     },
-    [activeQuery.data?.data, applications, currentSessionRejectedApplications, dismissed, tab]
+    [activeQuery.data?.data, applications, user?.lastLoginAt, dismissed, tab]
   );
 
   const handleAccept = (request: Request) => {

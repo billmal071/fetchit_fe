@@ -18,7 +18,13 @@ import {
 } from '@/hooks/use-handyman';
 import { useCurrentUser } from '@/hooks/use-user';
 import {
+  declinedApplications,
+  declinedRequests,
+  findNewlyAcceptedApplication,
   formatEarnings,
+  hiddenRequestIds,
+  ongoingApplicationCount,
+  shouldRedirectToOngoing,
   formatRating,
   markAcceptanceNoticeSeen,
   selectDashboard,
@@ -26,7 +32,6 @@ import {
   toBannerStatus,
   toUiRequests,
   wasAcceptanceNoticeSeen,
-  wasUpdatedAfterLogin,
 } from '@/lib/handyman-adapters';
 import type { Request } from '@/types/dashboard';
 import type { ServiceRequest } from '@/types/handyman';
@@ -73,13 +78,7 @@ export default function DashboardPage() {
     [applications]
   );
   const currentSessionRejectedApplications = useMemo(
-    () =>
-      applications.filter(
-        (application) =>
-          application.status === 'REJECTED' &&
-          application.serviceRequest?.status !== 'CANCELLED' &&
-          wasUpdatedAfterLogin(application.updatedAt, user?.lastLoginAt)
-      ),
+    () => declinedApplications(applications, user?.lastLoginAt),
     [applications, user?.lastLoginAt]
   );
   const currentSessionRejectedIds = new Set(
@@ -92,21 +91,19 @@ export default function DashboardPage() {
     return status;
   };
   const newlyAcceptedApplication = useMemo(
-    () =>
-      applications.find(
-        (application) =>
-          application.status === 'ACCEPTED' &&
-          application.serviceRequest?.status === 'ASSIGNED' &&
-          wasUpdatedAfterLogin(application.updatedAt, user?.lastLoginAt)
-      ),
+    () => findNewlyAcceptedApplication(applications, user?.lastLoginAt),
     [applications, user?.lastLoginAt]
   );
 
   useEffect(() => {
     if (
       !newlyAcceptedApplication ||
-      wasAcceptanceNoticeSeen(newlyAcceptedApplication.id)
-    ) return;
+      !shouldRedirectToOngoing({
+        application: newlyAcceptedApplication,
+        seen: wasAcceptanceNoticeSeen,
+      })
+    )
+      return;
     markAcceptanceNoticeSeen(newlyAcceptedApplication.id);
     toast.success('Customer accepted your application', {
       description: 'Your job is now in Ongoing requests.',
@@ -116,17 +113,11 @@ export default function DashboardPage() {
 
   const requests = useMemo(() => {
     const source = dashboardHasRequests ? dashboard.newRequests : (browsed?.data ?? []);
-    const hiddenRequestIds = new Set(
-      applications
-        .filter((application) => application.status === 'REJECTED' || application.status === 'ACCEPTED')
-        .map((application) => application.serviceRequestId)
-    );
-    const rejectedRequests = currentSessionRejectedApplications
-      .map((application) => application.serviceRequest)
-      .filter((request): request is ServiceRequest => Boolean(request));
+    const hiddenIds = hiddenRequestIds(applications);
+    const rejectedRequests = declinedRequests(applications, user?.lastLoginAt);
     const declinedIds = new Set(rejectedRequests.map((request) => request.id));
     const availableRequests = source.filter(
-      (request) => !hiddenRequestIds.has(request.id) && !declinedIds.has(request.id)
+      (request) => !hiddenIds.has(request.id) && !declinedIds.has(request.id)
     );
     const unique = new Map<string, ServiceRequest>();
     for (const request of [...rejectedRequests, ...availableRequests]) {
@@ -138,7 +129,7 @@ export default function DashboardPage() {
       .slice(0, PREVIEW_LIMIT);
   }, [
     applications,
-    currentSessionRejectedApplications,
+    user?.lastLoginAt,
     dashboard.newRequests,
     dashboardHasRequests,
     browsed?.data,
@@ -148,13 +139,7 @@ export default function DashboardPage() {
   const isRequestsLoading =
     isDashboardLoading ||
     (isVerified && (isBrowseLoading || applicationsQuery.isLoading));
-  const ongoingApplicationsCount = applications.filter(
-    (application) =>
-      application.status === 'ACCEPTED' &&
-      ['ASSIGNED', 'IN_PROGRESS', 'AWAITING_CONFIRMATION'].includes(
-        String(application.serviceRequest?.status).toUpperCase()
-      )
-  ).length;
+  const ongoingApplicationsCount = ongoingApplicationCount(applications);
 
   const handleAccept = (request: Request) => {
     applyMutation.mutate(

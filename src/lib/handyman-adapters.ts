@@ -1,6 +1,7 @@
 import type { Request as UiRequest } from '@/types/dashboard';
 import type {
   DashboardView,
+  HandymanApplication,
   HandymanDashboard,
   ApplicationStatus,
   KnownApplicationStatus,
@@ -20,6 +21,104 @@ export function wasUpdatedAfterLogin(updatedAt?: string, lastLoginAt?: string): 
   const updatedTime = Date.parse(updatedAt);
   const loginTime = Date.parse(lastLoginAt);
   return Number.isFinite(updatedTime) && Number.isFinite(loginTime) && updatedTime > loginTime;
+}
+
+const upper = (value: unknown): string => String(value ?? '').toUpperCase();
+
+/**
+ * The application the customer accepted during this login session whose job is
+ * still waiting to start. `serviceRequest` is optional on the wire (older
+ * backends omit it); without it there is nothing to announce.
+ */
+export function findNewlyAcceptedApplication(
+  applications: HandymanApplication[],
+  lastLoginAt?: string
+): HandymanApplication | undefined {
+  return applications.find(
+    (application) =>
+      upper(application.status) === 'ACCEPTED' &&
+      upper(application.serviceRequest?.status) === 'ASSIGNED' &&
+      wasUpdatedAfterLogin(application.updatedAt, lastLoginAt)
+  );
+}
+
+/**
+ * Rejections that arrived in this login session whose request is known and not
+ * cancelled. Applications without `serviceRequest` are skipped.
+ */
+export function declinedApplications(
+  applications: HandymanApplication[],
+  lastLoginAt?: string
+): HandymanApplication[] {
+  return applications.filter(
+    (application) =>
+      upper(application.status) === 'REJECTED' &&
+      Boolean(application.serviceRequest) &&
+      upper(application.serviceRequest?.status) !== 'CANCELLED' &&
+      wasUpdatedAfterLogin(application.updatedAt, lastLoginAt)
+  );
+}
+
+/** The requests behind the "Customer declined" cards. */
+export function declinedRequests(
+  applications: HandymanApplication[],
+  lastLoginAt?: string
+): ServiceRequest[] {
+  return declinedApplications(applications, lastLoginAt).flatMap((application) =>
+    application.serviceRequest ? [application.serviceRequest] : []
+  );
+}
+
+/** Accepted applications whose job is underway (drives the "in Ongoing" banner). */
+export function ongoingApplicationCount(applications: HandymanApplication[]): number {
+  return applications.filter(
+    (application) =>
+      upper(application.status) === 'ACCEPTED' &&
+      ['ASSIGNED', 'IN_PROGRESS', 'AWAITING_CONFIRMATION'].includes(
+        upper(application.serviceRequest?.status)
+      )
+  ).length;
+}
+
+/**
+ * Whether to send the handyman to Ongoing: only from the "new" view (or a page
+ * with no tabs), only for an acceptance not yet announced. Once marked seen the
+ * redirect never repeats, so switching back to "New requests" stays put.
+ */
+export function shouldRedirectToOngoing({
+  tab,
+  application,
+  seen,
+}: {
+  tab?: string;
+  application?: HandymanApplication;
+  seen: (applicationId: string) => boolean;
+}): boolean {
+  if (tab !== undefined && tab !== 'new') return false;
+  if (!application) return false;
+  return !seen(application.id);
+}
+
+/**
+ * Should this handyman's application keep the request out of "New requests"?
+ * ACCEPTED lives in Ongoing. REJECTED hides it only when the request is no
+ * longer OPEN (someone else got it); an OPEN request (reopened after the other
+ * handyman cancelled, or declined but left open) stays visible. With no
+ * `serviceRequest` the status is unknown, so fall back to hiding any
+ * REJECTED/ACCEPTED application.
+ */
+export function isRequestHiddenByApplication(application: HandymanApplication): boolean {
+  const status = upper(application.status);
+  if (status === 'ACCEPTED') return true;
+  if (status !== 'REJECTED') return false;
+  if (!application.serviceRequest) return true;
+  return upper(application.serviceRequest.status) !== 'OPEN';
+}
+
+export function hiddenRequestIds(applications: HandymanApplication[]): Set<string> {
+  return new Set(
+    applications.filter(isRequestHiddenByApplication).map((a) => a.serviceRequestId)
+  );
 }
 
 export function toKnownApplicationStatus(
