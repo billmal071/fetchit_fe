@@ -96,7 +96,6 @@ export function useShopperApplication(id: string) {
 
 /** A decision moves the application out of its current state, so every list is stale. */
 function useShopperDecision<TVars>(
-  id: string,
   mutationFn: (vars: TVars) => Promise<AdminShopperApplication>
 ) {
   const queryClient = useQueryClient();
@@ -109,13 +108,13 @@ function useShopperDecision<TVars>(
 }
 
 export function useApproveShopper(id: string) {
-  return useShopperDecision<ApproveShopperPayload>(id, (vars) =>
+  return useShopperDecision<ApproveShopperPayload>((vars) =>
     adminShopperService.approve(id, vars)
   );
 }
 
 export function useRejectShopper(id: string) {
-  return useShopperDecision<RejectShopperPayload>(id, (vars) =>
+  return useShopperDecision<RejectShopperPayload>((vars) =>
     adminShopperService.reject(id, vars)
   );
 }

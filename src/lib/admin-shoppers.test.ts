@@ -1,13 +1,11 @@
 import { ApiError } from './api-client';
 import {
-  MAX_REJECT_REASON_LENGTH,
   canDecideApplication,
   decisionVersion,
   formatAvailability,
   formatLocation,
-  isStaleApplicationError,
+  isApplicationChangedError,
   stateLabel,
-  validateRejectReason,
 } from './admin-shoppers';
 
 describe('canDecideApplication', () => {
@@ -16,23 +14,6 @@ describe('canDecideApplication', () => {
     expect(canDecideApplication('APPROVED')).toBe(false);
     expect(canDecideApplication('VERIFICATION_REQUIRES_UPDATE')).toBe(false);
     expect(canDecideApplication(undefined)).toBe(false);
-  });
-});
-
-describe('validateRejectReason', () => {
-  it('rejects empty and whitespace-only reasons', () => {
-    expect(validateRejectReason('')).not.toBeNull();
-    expect(validateRejectReason('   \n ')).not.toBeNull();
-  });
-
-  it('accepts a normal reason and one at the limit', () => {
-    expect(validateRejectReason('Add a market')).toBeNull();
-    expect(validateRejectReason('a'.repeat(MAX_REJECT_REASON_LENGTH))).toBeNull();
-  });
-
-  it('measures the trimmed text, like the API', () => {
-    expect(validateRejectReason(` ${'a'.repeat(MAX_REJECT_REASON_LENGTH)} `)).toBeNull();
-    expect(validateRejectReason('a'.repeat(MAX_REJECT_REASON_LENGTH + 1))).not.toBeNull();
   });
 });
 
@@ -81,12 +62,31 @@ describe('decisionVersion', () => {
   });
 });
 
-describe('isStaleApplicationError', () => {
-  it('is true only for a 409 status', () => {
-    expect(isStaleApplicationError({ statusCode: 409 })).toBe(true);
-    expect(isStaleApplicationError(new ApiError('x', 409))).toBe(true);
-    expect(isStaleApplicationError(new ApiError('x', 400))).toBe(false);
-    expect(isStaleApplicationError(new Error('x'))).toBe(false);
-    expect(isStaleApplicationError(null)).toBe(false);
+describe('isApplicationChangedError', () => {
+  it('is true for a 409: resubmitted since it was loaded', () => {
+    expect(isApplicationChangedError({ statusCode: 409 })).toBe(true);
+    expect(isApplicationChangedError(new ApiError('x', 409))).toBe(true);
+  });
+
+  it('is true for the 400 the API sends when another admin already decided it', () => {
+    const decided = new ApiError(
+      'Invalid verification status transition',
+      400,
+      'Bad Request',
+      '/admin/shopper-verification/p1/approve',
+      'INVALID_VERIFICATION_TRANSITION'
+    );
+    expect(isApplicationChangedError(decided)).toBe(true);
+    expect(isApplicationChangedError({ code: 'INVALID_VERIFICATION_TRANSITION' })).toBe(true);
+  });
+
+  it('is false for other failures, which a retry or a fix can still resolve', () => {
+    expect(isApplicationChangedError(new ApiError('x', 400))).toBe(false);
+    expect(
+      isApplicationChangedError(new ApiError('x', 400, 'Bad Request', '/p', 'VALIDATION_ERROR'))
+    ).toBe(false);
+    expect(isApplicationChangedError(new ApiError('x', 500))).toBe(false);
+    expect(isApplicationChangedError(new Error('x'))).toBe(false);
+    expect(isApplicationChangedError(null)).toBe(false);
   });
 });

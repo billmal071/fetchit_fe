@@ -18,7 +18,7 @@ import {
   decisionVersion,
   formatAvailability,
   formatLocation,
-  isStaleApplicationError,
+  isApplicationChangedError,
 } from '@/lib/admin-shoppers';
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -74,7 +74,7 @@ export default function AdminShopperReviewPage() {
   const isDeciding = approve.isPending || reject.isPending;
   const availability = formatAvailability(application?.availability);
 
-  /** 409: resubmitted since it was loaded. Show the server's message and load the new version. */
+  /** Resubmitted since it was loaded, or already decided by another admin: show the server's message and load the current version. */
   const handleStale = async (error: unknown) => {
     toast.error(errorMessage(error, 'This application changed since you opened it.'));
     await query.refetch();
@@ -87,7 +87,7 @@ export default function AdminShopperReviewPage() {
       toast.success('Shopper approved. They can now go online.');
       router.push('/admin/shoppers');
     } catch (error) {
-      if (isStaleApplicationError(error)) await handleStale(error);
+      if (isApplicationChangedError(error)) await handleStale(error);
       else toast.error(errorMessage(error, 'Could not approve this shopper.'));
     }
   };
@@ -99,8 +99,8 @@ export default function AdminShopperReviewPage() {
       toast.success('Sent back to the shopper. They can update and resubmit.');
       router.push('/admin/shoppers');
     } catch (error) {
-      if (isStaleApplicationError(error)) {
-        // The reason was written for an older version: close the dialog (resolve) so the
+      if (isApplicationChangedError(error)) {
+        // The reason was written for a version that is gone: close the dialog (resolve) so the
         // reviewer re-reads the refreshed application instead of resending it blindly.
         await handleStale(error);
         return;

@@ -51,23 +51,19 @@ export function decisionVersion(application?: {
   return application.submittedAt || null;
 }
 
-/** True for the API's 409: resubmitted since it was loaded, or no longer in the expected state. */
-export function isStaleApplicationError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    (error as { statusCode?: unknown }).statusCode === 409
-  );
-}
+/** The API's code when the application is no longer in a state that can be decided. */
+export const INVALID_TRANSITION_CODE = 'INVALID_VERIFICATION_TRANSITION';
 
-/** Trims the reason like the API does; returns an error message, or null when valid. */
-export function validateRejectReason(reason: string): string | null {
-  const trimmed = reason.trim();
-  if (!trimmed) return 'Tell the shopper what to fix.';
-  if (trimmed.length > MAX_REJECT_REASON_LENGTH) {
-    return `Keep the reason under ${MAX_REJECT_REASON_LENGTH} characters.`;
-  }
-  return null;
+/**
+ * True when the application changed under the reviewer, so retrying the same
+ * decision can never succeed: 409 (resubmitted since it was loaded) or 400
+ * `INVALID_VERIFICATION_TRANSITION` (another admin already decided it). Either
+ * way the page has to reload it.
+ */
+export function isApplicationChangedError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const { statusCode, code } = error as { statusCode?: unknown; code?: unknown };
+  return statusCode === 409 || code === INVALID_TRANSITION_CODE;
 }
 
 /** Availability sorted Monday to Sunday, each with a display label and time range. */
