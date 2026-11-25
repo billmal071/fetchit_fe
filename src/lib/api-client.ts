@@ -1,5 +1,10 @@
 import { env } from '@/config/env';
-import type { ApiErrorResponse, ApiSuccessResponse, RefreshTokenResponse } from '@/types/auth';
+import type {
+  ApiErrorResponse,
+  ApiSuccessResponse,
+  ApiValidationError,
+  RefreshTokenResponse,
+} from '@/types/auth';
 
 type RequestMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -14,10 +19,27 @@ export class ApiError extends Error {
     public statusCode: number,
     public error?: string,
     public path?: string,
-    public code?: string
+    /** Machine-readable backend reason, e.g. `AUTH_ACCOUNT_SUSPENDED` or `INVALID_VERIFICATION_TRANSITION`. */
+    public code?: string,
+    /** Field-level validation errors, or an arbitrary detail object. */
+    public details?: ApiValidationError[] | Record<string, unknown>
   ) {
     super(message);
     this.name = 'ApiError';
+  }
+
+  /**
+   * A message safe to show a user: the backend message plus, when the failure was
+   * a validation error, the specific fields that were rejected.
+   */
+  get displayMessage(): string {
+    const fieldErrors = Array.isArray(this.details)
+      ? this.details.map((detail) => detail.message).filter(Boolean)
+      : [];
+
+    return fieldErrors.length > 0
+      ? `${this.message}: ${fieldErrors.join(', ')}`
+      : this.message;
   }
 }
 
@@ -155,8 +177,9 @@ class ApiClient {
             errorResponse.message || 'Token refresh failed',
             errorResponse.statusCode || response.status,
             errorResponse.error,
-            undefined,
-            errorResponse.code
+            errorResponse.path,
+            errorResponse.code,
+            errorResponse.details
           );
         }
 
@@ -253,7 +276,8 @@ class ApiClient {
             errorResponse.statusCode || response.status,
             errorResponse.error,
             errorResponse.path,
-            errorResponse.code
+            errorResponse.code,
+            errorResponse.details
           );
         }
       }
@@ -264,7 +288,8 @@ class ApiClient {
         errorResponse.statusCode || response.status,
         errorResponse.error,
         errorResponse.path,
-        errorResponse.code
+        errorResponse.code,
+        errorResponse.details
       );
     }
 
@@ -293,3 +318,20 @@ class ApiClient {
 }
 
 export const apiClient = new ApiClient(env.NEXT_PUBLIC_API_URL);
+
+/**
+ * Turn any thrown value into a message worth showing a user.
+ *
+ * Prefer the backend's own message (and its field-level validation details) over a
+ * generic string — a handyman who hits `INVALID_VERIFICATION_TRANSITION` needs to see
+ * what the server actually said, not "something went wrong".
+ */
+export const getApiErrorMessage = (error: unknown, fallback: string): string => {
+  if (error instanceof ApiError) {
+    return error.displayMessage || fallback;
+  }
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+  return fallback;
+};

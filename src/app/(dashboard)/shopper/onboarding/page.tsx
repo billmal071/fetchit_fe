@@ -5,7 +5,13 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/app/components/shared/logo';
-import { useSubmitOnboarding } from '@/hooks/use-shopper';
+import {
+  useExtraServices,
+  useShoppingCategories,
+  useShoppingLocations,
+  useSubmitOnboarding,
+} from '@/hooks/use-shopper';
+import { resolveOnboardingReferences } from '@/lib/shopper-onboarding';
 import { useCurrentUser } from '@/hooks/use-user';
 import {
   EMPTY_DRAFT,
@@ -48,6 +54,11 @@ export default function ShopperOnboardingPage() {
   const router = useRouter();
   const { data: user } = useCurrentUser();
   const submitOnboarding = useSubmitOnboarding();
+  // The form stores labels; the API takes ids, so labels are resolved against
+  // the server's lookups when the application is submitted.
+  const categoriesQuery = useShoppingCategories();
+  const locationsQuery = useShoppingLocations();
+  const servicesQuery = useExtraServices();
 
   const [step, setStep] = useState(1);
   const [draft, setDraft] = useState<ShopperOnboardingDraft>(EMPTY_DRAFT);
@@ -96,15 +107,10 @@ export default function ShopperOnboardingPage() {
 
   /* ------------------------------------------------------------- draft edit */
 
-  const set = <K extends keyof ShopperOnboardingDraft>(
-    key: K,
-    value: ShopperOnboardingDraft[K]
-  ) => setDraft((prev) => ({ ...prev, [key]: value }));
+  const set = <K extends keyof ShopperOnboardingDraft>(key: K, value: ShopperOnboardingDraft[K]) =>
+    setDraft((prev) => ({ ...prev, [key]: value }));
 
-  const toggle = (
-    key: 'categories' | 'expertise' | 'locations' | 'workingDays',
-    value: string
-  ) =>
+  const toggle = (key: 'categories' | 'expertise' | 'locations' | 'workingDays', value: string) =>
     setDraft((prev) => {
       const list = prev[key];
       const next = list.includes(value)
@@ -149,7 +155,9 @@ export default function ShopperOnboardingPage() {
 
   /* ------------------------------------------------------------------ submit */
 
-  const buildPayload = (): ShopperOnboardingPayload => ({
+  const buildPayload = (
+    references: Pick<ShopperOnboardingPayload, 'categoryIds' | 'locationIds' | 'serviceIds'>
+  ): ShopperOnboardingPayload => ({
     displayName: fullNameOf(draft),
     bio: draft.bio.trim(),
     phone: draft.phone.trim() || undefined,
@@ -164,14 +172,7 @@ export default function ShopperOnboardingPage() {
             : draft.experience === '5+ years'
               ? 5
               : undefined,
-    // Taxonomy labels stand in until the API exposes id-based lookups.
-    categoryIds: draft.categories,
-    locationIds: draft.market.trim()
-      ? [...draft.locations, draft.market.trim()]
-      : draft.locations,
-    // The shopper opts into the whole catalogue rather than picking services:
-    // the customer requests one and Fetchit prices it.
-    serviceIds: draft.offersExtraServices ? ['ALL'] : undefined,
+    ...references,
     availability:
       draft.workingDays.length > 0
         ? draft.workingDays.map(
@@ -184,6 +185,77 @@ export default function ShopperOnboardingPage() {
           )
         : undefined,
   });
+
+  /**
+   * Categories, locations and services as the API wants them: ids from its own
+   * lookups. Returns null when the shopper has to be told something first.
+   */
+  const resolveReferences = (): Pick<
+    ShopperOnboardingPayload,
+    'categoryIds' | 'locationIds' | 'serviceIds'
+  > | null => {
+    const lookupError = categoriesQuery.error ?? locationsQuery.error ?? servicesQuery.error;
+
+    if (lookupError?.statusCode === 404) {
+      // The API predates the shopper endpoints, so there is nothing to resolve
+      // against. Send the labels as before: the submit below 404s too and takes
+      // the "Saved locally" path.
+      return {
+        categoryIds: draft.categories,
+        locationIds: draft.market.trim()
+          ? [...draft.locations, draft.market.trim()]
+          : draft.locations,
+        serviceIds: draft.offersExtraServices ? ['ALL'] : undefined,
+      };
+    }
+    if (lookupError) {
+      toast.error('Could not load the category and location lists', {
+        description: 'Check your connection and try again.',
+      });
+      void Promise.all([
+        categoriesQuery.refetch(),
+        locationsQuery.refetch(),
+        servicesQuery.refetch(),
+      ]);
+      return null;
+    }
+    if (!categoriesQuery.data || !locationsQuery.data || !servicesQuery.data) {
+      toast.info('Still loading the category and location lists — try again in a moment');
+      return null;
+    }
+
+    const resolved = resolveOnboardingReferences(draft, {
+      categories: categoriesQuery.data,
+      locations: locationsQuery.data,
+      services: servicesQuery.data,
+    });
+
+    if (resolved.categoryIds.length === 0 || resolved.locationIds.length === 0) {
+      const missing = [
+        resolved.categoryIds.length === 0 && 'a shopping category',
+        resolved.locationIds.length === 0 && 'a market or location',
+      ].filter(Boolean);
+      toast.error(`Pick ${missing.join(' and ')} from the lists`, {
+        description: 'Entries typed in by hand can’t be matched yet.',
+      });
+      setStep(2);
+      window.scrollTo(0, 0);
+      return null;
+    }
+
+    const { categories, locations } = resolved.unmatched;
+    if (categories.length > 0 || locations.length > 0) {
+      toast.warning('Some entries weren’t saved', {
+        description: `Not on Fetchit’s lists yet: ${[...categories, ...locations].join(', ')}.`,
+      });
+    }
+
+    return {
+      categoryIds: resolved.categoryIds,
+      locationIds: resolved.locationIds,
+      serviceIds: resolved.serviceIds,
+    };
+  };
 
   const handleSubmit = () => {
     const outstanding = incompleteSteps(draft);
@@ -199,7 +271,12 @@ export default function ShopperOnboardingPage() {
       return;
     }
 
-    submitOnboarding.mutate(buildPayload(), {
+    const references = resolveReferences();
+    if (!references) {
+      return;
+    }
+
+    submitOnboarding.mutate(buildPayload(references), {
       onSuccess: () => {
         setStatus('Submitted');
         setStep(TOTAL_STEPS);

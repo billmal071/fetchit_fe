@@ -39,7 +39,14 @@ export function markOnboarded(userId: string): void {
   }
 }
 
-function markPending(userId: string | undefined): void {
+/**
+ * Marks an account as needing the role picker before its first redirect
+ * decides where it goes. Exported for the OAuth callback: by the time it can
+ * ask the API, `updateLastLogin` has already run server-side, so
+ * `needsRoleSelection`'s `lastLoginAt` fallback can no longer tell a brand-new
+ * signup apart from a returning user — the caller has to say so explicitly.
+ */
+export function markPending(userId: string | undefined): void {
   if (typeof window === 'undefined' || !userId) return;
   try {
     localStorage.setItem(PENDING_PREFIX + userId, '1');
