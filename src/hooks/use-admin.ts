@@ -8,7 +8,9 @@ import type {
   AdminHandymanDocument,
   AdminHandymanProfile,
   AdminShopperApplication,
+  ApproveShopperPayload,
   PendingHandymenParams,
+  RejectShopperPayload,
   ShopperApplicationsParams,
   ReviewDocumentPayload,
 } from '@/types/admin';
@@ -107,9 +109,13 @@ function useShopperDecision<TVars>(
 }
 
 export function useApproveShopper(id: string) {
-  return useShopperDecision<void>(id, () => adminShopperService.approve(id));
+  return useShopperDecision<ApproveShopperPayload>(id, (vars) =>
+    adminShopperService.approve(id, vars)
+  );
 }
 
 export function useRejectShopper(id: string) {
-  return useShopperDecision<string>(id, (reason) => adminShopperService.reject(id, { reason }));
+  return useShopperDecision<RejectShopperPayload>(id, (vars) =>
+    adminShopperService.reject(id, vars)
+  );
 }

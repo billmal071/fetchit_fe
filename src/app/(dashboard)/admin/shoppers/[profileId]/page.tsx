@@ -15,9 +15,10 @@ import { formatDate } from '@/app/components/dashboard/admin/pending-handyman-ro
 import { useApproveShopper, useRejectShopper, useShopperApplication } from '@/hooks/use-admin';
 import {
   MAX_REJECT_REASON_LENGTH,
-  canDecideApplication,
+  decisionVersion,
   formatAvailability,
   formatLocation,
+  isStaleApplicationError,
 } from '@/lib/admin-shoppers';
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -67,26 +68,43 @@ export default function AdminShopperReviewPage() {
   const reject = useRejectShopper(profileId);
 
   const application = query.data;
-  const canDecide = canDecideApplication(application?.accountState);
+  // The version the reviewer loaded; the API rejects the decision if it has changed since.
+  const loadedVersion = decisionVersion(application);
+  const canDecide = loadedVersion !== null;
   const isDeciding = approve.isPending || reject.isPending;
   const availability = formatAvailability(application?.availability);
 
+  /** 409: resubmitted since it was loaded. Show the server's message and load the new version. */
+  const handleStale = async (error: unknown) => {
+    toast.error(errorMessage(error, 'This application changed since you opened it.'));
+    await query.refetch();
+  };
+
   const handleApprove = async () => {
+    if (!loadedVersion) return;
     try {
-      await approve.mutateAsync();
+      await approve.mutateAsync({ submittedAt: loadedVersion });
       toast.success('Shopper approved. They can now go online.');
       router.push('/admin/shoppers');
     } catch (error) {
-      toast.error(errorMessage(error, 'Could not approve this shopper.'));
+      if (isStaleApplicationError(error)) await handleStale(error);
+      else toast.error(errorMessage(error, 'Could not approve this shopper.'));
     }
   };
 
   const handleReject = async (reason: string) => {
+    if (!loadedVersion) return;
     try {
-      await reject.mutateAsync(reason);
+      await reject.mutateAsync({ reason, submittedAt: loadedVersion });
       toast.success('Sent back to the shopper. They can update and resubmit.');
       router.push('/admin/shoppers');
     } catch (error) {
+      if (isStaleApplicationError(error)) {
+        // The reason was written for an older version: close the dialog (resolve) so the
+        // reviewer re-reads the refreshed application instead of resending it blindly.
+        await handleStale(error);
+        return;
+      }
       toast.error(errorMessage(error, 'Could not send this application back.'));
       throw error;
     }
@@ -227,8 +245,9 @@ export default function AdminShopperReviewPage() {
                 </div>
               ) : (
                 <p className="font-ui text-body text-sm">
-                  This application is not awaiting review, so it can&apos;t be approved or rejected
-                  right now.
+                  {application.accountState === 'VERIFICATION_PENDING'
+                    ? "This application has no submission date, so it can't be approved or rejected."
+                    : "This application is not awaiting review, so it can't be approved or rejected right now."}
                 </p>
               )}
             </SurfaceCard>

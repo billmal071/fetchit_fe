@@ -39,6 +39,27 @@ export function canDecideApplication(state?: ShopperAccountState): boolean {
   return state === 'VERIFICATION_PENDING';
 }
 
+/**
+ * The `submittedAt` a decision must carry, or null when the application has none
+ * (then it can't be decided: the API requires the version the reviewer loaded).
+ */
+export function decisionVersion(application?: {
+  accountState?: ShopperAccountState;
+  submittedAt?: string | null;
+}): string | null {
+  if (!application || !canDecideApplication(application.accountState)) return null;
+  return application.submittedAt || null;
+}
+
+/** True for the API's 409: resubmitted since it was loaded, or no longer in the expected state. */
+export function isStaleApplicationError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { statusCode?: unknown }).statusCode === 409
+  );
+}
+
 /** Trims the reason like the API does; returns an error message, or null when valid. */
 export function validateRejectReason(reason: string): string | null {
   const trimmed = reason.trim();

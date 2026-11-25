@@ -42,17 +42,26 @@ describe('adminShopperService', () => {
 
   it('approves with PATCH and unwraps data', async () => {
     const calls = captureFetch({ data: { id: 's1', accountState: 'APPROVED' } });
-    const result = await adminShopperService.approve('s1');
+    const result = await adminShopperService.approve('s1', { submittedAt: '2026-11-20T10:00:00.000Z' });
     expect(calls[0].url).toContain('/admin/shopper-verification/s1/approve');
     expect(calls[0].init.method).toBe('PATCH');
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({
+      submittedAt: '2026-11-20T10:00:00.000Z',
+    });
     expect(result.accountState).toBe('APPROVED');
   });
 
-  it('rejects with the reason in the body', async () => {
+  it('rejects with the reason and submittedAt in the body', async () => {
     const calls = captureFetch({ data: { id: 's1' } });
-    await adminShopperService.reject('s1', { reason: 'Add a market' });
+    await adminShopperService.reject('s1', {
+      reason: 'Add a market',
+      submittedAt: '2026-11-20T10:00:00.000Z',
+    });
     expect(calls[0].url).toContain('/admin/shopper-verification/s1/reject');
     expect(calls[0].init.method).toBe('PATCH');
-    expect(JSON.parse(String(calls[0].init.body))).toEqual({ reason: 'Add a market' });
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({
+      reason: 'Add a market',
+      submittedAt: '2026-11-20T10:00:00.000Z',
+    });
   });
 });
