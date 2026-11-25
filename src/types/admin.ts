@@ -13,6 +13,7 @@ import type {
   PaginationParams,
   ServiceCategory,
 } from './handyman';
+import type { AvailabilitySlot, ShopperAccountState, ShopperProfile } from './shopper';
 
 export interface AdminHandymanDocument extends HandymanDocument {
   reviewedAt?: string | null;
@@ -36,4 +37,46 @@ export interface ReviewDocumentPayload {
   status: Extract<DocumentStatus, 'APPROVED' | 'REJECTED'>;
   /** Required by the UI when rejecting; the API stores it for the handyman. */
   rejectionReason?: string;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Shopper verification — `/admin/shopper-verification`                       */
+/* -------------------------------------------------------------------------- */
+
+export interface AdminShopperUser {
+  id: string;
+  username: string;
+  email: string;
+  phone?: string;
+}
+
+/** A shopper profile as an admin reviews it: the profile plus who applied. */
+export interface AdminShopperApplication extends ShopperProfile {
+  user: AdminShopperUser;
+  availability: AvailabilitySlot[];
+  /** Version stamp of the application; null/missing means it can't be decided. */
+  submittedAt?: string | null;
+  reviewedAt?: string;
+  reviewedById?: string;
+}
+
+export interface ShopperApplicationsParams extends Pick<PaginationParams, 'page' | 'limit'> {
+  /** Omitted = the API default, VERIFICATION_PENDING. */
+  state?: ShopperAccountState;
+}
+
+/**
+ * PATCH /admin/shopper-verification/:id/approve — `submittedAt` is the version of the
+ * application the reviewer loaded; the API answers 409 if it was resubmitted since.
+ */
+export interface ApproveShopperPayload {
+  /** ISO date-time, copied from the loaded application's `submittedAt`. */
+  submittedAt: string;
+}
+
+/** PATCH /admin/shopper-verification/:id/reject — reason is required, max 1000. */
+export interface RejectShopperPayload {
+  reason: string;
+  /** ISO date-time, copied from the loaded application's `submittedAt`. */
+  submittedAt: string;
 }
