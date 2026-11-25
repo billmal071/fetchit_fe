@@ -9,7 +9,8 @@ function safeUrl(value) {
   // Must start with a single '/', not '//' (protocol-relative) or '/\' (browser-normalised to '//').
   if (value.charAt(0) !== '/') return '/';
   if (value.charAt(1) === '/' || value.charAt(1) === '\\') return '/';
-  if (/[\u0000-\u001f]/.test(value)) return '/';
+  // Control characters and any backslash (browsers treat a backslash as '/') are rejected.
+  if (/[\u0000-\u001f\u007f\\]/.test(value)) return '/';
   try {
     var parsed = new URL(value, self.location.origin);
     if (parsed.origin !== self.location.origin) return '/';

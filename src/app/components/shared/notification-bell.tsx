@@ -11,7 +11,13 @@ import {
   useInfiniteNotifications,
   useUnreadCount,
 } from '@/hooks/use-notifications';
-import { badgeLabel, bellAriaLabel, formatRelativeTime, safeHref } from '@/lib/notification-format';
+import {
+  badgeLabel,
+  bellAriaLabel,
+  flattenNotificationPages,
+  formatRelativeTime,
+  safeHref,
+} from '@/lib/notification-format';
 import type { Notification } from '@/types/notifications';
 
 const PAGE_SIZE = 20;
@@ -32,9 +38,7 @@ export function NotificationBell() {
   const list = useInfiniteNotifications(PAGE_SIZE, { enabled: open });
   const markRead = useMarkNotificationRead();
   const markAll = useMarkAllNotificationsRead();
-  const items = (list.data?.pages ?? []).flatMap((page) =>
-    Array.isArray(page?.data) ? page.data : []
-  );
+  const items = flattenNotificationPages(list.data?.pages);
 
   const handleSelect = (item: Notification) => {
     const target = safeHref(item.href);

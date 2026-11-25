@@ -1,4 +1,5 @@
 /** Pure helpers for rendering notifications. */
+import type { Notification } from '@/types/notifications';
 
 /**
  * Returns `href` only when it is a same-origin in-app path. Rejects absolute
@@ -19,6 +20,28 @@ export function safeHref(href: string | null | undefined): string | null {
     return null;
   }
   return href;
+}
+
+/**
+ * Flattens infinite-query pages into one list. The backend pages by offset, so
+ * a notification arriving between page loads shifts items and the next page can
+ * repeat the previous page's last item: keep the first occurrence of each id.
+ * Malformed pages (no `data` array) are skipped.
+ */
+export function flattenNotificationPages(
+  pages: ReadonlyArray<{ data?: Notification[] } | null | undefined> | null | undefined
+): Notification[] {
+  const seen = new Set<string>();
+  const out: Notification[] = [];
+  for (const page of pages ?? []) {
+    if (!Array.isArray(page?.data)) continue;
+    for (const item of page.data) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      out.push(item);
+    }
+  }
+  return out;
 }
 
 /** Badge text for an unread count: hidden at 0, capped at "99+". */

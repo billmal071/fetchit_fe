@@ -122,6 +122,8 @@ describe('sw.js notificationclick', () => {
   it.each([
     ['//evil.com'],
     ['/\\evil'],
+    ['/a\\b'],
+    ['/ok\u007fbad'],
     ['/.//evil.com'],
     ['/a/..//evil.com'],
     ['https://evil.com'],

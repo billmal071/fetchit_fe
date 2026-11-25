@@ -1,4 +1,11 @@
-import { badgeLabel, bellAriaLabel, formatRelativeTime, safeHref } from './notification-format';
+import {
+  badgeLabel,
+  bellAriaLabel,
+  flattenNotificationPages,
+  formatRelativeTime,
+  safeHref,
+} from './notification-format';
+import type { Notification } from '@/types/notifications';
 
 describe('safeHref dot-segment redirects', () => {
   it.each(['/.//evil.com', '/a/..//evil.com'])('rejects %s', (href) => {
@@ -70,5 +77,41 @@ describe('formatRelativeTime', () => {
   it('falls back to a date after a week and to empty for garbage', () => {
     expect(formatRelativeTime(ago(30 * 86_400_000), now)).toMatch(/May/);
     expect(formatRelativeTime('nope', now)).toBe('');
+  });
+});
+
+describe('flattenNotificationPages', () => {
+  const n = (id: string) => ({ id }) as Notification;
+
+  it('returns [] for no pages', () => {
+    expect(flattenNotificationPages(undefined)).toEqual([]);
+    expect(flattenNotificationPages([])).toEqual([]);
+    expect(flattenNotificationPages([{ data: [] }])).toEqual([]);
+  });
+
+  it('concatenates pages in order', () => {
+    const out = flattenNotificationPages([{ data: [n('a'), n('b')] }, { data: [n('c')] }]);
+    expect(out.map((i) => i.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('keeps the first occurrence when pages overlap', () => {
+    const out = flattenNotificationPages([
+      { data: [n('a'), n('b')] },
+      { data: [n('b'), n('c')] },
+      { data: [n('c'), n('d')] },
+    ]);
+    expect(out.map((i) => i.id)).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('skips malformed pages', () => {
+    const pages = [
+      { data: [n('a')] },
+      null,
+      undefined,
+      {},
+      { data: 'nope' },
+      { data: [n('b')] },
+    ] as unknown as Parameters<typeof flattenNotificationPages>[0];
+    expect(flattenNotificationPages(pages).map((i) => i.id)).toEqual(['a', 'b']);
   });
 });
