@@ -35,16 +35,6 @@ export default function ScrollDelivery() {
         ease: 'power1.inOut',
       });
 
-      // Package drop at FAQ (end)
-      gsap.to('#delivery-package', {
-        y: 16,
-        scrollTrigger: {
-          trigger: '#faqs',
-          start: 'top 80%',
-          end: 'top 60%',
-          scrub: true,
-        },
-      });
     }, bikeRef);
 
     return () => ctx.revert();

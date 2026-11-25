@@ -70,6 +70,10 @@ export function RequestForm({ initial, submitLabel, isSubmitting, onSubmit, onCa
       : null
   );
   const [locating, setLocating] = useState(false);
+  // POST /service-requests rejects a job without coordinates — they drive
+  // handyman matching. Edits may omit them, so older jobs stay editable.
+  const needsCoords = !isEdit;
+  const [coordsError, setCoordsError] = useState<string | null>(null);
 
   const {
     register,
@@ -96,6 +100,7 @@ export function RequestForm({ initial, submitLabel, isSubmitting, onSubmit, onCa
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setCoords({ latitude: position.coords.latitude, longitude: position.coords.longitude });
+        setCoordsError(null);
         setLocating(false);
         toast.success('Location added', {
           description: 'Your hired handyman will see where the job is.',
@@ -103,13 +108,18 @@ export function RequestForm({ initial, submitLabel, isSubmitting, onSubmit, onCa
       },
       () => {
         setLocating(false);
-        toast.error('Couldn’t get your location. You can still post with just the address.');
+        toast.error(
+          needsCoords
+            ? 'Couldn’t get your location. Allow location access in your browser and try again.'
+            : 'Couldn’t get your location. You can still save with just the address.'
+        );
       },
       { enableHighAccuracy: false, timeout: 10_000 }
     );
   };
 
   const submit = (values: RequestFormValues) => {
+    if (needsCoords && !coords) return;
     onSubmit({
       categoryId: values.categoryId,
       title: values.title,
@@ -121,8 +131,16 @@ export function RequestForm({ initial, submitLabel, isSubmitting, onSubmit, onCa
     });
   };
 
+  // Flag a missing pin alongside the field errors, so every problem shows at once.
+  const onFormSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    if (needsCoords && !coords) {
+      setCoordsError('Pin the job’s location so nearby handymen can find it.');
+    }
+    return handleSubmit(submit)(event);
+  };
+
   return (
-    <form onSubmit={handleSubmit(submit)} className="flex flex-col gap-5" noValidate>
+    <form onSubmit={onFormSubmit} className="flex flex-col gap-5" noValidate>
       <Field label="Type of work" htmlFor="categoryId" error={errors.categoryId?.message}>
         <select
           id="categoryId"
@@ -215,12 +233,21 @@ export function RequestForm({ initial, submitLabel, isSubmitting, onSubmit, onCa
             <LocateFixed className="h-4 w-4" aria-hidden />
             {locating ? 'Getting your location…' : coords ? 'Update pinned location' : 'Pin my current location'}
           </button>
-          {coords && (
+          {coords ? (
             <span className="font-ui text-xs text-subtle">
               Location pinned — this helps the handyman find you.
             </span>
-          )}
+          ) : needsCoords && !coordsError ? (
+            <span className="font-ui text-xs text-subtle">
+              Required — pin it from the job address, or as close as you can.
+            </span>
+          ) : null}
         </div>
+        {coordsError && !coords && (
+          <p role="alert" className="font-ui text-xs text-destructive">
+            {coordsError}
+          </p>
+        )}
       </Field>
 
       <fieldset className="flex flex-col gap-2">

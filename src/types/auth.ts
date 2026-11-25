@@ -75,6 +75,8 @@ export interface ApiErrorResponse {
   statusCode: number;
   timestamp: string;
   path: string;
+  /** Machine-readable reason, e.g. `AUTH_ACCOUNT_SUSPENDED`. Not on every error. */
+  code?: string;
 }
 
 export type ApiResponse<T = unknown> = ApiSuccessResponse<T> | ApiErrorResponse;

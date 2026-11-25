@@ -233,11 +233,36 @@ export const handymanService = {
     return response.data;
   },
 
-  /** PATCH /api/v1/handyman/service-requests/{id}/complete */
+  /**
+   * PATCH /api/v1/handyman/service-requests/{id}/complete — IN_PROGRESS →
+   * AWAITING_CONFIRMATION. The customer then confirms to close the job.
+   */
   async completeRequest(id: string): Promise<ServiceRequest> {
     const response = await apiClient.patch<ApiSuccessResponse<ServiceRequest>>(
       `/handyman/service-requests/${id}/complete`,
       undefined,
+      { auth: true }
+    );
+    return response.data;
+  },
+
+  /**
+   * PATCH /api/v1/handyman/service-requests/{id}/cancel — backs out of an
+   * ASSIGNED job before it starts; the request returns to OPEN.
+   */
+  async cancelAssignedRequest(id: string): Promise<ServiceRequest> {
+    const response = await apiClient.patch<ApiSuccessResponse<ServiceRequest>>(
+      `/handyman/service-requests/${id}/cancel`,
+      undefined,
+      { auth: true }
+    );
+    return response.data;
+  },
+
+  /** DELETE /api/v1/handyman/applications/{id} — withdraws a PENDING application. */
+  async withdrawApplication(applicationId: string): Promise<HandymanApplication> {
+    const response = await apiClient.delete<ApiSuccessResponse<HandymanApplication>>(
+      `/handyman/applications/${applicationId}`,
       { auth: true }
     );
     return response.data;

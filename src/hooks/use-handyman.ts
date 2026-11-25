@@ -83,6 +83,7 @@ export function useHandymanApplications(options?: QueryOpts<HandymanApplication[
   return useQuery<HandymanApplication[], ApiError>({
     queryKey: handymanKeys.applications(),
     queryFn: () => handymanService.getApplications(),
+    refetchInterval: 15_000,
     ...options,
   });
 }
@@ -183,7 +184,16 @@ export function useApplyToRequest() {
     { id: string; data?: ApplyPayload }
   >({
     mutationFn: ({ id, data }) => handymanService.applyToRequest(id, data),
-    onSuccess: () => {
+    onSuccess: (application) => {
+      queryClient.setQueryData<HandymanApplication[]>(
+        handymanKeys.applications(),
+        (current) => [
+          ...(current ?? []).filter(
+            (existing) => existing.serviceRequestId !== application.serviceRequestId
+          ),
+          application
+        ]
+      );
       queryClient.invalidateQueries({ queryKey: handymanKeys.applications() });
       queryClient.invalidateQueries({ queryKey: handymanKeys.requests() });
       queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
@@ -209,6 +219,31 @@ export function useCompleteRequest() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: handymanKeys.requests() });
       queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
+    },
+  });
+}
+
+/** Backs out of an ASSIGNED job; it goes back to the open pool. */
+export function useCancelAssignedRequest() {
+  const queryClient = useQueryClient();
+  return useMutation<ServiceRequest, ApiError, string>({
+    mutationFn: (id) => handymanService.cancelAssignedRequest(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: handymanKeys.applications() });
+      queryClient.invalidateQueries({ queryKey: handymanKeys.requests() });
+      queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
+    },
+  });
+}
+
+/** Takes back a PENDING application. Takes the application id, not the request id. */
+export function useWithdrawApplication() {
+  const queryClient = useQueryClient();
+  return useMutation<HandymanApplication, ApiError, string>({
+    mutationFn: (applicationId) => handymanService.withdrawApplication(applicationId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: handymanKeys.applications() });
+      queryClient.invalidateQueries({ queryKey: handymanKeys.requests() });
     },
   });
 }

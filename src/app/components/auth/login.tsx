@@ -4,7 +4,7 @@ import type React from 'react';
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Eye, EyeOff, Mail } from 'lucide-react';
@@ -25,6 +25,13 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Set by the API client when a session ends (see endSession in api-client).
+  const searchParams = useSearchParams();
+  const notice = searchParams.get('suspended')
+    ? 'This account is not active. Contact support for assistance.'
+    : searchParams.get('expired')
+      ? 'Your session has expired. Please sign in again.'
+      : null;
 
   const {
     register,
@@ -42,7 +49,7 @@ export default function LoginPage() {
     try {
       const response = await authService.login(data);
       if (response.tokens.accessToken) {
-        // Writes localStorage and the middleware cookie together, with the
+        // Writes localStorage and the proxy cookie together, with the
         // cookie expiring when the JWT does rather than on a fixed 24h timer.
         setTokens(response.tokens.accessToken, response.tokens.refreshToken);
       }
@@ -91,8 +98,10 @@ export default function LoginPage() {
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-        {error && (
-          <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</div>
+        {(error ?? notice) && (
+          <div role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+            {error ?? notice}
+          </div>
         )}
 
         <div className="space-y-2">

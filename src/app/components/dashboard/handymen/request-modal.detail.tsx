@@ -5,12 +5,14 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ArrowLeft } from 'lucide-react';
 import Image from 'next/image';
 import { ImageGalleryModal } from './image-gallery-modal';
+import type { KnownApplicationStatus } from '@/types/handyman';
 
 interface RequestDetailModalProps {
   request: Request;
   onBack: () => void;
   onAccept?: () => void;
   onDecline?: () => void;
+  applicationStatus?: KnownApplicationStatus;
 }
 
 export function RequestDetailModal({
@@ -18,6 +20,7 @@ export function RequestDetailModal({
   onBack,
   onAccept,
   onDecline,
+  applicationStatus,
 }: RequestDetailModalProps) {
   const { user, jobDescription, estimatedBudget, images } = request;
   const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(null);
@@ -69,21 +72,36 @@ export function RequestDetailModal({
               </div>
             </div>
 
-            {/* Accept / Decline Buttons (moved to header) */}
             <div className="flex gap-3">
-              <Button
-                variant="outline"
-                onClick={onDecline}
-                className="bg-surface-muted border-none hover:bg-surface-muted text-strong px-6"
-              >
-                Decline
-              </Button>
-              <Button
-                onClick={onAccept}
-                className="bg-brand hover:bg-brand-hover text-white px-6"
-              >
-                Accept
-              </Button>
+              {applicationStatus === 'PENDING' ? (
+                <span role="status" className="font-ui text-sm font-semibold text-accent-yellow-foreground">
+                  Waiting for customer approval
+                </span>
+              ) : applicationStatus === 'ACCEPTED' ? (
+                <span role="status" className="font-ui text-sm font-semibold text-brand">
+                  Customer accepted — this job is in Ongoing
+                </span>
+              ) : applicationStatus === 'REJECTED' ? (
+                <span role="status" className="font-ui text-sm font-semibold text-body">
+                  Customer declined
+                </span>
+              ) : (
+                <>
+                  <Button
+                    variant="outline"
+                    onClick={onDecline}
+                    className="bg-surface-muted border-none hover:bg-surface-muted text-strong px-6"
+                  >
+                    Decline
+                  </Button>
+                  <Button
+                    onClick={onAccept}
+                    className="bg-brand hover:bg-brand-hover text-white px-6"
+                  >
+                    Apply
+                  </Button>
+                </>
+              )}
             </div>
           </div>
 

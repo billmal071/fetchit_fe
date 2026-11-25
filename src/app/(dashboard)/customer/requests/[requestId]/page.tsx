@@ -164,7 +164,9 @@ export default function CustomerRequestDetailPage() {
                       {request.status === 'ASSIGNED' &&
                         'Call to arrange a visit. The job shows “In progress” once they start.'}
                       {request.status === 'IN_PROGRESS' &&
-                        'Work has started. Confirm below once the job is done to your satisfaction.'}
+                        'Work has started. You’ll be asked to confirm once they mark the job done.'}
+                      {request.status === 'AWAITING_CONFIRMATION' &&
+                        `${handymanName} says the job is done. Check the work, then confirm it.`}
                       {request.status === 'COMPLETED' &&
                         `Completed${request.completedAt ? ` on ${formatDate(request.completedAt)}` : ''}.`}
                     </p>

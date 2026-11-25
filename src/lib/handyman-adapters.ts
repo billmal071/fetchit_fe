@@ -2,14 +2,48 @@ import type { Request as UiRequest } from '@/types/dashboard';
 import type {
   DashboardView,
   HandymanDashboard,
+  ApplicationStatus,
+  KnownApplicationStatus,
   ServiceRequest,
   ServiceRequestStatus,
   VerificationStatus,
 } from '@/types/handyman';
 
 /** Statuses that mean "already mine and in flight". */
-const ONGOING_STATUSES = new Set(['ASSIGNED', 'ACCEPTED', 'IN_PROGRESS']);
+const ONGOING_STATUSES = new Set(['ASSIGNED', 'ACCEPTED', 'IN_PROGRESS', 'AWAITING_CONFIRMATION']);
 const COMPLETED_STATUSES = new Set(['COMPLETED', 'CLOSED']);
+const ACCEPTED_APPLICATION_NOTICE_PREFIX = 'handyman:accepted-application-notice:';
+
+/** Rejection notices are visible only for the login in which they arrived. */
+export function wasUpdatedAfterLogin(updatedAt?: string, lastLoginAt?: string): boolean {
+  if (!updatedAt || !lastLoginAt) return false;
+  const updatedTime = Date.parse(updatedAt);
+  const loginTime = Date.parse(lastLoginAt);
+  return Number.isFinite(updatedTime) && Number.isFinite(loginTime) && updatedTime > loginTime;
+}
+
+export function toKnownApplicationStatus(
+  status?: ApplicationStatus
+): KnownApplicationStatus | undefined {
+  switch (status) {
+    case 'PENDING':
+      return 'PENDING';
+    case 'ACCEPTED':
+      return 'ACCEPTED';
+    case 'REJECTED':
+      return 'REJECTED';
+    default:
+      return undefined;
+  }
+}
+
+export function wasAcceptanceNoticeSeen(applicationId: string): boolean {
+  return sessionStorage.getItem(`${ACCEPTED_APPLICATION_NOTICE_PREFIX}${applicationId}`) === 'true';
+}
+
+export function markAcceptanceNoticeSeen(applicationId: string): void {
+  sessionStorage.setItem(`${ACCEPTED_APPLICATION_NOTICE_PREFIX}${applicationId}`, 'true');
+}
 
 /**
  * Collapses the backend's status vocabulary onto the three tabs the design
