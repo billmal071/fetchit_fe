@@ -21,14 +21,13 @@ import {
   useWithdrawApplication,
 } from '@/hooks/use-handyman';
 import {
-  declinedApplications,
+  applicationBadgeFor,
   declinedRequests as selectDeclinedRequests,
   findNewlyAcceptedApplication,
   hiddenRequestIds,
   markAcceptanceNoticeSeen,
   shouldRedirectToOngoing,
   toBannerStatus,
-  toKnownApplicationStatus,
   toUiRequest,
   toUiRequests,
   wasAcceptanceNoticeSeen,
@@ -93,15 +92,6 @@ function JobsPageContent() {
     () => new Map(applications.map((application) => [application.serviceRequestId, application])),
     [applications]
   );
-  const currentSessionRejectedApplications = useMemo(
-    () => declinedApplications(applications, user?.lastLoginAt),
-    [applications, user?.lastLoginAt]
-  );
-  const currentSessionRejectedIds = useMemo(
-    () => new Set(currentSessionRejectedApplications.map((application) => application.serviceRequestId)),
-    [currentSessionRejectedApplications]
-  );
-
   const newlyAcceptedApplication = useMemo(
     () => findNewlyAcceptedApplication(applications, user?.lastLoginAt),
     [applications, user?.lastLoginAt]
@@ -223,12 +213,10 @@ function JobsPageContent() {
         : 'No completed jobs';
   const selectedApplication =
     selectedRequest && applicationsByRequestId.get(selectedRequest.id);
-  const knownSelectedApplicationStatus = toKnownApplicationStatus(selectedApplication?.status);
-  const selectedApplicationStatus =
-    knownSelectedApplicationStatus === 'REJECTED' &&
-    !currentSessionRejectedIds.has(selectedRequest?.id ?? '')
-      ? undefined
-      : knownSelectedApplicationStatus;
+  const selectedApplicationStatus = applicationBadgeFor(
+    selectedApplication,
+    user?.lastLoginAt
+  );
 
   return (
     <div className="w-full">
@@ -271,13 +259,8 @@ function JobsPageContent() {
               const pendingApplicationId =
                 tab === 'new' ? pendingApplicationIds.get(request.id) : undefined;
               const application = applicationsByRequestId.get(request.id);
-              const knownApplicationStatus = toKnownApplicationStatus(application?.status);
               const applicationStatus =
-                tab === 'new' &&
-                (knownApplicationStatus !== 'REJECTED' ||
-                  currentSessionRejectedIds.has(request.id))
-                  ? knownApplicationStatus
-                  : undefined;
+                tab === 'new' ? applicationBadgeFor(application, user?.lastLoginAt) : undefined;
               const needsStart = tab === 'ongoing' && NEEDS_START.has(rawStatus);
 
               return (

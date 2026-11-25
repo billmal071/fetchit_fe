@@ -1,5 +1,7 @@
 import type { HandymanApplication, ServiceRequest } from '@/types/handyman';
 import {
+  applicationBadgeFor,
+  declinedApplications,
   declinedRequests,
   findNewlyAcceptedApplication,
   hiddenRequestIds,
@@ -111,16 +113,67 @@ describe('findNewlyAcceptedApplication', () => {
 });
 
 describe('declinedRequests', () => {
-  it('returns requests rejected in this session, except cancelled ones', () => {
+  it('returns requests given to someone else in this session', () => {
     const result = declinedRequests(
-      [app('REJECTED', 'OPEN'), app('REJECTED', 'CANCELLED'), app('REJECTED', 'ASSIGNED', { updatedAt: BEFORE })],
+      [
+        app('REJECTED', 'ASSIGNED'),
+        app('REJECTED', 'IN_PROGRESS'),
+        app('REJECTED', 'COMPLETED'),
+        app('REJECTED', 'AWAITING_CONFIRMATION'),
+      ],
       LOGIN
     );
-    expect(result.map((r) => r.status)).toEqual(['OPEN']);
+    expect(result.map((r) => r.status)).toEqual([
+      'ASSIGNED',
+      'IN_PROGRESS',
+      'COMPLETED',
+      'AWAITING_CONFIRMATION',
+    ]);
+  });
+
+  it('does not treat a rejection on a reopened (OPEN) request as declined', () => {
+    expect(declinedRequests([app('REJECTED', 'OPEN')], LOGIN)).toEqual([]);
+    expect(declinedApplications([app('REJECTED', 'OPEN')], LOGIN)).toEqual([]);
+  });
+
+  it('never returns cancelled requests or rejections from before this login', () => {
+    expect(declinedRequests([app('REJECTED', 'CANCELLED')], LOGIN)).toEqual([]);
+    expect(declinedRequests([app('REJECTED', 'ASSIGNED', { updatedAt: BEFORE })], LOGIN)).toEqual(
+      []
+    );
   });
 
   it('skips rejections without serviceRequest', () => {
     expect(declinedRequests([app('REJECTED')], LOGIN)).toEqual([]);
+  });
+});
+
+describe('applicationBadgeFor', () => {
+  it('shows no badge for a rejection whose request reopened, so Apply is offered', () => {
+    expect(applicationBadgeFor(app('REJECTED', 'OPEN'), LOGIN)).toBeUndefined();
+  });
+
+  it('shows REJECTED for a current-session rejection on a job given away', () => {
+    expect(applicationBadgeFor(app('REJECTED', 'ASSIGNED'), LOGIN)).toBe('REJECTED');
+  });
+
+  it('shows no badge for old or cancelled-request rejections', () => {
+    expect(
+      applicationBadgeFor(app('REJECTED', 'ASSIGNED', { updatedAt: BEFORE }), LOGIN)
+    ).toBeUndefined();
+    expect(applicationBadgeFor(app('REJECTED', 'CANCELLED'), LOGIN)).toBeUndefined();
+  });
+
+  it('shows no badge for a rejection without serviceRequest', () => {
+    expect(applicationBadgeFor(app('REJECTED'), LOGIN)).toBeUndefined();
+  });
+
+  it('passes PENDING and ACCEPTED through and ignores unknown or missing applications', () => {
+    expect(applicationBadgeFor(app('PENDING', 'OPEN'), LOGIN)).toBe('PENDING');
+    expect(applicationBadgeFor(app('ACCEPTED', 'ASSIGNED'), LOGIN)).toBe('ACCEPTED');
+    expect(applicationBadgeFor(app('WITHDRAWN', 'OPEN'), LOGIN)).toBeUndefined();
+    expect(applicationBadgeFor(undefined, LOGIN)).toBeUndefined();
+    expect(applicationBadgeFor(null, LOGIN)).toBeUndefined();
   });
 });
 

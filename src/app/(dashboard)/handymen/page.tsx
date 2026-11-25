@@ -18,7 +18,7 @@ import {
 } from '@/hooks/use-handyman';
 import { useCurrentUser } from '@/hooks/use-user';
 import {
-  declinedApplications,
+  applicationBadgeFor,
   declinedRequests,
   findNewlyAcceptedApplication,
   formatEarnings,
@@ -28,7 +28,6 @@ import {
   formatRating,
   markAcceptanceNoticeSeen,
   selectDashboard,
-  toKnownApplicationStatus,
   toBannerStatus,
   toUiRequests,
   wasAcceptanceNoticeSeen,
@@ -77,19 +76,8 @@ export default function DashboardPage() {
     () => new Map(applications.map((application) => [application.serviceRequestId, application])),
     [applications]
   );
-  const currentSessionRejectedApplications = useMemo(
-    () => declinedApplications(applications, user?.lastLoginAt),
-    [applications, user?.lastLoginAt]
-  );
-  const currentSessionRejectedIds = new Set(
-    currentSessionRejectedApplications.map((application) => application.serviceRequestId)
-  );
-  const applicationStatusForRequest = (requestId: string) => {
-    const application = applicationsByRequestId.get(requestId);
-    const status = toKnownApplicationStatus(application?.status);
-    if (status === 'REJECTED' && !currentSessionRejectedIds.has(requestId)) return undefined;
-    return status;
-  };
+  const applicationStatusForRequest = (requestId: string) =>
+    applicationBadgeFor(applicationsByRequestId.get(requestId), user?.lastLoginAt);
   const newlyAcceptedApplication = useMemo(
     () => findNewlyAcceptedApplication(applications, user?.lastLoginAt),
     [applications, user?.lastLoginAt]

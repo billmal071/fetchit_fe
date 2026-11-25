@@ -43,20 +43,47 @@ export function findNewlyAcceptedApplication(
 }
 
 /**
- * Rejections that arrived in this login session whose request is known and not
- * cancelled. Applications without `serviceRequest` are skipped.
+ * Whether a rejection should show as a "Customer declined" card: it arrived in
+ * this login session and the job was given to someone else (its request is
+ * known and neither OPEN nor CANCELLED). A REJECTED application on an OPEN
+ * request means the job reopened, and the backend lets the handyman apply
+ * again, so it is an ordinary open job, not a declined one. Applications
+ * without `serviceRequest` are skipped.
  */
+export function isDeclinedApplication(
+  application: HandymanApplication,
+  lastLoginAt?: string
+): boolean {
+  if (upper(application.status) !== 'REJECTED' || !application.serviceRequest) return false;
+  const requestStatus = upper(application.serviceRequest.status);
+  return (
+    requestStatus !== 'OPEN' &&
+    requestStatus !== 'CANCELLED' &&
+    wasUpdatedAfterLogin(application.updatedAt, lastLoginAt)
+  );
+}
+
 export function declinedApplications(
   applications: HandymanApplication[],
   lastLoginAt?: string
 ): HandymanApplication[] {
-  return applications.filter(
-    (application) =>
-      upper(application.status) === 'REJECTED' &&
-      Boolean(application.serviceRequest) &&
-      upper(application.serviceRequest?.status) !== 'CANCELLED' &&
-      wasUpdatedAfterLogin(application.updatedAt, lastLoginAt)
-  );
+  return applications.filter((application) => isDeclinedApplication(application, lastLoginAt));
+}
+
+/**
+ * The application badge a request card should show: PENDING / ACCEPTED as-is,
+ * REJECTED only for a current-session decline (see isDeclinedApplication), and
+ * nothing otherwise, so a reopened job offers Apply like any open job.
+ */
+export function applicationBadgeFor(
+  application: HandymanApplication | null | undefined,
+  lastLoginAt?: string
+): KnownApplicationStatus | undefined {
+  const status = toKnownApplicationStatus(application?.status);
+  if (status === 'REJECTED' && application && !isDeclinedApplication(application, lastLoginAt)) {
+    return undefined;
+  }
+  return status;
 }
 
 /** The requests behind the "Customer declined" cards. */
@@ -100,10 +127,10 @@ export function shouldRedirectToOngoing({
 }
 
 /**
- * Should this handyman's application keep the request out of "New requests"?
+ * Should this handyman's application keep the request out of the browse list?
  * ACCEPTED lives in Ongoing. REJECTED hides it only when the request is no
- * longer OPEN (someone else got it); an OPEN request (reopened after the other
- * handyman cancelled, or declined but left open) stays visible. With no
+ * longer OPEN (someone else got it; the declined card, if any, is rendered
+ * separately); an OPEN request (reopened) stays in browse as a normal job. With no
  * `serviceRequest` the status is unknown, so fall back to hiding any
  * REJECTED/ACCEPTED application.
  */
