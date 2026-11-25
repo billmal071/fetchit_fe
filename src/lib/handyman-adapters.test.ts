@@ -1,5 +1,6 @@
 import {
   markAcceptanceNoticeSeen,
+  resetAcceptanceNoticeMemory,
   toKnownApplicationStatus,
   wasAcceptanceNoticeSeen,
   wasUpdatedAfterLogin,
@@ -21,11 +22,29 @@ describe('wasUpdatedAfterLogin', () => {
     });
 
     describe('acceptance notice session state', () => {
-      beforeEach(() => sessionStorage.clear());
+      beforeEach(() => {
+        sessionStorage.clear();
+        resetAcceptanceNoticeMemory();
+        jest.restoreAllMocks();
+      });
 
       it('records each accepted application notice once per browser session', () => {
         expect(wasAcceptanceNoticeSeen('application-1')).toBe(false);
         markAcceptanceNoticeSeen('application-1');
+        expect(wasAcceptanceNoticeSeen('application-1')).toBe(true);
+        expect(wasAcceptanceNoticeSeen('application-2')).toBe(false);
+      });
+
+      it('does not throw when sessionStorage is unavailable, and still remembers within the page', () => {
+        jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+          throw new Error('blocked');
+        });
+        jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+          throw new Error('blocked');
+        });
+
+        expect(wasAcceptanceNoticeSeen('application-1')).toBe(false);
+        expect(() => markAcceptanceNoticeSeen('application-1')).not.toThrow();
         expect(wasAcceptanceNoticeSeen('application-1')).toBe(true);
         expect(wasAcceptanceNoticeSeen('application-2')).toBe(false);
       });

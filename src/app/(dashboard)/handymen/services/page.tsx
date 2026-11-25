@@ -115,15 +115,17 @@ function JobsPageContent() {
     [applications, user?.lastLoginAt]
   );
 
+  // Once per acceptance. Without the seen check this re-ran whenever the tab
+  // changed, so a handyman with an accepted job that hadn't started was bounced
+  // back to Ongoing every time they opened "New requests".
   useEffect(() => {
     if (tab !== 'new' || !newlyAcceptedApplication) return;
+    if (wasAcceptanceNoticeSeen(newlyAcceptedApplication.id)) return;
+    markAcceptanceNoticeSeen(newlyAcceptedApplication.id);
     setTab('ongoing');
-    if (!wasAcceptanceNoticeSeen(newlyAcceptedApplication.id)) {
-      markAcceptanceNoticeSeen(newlyAcceptedApplication.id);
-      toast.success('Customer accepted your application', {
-        description: 'The job is now in your Ongoing requests.',
-      });
-    }
+    toast.success('Customer accepted your application', {
+      description: 'The job is now in your Ongoing requests.',
+    });
   }, [newlyAcceptedApplication, setTab, tab]);
 
   /** Raw DTOs kept alongside the UI shape so we can read the real status. */

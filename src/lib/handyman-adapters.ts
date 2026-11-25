@@ -37,12 +37,36 @@ export function toKnownApplicationStatus(
   }
 }
 
+/**
+ * sessionStorage can throw (blocked storage, some private modes), and these run
+ * inside effects, where a throw takes the page down. The in-memory set keeps
+ * "seen once" working for the life of the page when storage is unavailable.
+ */
+const seenInMemory = new Set<string>();
+
 export function wasAcceptanceNoticeSeen(applicationId: string): boolean {
-  return sessionStorage.getItem(`${ACCEPTED_APPLICATION_NOTICE_PREFIX}${applicationId}`) === 'true';
+  if (seenInMemory.has(applicationId)) return true;
+  try {
+    return (
+      sessionStorage.getItem(`${ACCEPTED_APPLICATION_NOTICE_PREFIX}${applicationId}`) === 'true'
+    );
+  } catch {
+    return false;
+  }
 }
 
 export function markAcceptanceNoticeSeen(applicationId: string): void {
-  sessionStorage.setItem(`${ACCEPTED_APPLICATION_NOTICE_PREFIX}${applicationId}`, 'true');
+  seenInMemory.add(applicationId);
+  try {
+    sessionStorage.setItem(`${ACCEPTED_APPLICATION_NOTICE_PREFIX}${applicationId}`, 'true');
+  } catch {
+    // Storage unavailable: the in-memory record above still applies.
+  }
+}
+
+/** Test hook: forget what this page has seen. */
+export function resetAcceptanceNoticeMemory(): void {
+  seenInMemory.clear();
 }
 
 /**
