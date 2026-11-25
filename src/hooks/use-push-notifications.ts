@@ -5,7 +5,13 @@ import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { getApiErrorMessage, type ApiError } from '@/lib/api-client';
 import { useCurrentUser } from '@/hooks/use-user';
-import { clearPushOwner, getPushOwner, setPushOwner } from '@/lib/push-session';
+import {
+  beginPushEnable,
+  clearPushOwner,
+  endPushEnable,
+  getPushOwner,
+  setPushOwner,
+} from '@/lib/push-session';
 import {
   SERVICE_WORKER_URL,
   isPushSupported,
@@ -117,6 +123,8 @@ export function usePushNotifications() {
       toast.error('Could not enable browser notifications.');
       return;
     }
+    // Before the first await, so the ownership guard leaves the subscription alone.
+    beginPushEnable(userId);
     setBusy(true);
     try {
       const permission = await Notification.requestPermission();
@@ -152,6 +160,7 @@ export function usePushNotifications() {
     } catch (error) {
       toast.error(getApiErrorMessage(error, 'Could not enable browser notifications.'));
     } finally {
+      endPushEnable();
       setBusy(false);
     }
   }, [config.data, userId]);

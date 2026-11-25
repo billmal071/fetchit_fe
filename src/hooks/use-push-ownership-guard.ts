@@ -4,8 +4,8 @@ import { useEffect, useRef } from 'react';
 import { useCurrentUser } from '@/hooks/use-user';
 import {
   clearPushOwner,
-  dropBrowserPushSubscription,
   getPushOwner,
+  isPushEnableInProgress,
   isPushSupported,
   SERVICE_WORKER_URL,
 } from '@/lib/push-session';
@@ -30,9 +30,14 @@ export function usePushOwnershipGuard(): void {
         const registration = await navigator.serviceWorker.getRegistration(SERVICE_WORKER_URL);
         const existing = await registration?.pushManager.getSubscription();
         if (!existing) return;
-        if (getPushOwner() === userId) return;
-        await dropBrowserPushSubscription();
-        clearPushOwner();
+        // Re-read at the last moment and unsubscribe the same tick: this check
+        // is async, and the user may have enabled push since it started. An
+        // enable() in flight (or finished) owns the subscription.
+        if (getPushOwner() === userId || isPushEnableInProgress(userId)) return;
+        const dropping = existing.unsubscribe();
+        await dropping;
+        // Don't wipe an owner that enable() recorded while we were unsubscribing.
+        if (getPushOwner() !== userId && !isPushEnableInProgress(userId)) clearPushOwner();
       } catch {
         // best effort
       }

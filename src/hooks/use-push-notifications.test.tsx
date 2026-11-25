@@ -6,7 +6,7 @@ import { hydrateRoot, type Root } from 'react-dom/client';
 import { toast } from 'sonner';
 import { usePushNotifications } from './use-push-notifications';
 import { pushService } from '@/lib/push';
-import { getPushOwner, setPushOwner } from '@/lib/push-session';
+import { getPushOwner, isPushEnableInProgress, setPushOwner } from '@/lib/push-session';
 
 const mockUser: { data: { id: string } | undefined; isLoading: boolean } = {
   data: { id: 'u1' },
@@ -179,6 +179,34 @@ describe('usePushNotifications', () => {
     });
     expect(getPushOwner()).toBe('u1');
     expect(result.current.status).toBe('subscribed');
+  });
+
+  it('enable() marks itself in progress for the whole flow, and clears the mark after', async () => {
+    setupBrowser({ existing: null });
+    const { result } = renderHook(() => usePushNotifications(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
+
+    let duringPost = false;
+    svc.subscribe.mockImplementation(async () => {
+      duringPost = isPushEnableInProgress('u1');
+    });
+    await act(async () => {
+      await result.current.enable();
+    });
+
+    expect(duringPost).toBe(true);
+    expect(isPushEnableInProgress('u1')).toBe(false);
+  });
+
+  it('enable() clears the in-progress mark when it fails', async () => {
+    setupBrowser({ existing: null });
+    const { result } = renderHook(() => usePushNotifications(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
+    svc.subscribe.mockRejectedValue(new Error('nope'));
+    await act(async () => {
+      await result.current.enable();
+    });
+    expect(isPushEnableInProgress('u1')).toBe(false);
   });
 
   it('enable() does not set the owner when the POST fails', async () => {

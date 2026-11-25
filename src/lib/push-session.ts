@@ -41,6 +41,26 @@ export function clearPushOwner(): void {
 }
 
 /**
+ * The user whose enable() is in flight, in memory only. enable() takes several
+ * async steps (permission, registration, a POST) before it records the owner,
+ * and the ownership guard must not drop the subscription it is binding in the
+ * meantime.
+ */
+let enablingFor: string | null = null;
+
+export function beginPushEnable(userId: string): void {
+  enablingFor = userId;
+}
+
+export function endPushEnable(): void {
+  enablingFor = null;
+}
+
+export function isPushEnableInProgress(userId: string): boolean {
+  return enablingFor === userId;
+}
+
+/**
  * Drop this browser's push subscription without any network or auth. Once the
  * browser unsubscribes, the push service answers 410 and the backend deletes
  * the row on its next send, so this works even after the session expired and
