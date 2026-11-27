@@ -18,7 +18,7 @@ function safeUrl(value) {
     // protocol-relative '//evil.com'. Re-check the normalised path.
     if (parsed.pathname.charAt(1) === '/' || parsed.pathname.charAt(1) === '\\') return '/';
     return parsed.pathname + parsed.search + parsed.hash;
-  } catch (e) {
+  } catch {
     return '/';
   }
 }
@@ -35,7 +35,7 @@ self.addEventListener('push', function (event) {
   var payload = {};
   try {
     if (event.data) payload = event.data.json() || {};
-  } catch (e) {
+  } catch {
     payload = {};
   }
   if (typeof payload !== 'object' || payload === null) payload = {};
