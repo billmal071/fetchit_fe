@@ -96,8 +96,26 @@ describe.each([
   ['services page (New tab)', ServicesPage],
   ['dashboard page', DashboardPage],
 ])('handyman %s', (_label, Page) => {
+  it('shows "Customer declined" with no Apply for an explicit decline of a still-OPEN job', () => {
+    // Decline only rejects the application: the request stays OPEN, unmodified.
+    const open = { ...request('r7', 'OPEN', 'Declined Dayo'), updatedAt: '2026-11-25T11:00:00.000Z' };
+    mockHooks.browse = [open];
+    mockHooks.applications = [application('REJECTED', open)];
+
+    render(<Page />);
+
+    expect(screen.getAllByText('Declined Dayo')).toHaveLength(1);
+    expect(screen.getByText(/customer declined/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Apply' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/waiting for customer approval/i)).not.toBeInTheDocument();
+  });
+
   it('offers Apply, not "Customer declined", for a rejected application on a reopened job', () => {
-    const reopened = request('r1', 'OPEN', 'Reopened Rita');
+    // The request changed after the rejection (accepted handyman cancelled).
+    const reopened = {
+      ...request('r1', 'OPEN', 'Reopened Rita'),
+      updatedAt: '2026-11-25T12:45:00.000Z',
+    };
     mockHooks.browse = [reopened];
     mockHooks.applications = [application('REJECTED', reopened)];
 

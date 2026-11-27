@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import {
   useMutation,
   useQuery,
@@ -34,8 +35,8 @@ export const handymanKeys = {
   requests: () => [...handymanKeys.all, 'service-requests'] as const,
   assigned: (params: AssignedRequestParams) =>
     [...handymanKeys.requests(), 'assigned', params] as const,
-  browse: (params: PaginationParams) =>
-    [...handymanKeys.requests(), 'browse', params] as const,
+  browseAll: () => [...handymanKeys.requests(), 'browse'] as const,
+  browse: (params: PaginationParams) => [...handymanKeys.browseAll(), params] as const,
   categories: ['service-categories'] as const,
 };
 
@@ -79,13 +80,33 @@ export function useHandymanDocuments(options?: QueryOpts<HandymanDocument[]>) {
   });
 }
 
+/**
+ * The handyman's applications, polled every 15s. When a poll changes what they
+ * say (an application or its request changed status, e.g. a job reopened after
+ * the accepted handyman cancelled), the browse list is refetched too, so it
+ * does not lag until the next focus or remount. Unchanged polls cost nothing
+ * extra: structural sharing keeps `data` referentially stable.
+ */
 export function useHandymanApplications(options?: QueryOpts<HandymanApplication[]>) {
-  return useQuery<HandymanApplication[], ApiError>({
+  const queryClient = useQueryClient();
+  const query = useQuery<HandymanApplication[], ApiError>({
     queryKey: handymanKeys.applications(),
     queryFn: () => handymanService.getApplications(),
     refetchInterval: 15_000,
     ...options,
   });
+
+  const previous = useRef<HandymanApplication[] | undefined>(undefined);
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = query.data;
+    // Skip the first load: the browse list is being fetched alongside it.
+    if (before && query.data && before !== query.data) {
+      queryClient.invalidateQueries({ queryKey: handymanKeys.browseAll() });
+    }
+  }, [query.data, queryClient]);
+
+  return query;
 }
 
 /** Jobs already assigned to this handyman. Pass `filter` to page the tabs server-side. */

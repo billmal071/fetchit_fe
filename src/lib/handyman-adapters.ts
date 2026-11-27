@@ -43,24 +43,43 @@ export function findNewlyAcceptedApplication(
 }
 
 /**
+ * Whether the request was modified after the application was rejected. The
+ * backend's explicit decline (PATCH .../reject) writes only the application,
+ * leaving the request OPEN and untouched; a reopened job (the accepted handyman
+ * cancelled) writes the request AFTER the earlier auto-reject of the others. So
+ * on an OPEN request a rejection older than the request's own updatedAt means
+ * "the job reopened". Unknown or unparsable timestamps count as reopened, which
+ * keeps Apply available (the backend allows re-applying either way).
+ *
+ * Known gap: a customer editing the request after explicitly declining also
+ * bumps its updatedAt, and reads as reopened (the notice is then hidden). The
+ * API has no field that tells the two apart.
+ */
+function requestChangedAfterRejection(application: HandymanApplication): boolean {
+  const requestTime = Date.parse(application.serviceRequest?.updatedAt ?? '');
+  const applicationTime = Date.parse(application.updatedAt ?? '');
+  if (!Number.isFinite(requestTime) || !Number.isFinite(applicationTime)) return true;
+  return requestTime > applicationTime;
+}
+
+/**
  * Whether a rejection should show as a "Customer declined" card: it arrived in
- * this login session and the job was given to someone else (its request is
- * known and neither OPEN nor CANCELLED). A REJECTED application on an OPEN
- * request means the job reopened, and the backend lets the handyman apply
- * again, so it is an ordinary open job, not a declined one. Applications
- * without `serviceRequest` are skipped.
+ * this login session and either the job was given to someone else (its request
+ * is known and neither OPEN nor CANCELLED) or the customer declined it while the
+ * request stayed OPEN. A REJECTED application on an OPEN request that changed
+ * after the rejection means the job reopened (see requestChangedAfterRejection)
+ * and is an ordinary open job. Applications without `serviceRequest` are skipped.
  */
 export function isDeclinedApplication(
   application: HandymanApplication,
   lastLoginAt?: string
 ): boolean {
   if (upper(application.status) !== 'REJECTED' || !application.serviceRequest) return false;
+  if (!wasUpdatedAfterLogin(application.updatedAt, lastLoginAt)) return false;
   const requestStatus = upper(application.serviceRequest.status);
-  return (
-    requestStatus !== 'OPEN' &&
-    requestStatus !== 'CANCELLED' &&
-    wasUpdatedAfterLogin(application.updatedAt, lastLoginAt)
-  );
+  if (requestStatus === 'CANCELLED') return false;
+  if (requestStatus === 'OPEN') return !requestChangedAfterRejection(application);
+  return true;
 }
 
 export function declinedApplications(

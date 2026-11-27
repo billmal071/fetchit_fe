@@ -71,6 +71,16 @@ describe('wasUpdatedAfterLogin', () => {
 const LOGIN = '2026-11-25T12:00:00.000Z';
 const AFTER = '2026-11-25T12:30:00.000Z';
 const BEFORE = '2026-11-25T11:00:00.000Z';
+const LATER = '2026-11-25T12:45:00.000Z';
+
+/** A rejected application on an OPEN request whose own updatedAt is `requestUpdatedAt`. */
+function rejectedOnOpen(requestUpdatedAt?: string): HandymanApplication {
+  const rejected = app('REJECTED', 'OPEN');
+  return {
+    ...rejected,
+    serviceRequest: { ...rejected.serviceRequest!, updatedAt: requestUpdatedAt } as ServiceRequest,
+  };
+}
 
 function app(
   status: string,
@@ -131,9 +141,24 @@ describe('declinedRequests', () => {
     ]);
   });
 
-  it('does not treat a rejection on a reopened (OPEN) request as declined', () => {
+  it('treats a rejection the request was not modified after as an explicit decline, even while OPEN', () => {
+    // The customer's Decline rejects only the application; the request stays OPEN
+    // and untouched, so its updatedAt is not newer than the application's.
+    const declined = rejectedOnOpen(BEFORE);
+    expect(declinedApplications([declined], LOGIN)).toEqual([declined]);
+    expect(declinedRequests([declined], LOGIN)).toEqual([declined.serviceRequest]);
+    expect(declinedRequests([rejectedOnOpen(AFTER)], LOGIN)).toHaveLength(1);
+  });
+
+  it('does not treat a rejection on a reopened request (modified after the rejection) as declined', () => {
+    expect(declinedRequests([rejectedOnOpen(LATER)], LOGIN)).toEqual([]);
+    expect(declinedApplications([rejectedOnOpen(LATER)], LOGIN)).toEqual([]);
+  });
+
+  it('falls back to "reopened" on an OPEN request when the timestamps cannot be compared', () => {
     expect(declinedRequests([app('REJECTED', 'OPEN')], LOGIN)).toEqual([]);
-    expect(declinedApplications([app('REJECTED', 'OPEN')], LOGIN)).toEqual([]);
+    expect(declinedRequests([rejectedOnOpen(undefined)], LOGIN)).toEqual([]);
+    expect(declinedRequests([rejectedOnOpen('garbage')], LOGIN)).toEqual([]);
   });
 
   it('never returns cancelled requests or rejections from before this login', () => {
@@ -150,7 +175,17 @@ describe('declinedRequests', () => {
 
 describe('applicationBadgeFor', () => {
   it('shows no badge for a rejection whose request reopened, so Apply is offered', () => {
+    expect(applicationBadgeFor(rejectedOnOpen(LATER), LOGIN)).toBeUndefined();
     expect(applicationBadgeFor(app('REJECTED', 'OPEN'), LOGIN)).toBeUndefined();
+  });
+
+  it('shows REJECTED for an explicit decline of a still-OPEN request', () => {
+    expect(applicationBadgeFor(rejectedOnOpen(BEFORE), LOGIN)).toBe('REJECTED');
+  });
+
+  it('shows no badge for an old explicit decline on an OPEN request', () => {
+    const old = { ...rejectedOnOpen(BEFORE), updatedAt: BEFORE };
+    expect(applicationBadgeFor(old, LOGIN)).toBeUndefined();
   });
 
   it('shows REJECTED for a current-session rejection on a job given away', () => {
