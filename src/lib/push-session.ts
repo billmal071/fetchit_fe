@@ -40,24 +40,67 @@ export function clearPushOwner(): void {
   }
 }
 
+/** localStorage key for the cross-tab enable lease: `<userId>:<epoch ms>`. */
+export const PUSH_ENABLING_KEY = 'push:enabling';
+
+/** A lease older than this is ignored, so a tab that died mid-enable cannot block the guard forever. */
+const ENABLE_LEASE_MS = 2 * 60 * 1000;
+
 /**
- * The user whose enable() is in flight, in memory only. enable() takes several
- * async steps (permission, registration, a POST) before it records the owner,
- * and the ownership guard must not drop the subscription it is binding in the
- * meantime.
+ * The user whose enable() is in flight. enable() takes several async steps
+ * (permission, registration, a POST) before it records the owner, and the
+ * ownership guard must not drop the subscription it is binding in the meantime.
+ * Kept in memory (this tab) and as a short-lived localStorage lease so the
+ * guard in another tab sees it too.
  */
 let enablingFor: string | null = null;
 
 export function beginPushEnable(userId: string): void {
   enablingFor = userId;
+  try {
+    localStorage.setItem(PUSH_ENABLING_KEY, `${userId}:${Date.now()}`);
+  } catch {
+    // storage unavailable: only this tab is protected
+  }
 }
 
 export function endPushEnable(): void {
   enablingFor = null;
+  try {
+    localStorage.removeItem(PUSH_ENABLING_KEY);
+  } catch {
+    // ignore
+  }
 }
 
 export function isPushEnableInProgress(userId: string): boolean {
-  return enablingFor === userId;
+  if (enablingFor === userId) return true;
+  try {
+    const lease = localStorage.getItem(PUSH_ENABLING_KEY);
+    if (!lease) return false;
+    const at = lease.lastIndexOf(':');
+    const ts = Number(lease.slice(at + 1));
+    return (
+      lease.slice(0, at) === userId && Number.isFinite(ts) && Date.now() - ts < ENABLE_LEASE_MS
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** The guard's unsubscribe, while it is resolving, so enable() never reuses a dying subscription. */
+let guardDrop: Promise<unknown> | null = null;
+
+export function setPushGuardDrop(drop: Promise<unknown> | null): void {
+  guardDrop = drop;
+}
+
+export async function waitForPushGuardDrop(): Promise<void> {
+  try {
+    await guardDrop;
+  } catch {
+    // the guard already swallows its own errors
+  }
 }
 
 /**

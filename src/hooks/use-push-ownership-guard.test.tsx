@@ -1,6 +1,12 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { usePushOwnershipGuard } from './use-push-ownership-guard';
-import { beginPushEnable, endPushEnable, getPushOwner, setPushOwner } from '@/lib/push-session';
+import {
+  PUSH_ENABLING_KEY,
+  beginPushEnable,
+  endPushEnable,
+  getPushOwner,
+  setPushOwner,
+} from '@/lib/push-session';
 
 const mockUser: { data: { id: string } | undefined } = { data: { id: 'b' } };
 jest.mock('@/hooks/use-user', () => ({ useCurrentUser: () => mockUser }));
@@ -128,6 +134,27 @@ describe('usePushOwnershipGuard', () => {
 
       expect(unsubscribe).not.toHaveBeenCalled();
       expect(getPushOwner()).toBe('b');
+    });
+
+    it('leaves the subscription alone while another tab holds a fresh enable lease', async () => {
+      const { unsubscribe, getSubscription, release } = setupSlowBrowser();
+      renderHook(() => usePushOwnershipGuard());
+      await waitFor(() => expect(getSubscription).toHaveBeenCalled());
+
+      localStorage.setItem(PUSH_ENABLING_KEY, `b:${Date.now()}`); // written by another tab
+      release();
+      await new Promise((r) => setTimeout(r, 10));
+
+      expect(unsubscribe).not.toHaveBeenCalled();
+    });
+
+    it('ignores an expired enable lease', async () => {
+      localStorage.setItem(PUSH_ENABLING_KEY, `b:${Date.now() - 10 * 60 * 1000}`);
+      const { unsubscribe, getSubscription, release } = setupSlowBrowser();
+      renderHook(() => usePushOwnershipGuard());
+      await waitFor(() => expect(getSubscription).toHaveBeenCalled());
+      release();
+      await waitFor(() => expect(unsubscribe).toHaveBeenCalledTimes(1));
     });
 
     it('still drops a foreign subscription when nobody enabled push', async () => {

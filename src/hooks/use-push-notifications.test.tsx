@@ -6,7 +6,12 @@ import { hydrateRoot, type Root } from 'react-dom/client';
 import { toast } from 'sonner';
 import { usePushNotifications } from './use-push-notifications';
 import { pushService } from '@/lib/push';
-import { getPushOwner, isPushEnableInProgress, setPushOwner } from '@/lib/push-session';
+import {
+  getPushOwner,
+  isPushEnableInProgress,
+  setPushGuardDrop,
+  setPushOwner,
+} from '@/lib/push-session';
 
 const mockUser: { data: { id: string } | undefined; isLoading: boolean } = {
   data: { id: 'u1' },
@@ -153,6 +158,44 @@ describe('usePushNotifications', () => {
       await result.current.enable();
     });
     expect(existing.unsubscribe).not.toHaveBeenCalled();
+  });
+
+  it('enable(): unsubscribes a reused subscription owned by another user when the POST fails', async () => {
+    setPushOwner('a');
+    const existing = makeSub();
+    setupBrowser({ existing });
+    const { result } = renderHook(() => usePushNotifications(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
+    svc.subscribe.mockRejectedValue(new Error('nope'));
+    await act(async () => {
+      await result.current.enable();
+    });
+    expect(existing.unsubscribe).toHaveBeenCalled();
+  });
+
+  it('enable(): waits for an in-flight guard drop before looking up the subscription', async () => {
+    const { pushManager, created } = setupBrowser({ existing: null });
+    const { result } = renderHook(() => usePushNotifications(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
+    let finish: () => void = () => {};
+    setPushGuardDrop(new Promise<void>((r) => (finish = r)));
+    pushManager.getSubscription.mockClear();
+    let done = false;
+    let p: Promise<void> = Promise.resolve();
+    await act(async () => {
+      p = result.current.enable().then(() => {
+        done = true;
+      });
+      await new Promise((r) => setTimeout(r, 10));
+    });
+    expect(pushManager.getSubscription).not.toHaveBeenCalled();
+    expect(done).toBe(false);
+    await act(async () => {
+      finish();
+      await p;
+    });
+    expect(pushManager.getSubscription).toHaveBeenCalled();
+    expect(created.unsubscribe).not.toHaveBeenCalled();
   });
 
   it('never adopts a subscription owned by someone else', async () => {
