@@ -5,6 +5,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
   type UseQueryOptions,
 } from '@tanstack/react-query';
 import { handymanService } from '@/lib/handyman';
@@ -39,6 +40,18 @@ export const handymanKeys = {
   browse: (params: PaginationParams) => [...handymanKeys.browseAll(), params] as const,
   categories: ['service-categories'] as const,
 };
+
+/**
+ * Invalidates every request list except browse. Application-changing mutations
+ * use this: `useHandymanApplications` already refetches browse when the
+ * applications data changes, and invalidating it here too fetched it twice.
+ */
+function invalidateRequestsExceptBrowse(queryClient: QueryClient) {
+  return queryClient.invalidateQueries({
+    queryKey: handymanKeys.requests(),
+    predicate: (query) => query.queryKey[2] !== 'browse',
+  });
+}
 
 type QueryOpts<T> = Omit<UseQueryOptions<T, ApiError>, 'queryKey' | 'queryFn'>;
 
@@ -216,7 +229,7 @@ export function useApplyToRequest() {
         ]
       );
       queryClient.invalidateQueries({ queryKey: handymanKeys.applications() });
-      queryClient.invalidateQueries({ queryKey: handymanKeys.requests() });
+      invalidateRequestsExceptBrowse(queryClient);
       queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
     },
   });
@@ -251,7 +264,7 @@ export function useCancelAssignedRequest() {
     mutationFn: (id) => handymanService.cancelAssignedRequest(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: handymanKeys.applications() });
-      queryClient.invalidateQueries({ queryKey: handymanKeys.requests() });
+      invalidateRequestsExceptBrowse(queryClient);
       queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
     },
   });
@@ -264,7 +277,7 @@ export function useWithdrawApplication() {
     mutationFn: (applicationId) => handymanService.withdrawApplication(applicationId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: handymanKeys.applications() });
-      queryClient.invalidateQueries({ queryKey: handymanKeys.requests() });
+      invalidateRequestsExceptBrowse(queryClient);
     },
   });
 }

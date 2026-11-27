@@ -3,10 +3,20 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { HandymanApplication } from '@/types/handyman';
 import { handymanService } from '@/lib/handyman';
-import { useBrowseRequests, useHandymanApplications } from '../use-handyman';
+import {
+  useApplyToRequest,
+  useBrowseRequests,
+  useHandymanApplications,
+  useWithdrawApplication,
+} from '../use-handyman';
 
 jest.mock('@/lib/handyman', () => ({
-  handymanService: { getApplications: jest.fn(), browseRequests: jest.fn() },
+  handymanService: {
+    getApplications: jest.fn(),
+    browseRequests: jest.fn(),
+    applyToRequest: jest.fn(),
+    withdrawApplication: jest.fn(),
+  },
 }));
 
 const service = handymanService as jest.Mocked<typeof handymanService>;
@@ -22,6 +32,8 @@ const rejected = (requestStatus: string): HandymanApplication[] =>
   ] as unknown as HandymanApplication[];
 
 describe('handyman query wiring', () => {
+  beforeEach(() => jest.clearAllMocks());
+
   it('refetches the browse list when the applications data changes, not on an unchanged poll', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: ReactNode }) => (
@@ -50,5 +62,68 @@ describe('handyman query wiring', () => {
       await result.current.apps.refetch();
     });
     await waitFor(() => expect(service.browseRequests).toHaveBeenCalledTimes(2));
+  });
+
+  const setup = () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    service.getApplications.mockResolvedValue([]);
+    service.browseRequests.mockResolvedValue({ data: [] } as never);
+    return renderHook(
+      () => ({
+        apps: useHandymanApplications(),
+        browse: useBrowseRequests({}),
+        apply: useApplyToRequest(),
+        withdraw: useWithdrawApplication(),
+      }),
+      { wrapper }
+    );
+  };
+
+  it('fetches browse once, not twice, after applying', async () => {
+    const { result } = setup();
+    await waitFor(() => expect(result.current.browse.isSuccess).toBe(true));
+    await waitFor(() => expect(result.current.apps.isSuccess).toBe(true));
+    expect(service.browseRequests).toHaveBeenCalledTimes(1);
+
+    const app = { ...rejected('OPEN')[0], status: 'PENDING' } as HandymanApplication;
+    service.applyToRequest.mockResolvedValue(app);
+    service.getApplications.mockResolvedValue([app]);
+    await act(async () => {
+      await result.current.apply.mutateAsync({ id: 'req-1' });
+    });
+    await waitFor(() => expect(result.current.apps.data).toEqual([app]));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(service.browseRequests).toHaveBeenCalledTimes(2);
+  });
+
+  it('fetches browse once, not twice, after withdrawing', async () => {
+    const pending = { ...rejected('OPEN')[0], status: 'PENDING' } as HandymanApplication;
+    const { result } = setup();
+    service.getApplications.mockResolvedValue([pending]);
+    await act(async () => {
+      await result.current.apps.refetch();
+    });
+    await waitFor(() => expect(result.current.browse.isSuccess).toBe(true));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    service.browseRequests.mockClear();
+
+    const withdrawn = { ...pending, status: 'WITHDRAWN' } as HandymanApplication;
+    service.withdrawApplication.mockResolvedValue(withdrawn);
+    service.getApplications.mockResolvedValue([withdrawn]);
+    await act(async () => {
+      await result.current.withdraw.mutateAsync('app-1');
+    });
+    await waitFor(() => expect(result.current.apps.data).toEqual([withdrawn]));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(service.browseRequests).toHaveBeenCalledTimes(1);
   });
 });
