@@ -7,6 +7,7 @@ import {
   getPushOwner,
   isPushEnableInProgress,
   isPushSupported,
+  setPushGuardDrop,
   SERVICE_WORKER_URL,
 } from '@/lib/push-session';
 
@@ -15,6 +16,11 @@ import {
  * (e.g. the previous user closed the tab without logging out), drop it so the
  * new user does not receive the old user's notifications. Runs once per user
  * id per mount; errors are swallowed.
+ *
+ * Cross-tab: an in-flight enable() publishes a short-lived localStorage lease
+ * (see beginPushEnable) that this guard honours in any tab. A tab that opens
+ * the lease-less window between enable()'s permission prompt and its first
+ * await is the only remaining gap.
  */
 export function usePushOwnershipGuard(): void {
   const { data: user } = useCurrentUser();
@@ -35,7 +41,12 @@ export function usePushOwnershipGuard(): void {
         // enable() in flight (or finished) owns the subscription.
         if (getPushOwner() === userId || isPushEnableInProgress(userId)) return;
         const dropping = existing.unsubscribe();
-        await dropping;
+        setPushGuardDrop(dropping); // enable() waits for this before reusing a subscription
+        try {
+          await dropping;
+        } finally {
+          setPushGuardDrop(null);
+        }
         // Don't wipe an owner that enable() recorded while we were unsubscribing.
         if (getPushOwner() !== userId && !isPushEnableInProgress(userId)) clearPushOwner();
       } catch {

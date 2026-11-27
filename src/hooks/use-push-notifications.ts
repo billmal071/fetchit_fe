@@ -11,6 +11,7 @@ import {
   endPushEnable,
   getPushOwner,
   setPushOwner,
+  waitForPushGuardDrop,
 } from '@/lib/push-session';
 import {
   SERVICE_WORKER_URL,
@@ -139,6 +140,7 @@ export function usePushNotifications() {
       }
       const registration = await navigator.serviceWorker.register(SERVICE_WORKER_URL);
       await navigator.serviceWorker.ready;
+      await waitForPushGuardDrop();
       const reused = await registration.pushManager.getSubscription();
       const subscription =
         reused ??
@@ -149,9 +151,11 @@ export function usePushNotifications() {
       try {
         await pushService.subscribe(subscriptionToBody(subscription, navigator.userAgent));
       } catch (error) {
-        // Don't leave a browser subscription the server doesn't know about, but
-        // only if this call created it (a reused one may already be registered).
-        if (!reused) await subscription.unsubscribe().catch(() => undefined);
+        // Don't leave a browser subscription the server doesn't know about. A
+        // reused one may already be registered, so keep it only if this user
+        // owns it; a leftover from someone else must not stay bound to them.
+        if (!reused || getPushOwner() !== userId)
+          await subscription.unsubscribe().catch(() => undefined);
         throw error;
       }
       setPushOwner(userId);
