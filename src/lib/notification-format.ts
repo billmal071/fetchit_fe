@@ -24,21 +24,29 @@ export function safeHref(href: string | null | undefined): string | null {
 
 /**
  * Flattens infinite-query pages into one list. The backend pages by offset, so
- * a notification arriving between page loads shifts items and the next page can
- * repeat the previous page's last item: keep the first occurrence of each id.
+ * a notification arriving between page loads shifts items and a later page can
+ * repeat an earlier page's item. Each id appears once, at its first-seen
+ * position. Which copy is shown: a read copy beats an unread one (read state
+ * only moves unread -> read, so an unread copy is the stale one, e.g. read in
+ * another tab between page loads); otherwise the later page's copy, being
+ * fetched more recently. The badge comes from the unread-count query, not this.
  * Malformed pages (no `data` array) are skipped.
  */
 export function flattenNotificationPages(
   pages: ReadonlyArray<{ data?: Notification[] } | null | undefined> | null | undefined
 ): Notification[] {
-  const seen = new Set<string>();
+  const index = new Map<string, number>();
   const out: Notification[] = [];
   for (const page of pages ?? []) {
     if (!Array.isArray(page?.data)) continue;
     for (const item of page.data) {
-      if (seen.has(item.id)) continue;
-      seen.add(item.id);
-      out.push(item);
+      const at = index.get(item.id);
+      if (at === undefined) {
+        index.set(item.id, out.length);
+        out.push(item);
+      } else if (!(out[at].read && !item.read)) {
+        out[at] = item;
+      }
     }
   }
   return out;

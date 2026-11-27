@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NotificationBell } from '../notification-bell';
 import type { Notification } from '@/types/notifications';
@@ -67,7 +67,7 @@ async function open() {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  jest.resetAllMocks();
   markAll.isPending = false;
 });
 
@@ -188,6 +188,12 @@ describe('NotificationBell mark all', () => {
 
 describe('NotificationBell load more', () => {
   it('is hidden without a next page and calls fetchNextPage otherwise', async () => {
+    setup({ list: { hasNextPage: false } });
+    await open();
+    expect(screen.getByText('Title 1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+    cleanup();
+
     setup({ list: { hasNextPage: true } });
     const user = await open();
     await user.click(screen.getByRole('button', { name: 'Load more' }));

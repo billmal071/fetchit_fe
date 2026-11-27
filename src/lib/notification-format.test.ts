@@ -94,13 +94,45 @@ describe('flattenNotificationPages', () => {
     expect(out.map((i) => i.id)).toEqual(['a', 'b', 'c']);
   });
 
-  it('keeps the first occurrence when pages overlap', () => {
+  it('keeps one entry per id, in first-seen order, when pages overlap', () => {
     const out = flattenNotificationPages([
       { data: [n('a'), n('b')] },
       { data: [n('b'), n('c')] },
       { data: [n('c'), n('d')] },
     ]);
     expect(out.map((i) => i.id)).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  describe('duplicate ids with differing read state', () => {
+    const r = (id: string, read: boolean, readAt: string | null = null) =>
+      ({ id, read, readAt }) as Notification;
+    const at = '2024-01-01T00:00:00.000Z';
+
+    it('unread on page 1, read on page 2: the read copy wins, position stays', () => {
+      const out = flattenNotificationPages([
+        { data: [r('a', false), r('b', false)] },
+        { data: [r('b', true, at), r('c', false)] },
+      ]);
+      expect(out.map((i) => i.id)).toEqual(['a', 'b', 'c']);
+      expect(out[1]).toMatchObject({ read: true, readAt: at });
+    });
+
+    it('read on page 1, unread on page 2: stays read (read never reverts)', () => {
+      const out = flattenNotificationPages([
+        { data: [r('a', false), r('b', true, at)] },
+        { data: [r('b', false), r('c', false)] },
+      ]);
+      expect(out.map((i) => i.id)).toEqual(['a', 'b', 'c']);
+      expect(out[1]).toMatchObject({ read: true, readAt: at });
+    });
+
+    it('same read state: the later (fresher) page copy wins', () => {
+      const first = { ...r('b', false), title: 'old' } as Notification;
+      const later = { ...r('b', false), title: 'new' } as Notification;
+      const out = flattenNotificationPages([{ data: [first] }, { data: [later] }]);
+      expect(out).toHaveLength(1);
+      expect(out[0].title).toBe('new');
+    });
   });
 
   it('skips malformed pages', () => {
