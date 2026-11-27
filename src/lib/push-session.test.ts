@@ -1,4 +1,8 @@
 import {
+  PUSH_ENABLING_KEY,
+  beginPushEnable,
+  endPushEnable,
+  isPushEnableInProgress,
   PUSH_OWNER_KEY,
   clearPushOwner,
   dropBrowserPushSubscription,
@@ -86,5 +90,31 @@ describe('endPushSession', () => {
   it('does not throw when the browser rejects', () => {
     setupBrowser({ rejectRegistration: true });
     expect(() => endPushSession()).not.toThrow();
+  });
+});
+
+describe('push enable lease ownership', () => {
+  it('does not clear another tab lease when this tab ends', () => {
+    beginPushEnable('u1');
+    // another tab overwrites the shared lease with its own token
+    localStorage.setItem(PUSH_ENABLING_KEY, `u1:${Date.now()}:other-tab`);
+    endPushEnable();
+    expect(localStorage.getItem(PUSH_ENABLING_KEY)).toMatch(/other-tab$/);
+  });
+
+  it('clears its own lease on end', () => {
+    beginPushEnable('u1');
+    endPushEnable();
+    expect(localStorage.getItem(PUSH_ENABLING_KEY)).toBeNull();
+  });
+
+  it('still reads legacy two-part and new three-part leases', () => {
+    localStorage.setItem(PUSH_ENABLING_KEY, `u1:${Date.now()}`);
+    expect(isPushEnableInProgress('u1')).toBe(true);
+    localStorage.setItem(PUSH_ENABLING_KEY, `u1:${Date.now()}:tok`);
+    expect(isPushEnableInProgress('u1')).toBe(true);
+    expect(isPushEnableInProgress('u2')).toBe(false);
+    localStorage.setItem(PUSH_ENABLING_KEY, `u1:${Date.now() - 10 * 60 * 1000}:tok`);
+    expect(isPushEnableInProgress('u1')).toBe(false);
   });
 });

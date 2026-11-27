@@ -29,7 +29,8 @@ export function PushNotificationsToggle() {
       </div>
       <ToggleSwitch
         checked={subscribed}
-        disabled={busy || status === 'loading' || status === 'denied'}
+        busy={busy}
+        disabled={status === 'loading' || status === 'denied'}
         onCheckedChange={(checked) => void (checked ? enable() : disable())}
         aria-label="Browser notifications"
       />

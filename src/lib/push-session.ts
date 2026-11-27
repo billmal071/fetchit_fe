@@ -40,7 +40,7 @@ export function clearPushOwner(): void {
   }
 }
 
-/** localStorage key for the cross-tab enable lease: `<userId>:<epoch ms>`. */
+/** localStorage key for the cross-tab enable lease: `<userId>:<epoch ms>:<tab token>` (the token is absent in older leases). */
 export const PUSH_ENABLING_KEY = 'push:enabling';
 
 /** A lease older than this is ignored, so a tab that died mid-enable cannot block the guard forever. */
@@ -55,10 +55,15 @@ const ENABLE_LEASE_MS = 2 * 60 * 1000;
  */
 let enablingFor: string | null = null;
 
+/** Random per-tab token, so a tab only ever removes the lease it wrote. */
+const TAB_TOKEN = `t${Math.random().toString(36).slice(2, 10)}`;
+let ownLease: string | null = null;
+
 export function beginPushEnable(userId: string): void {
   enablingFor = userId;
   try {
-    localStorage.setItem(PUSH_ENABLING_KEY, `${userId}:${Date.now()}`);
+    ownLease = `${userId}:${Date.now()}:${TAB_TOKEN}`;
+    localStorage.setItem(PUSH_ENABLING_KEY, ownLease);
   } catch {
     // storage unavailable: only this tab is protected
   }
@@ -66,8 +71,13 @@ export function beginPushEnable(userId: string): void {
 
 export function endPushEnable(): void {
   enablingFor = null;
+  const mine = ownLease;
+  ownLease = null;
   try {
-    localStorage.removeItem(PUSH_ENABLING_KEY);
+    // Another tab may have replaced the shared lease; only remove our own.
+    if (mine && localStorage.getItem(PUSH_ENABLING_KEY) === mine) {
+      localStorage.removeItem(PUSH_ENABLING_KEY);
+    }
   } catch {
     // ignore
   }
@@ -78,11 +88,11 @@ export function isPushEnableInProgress(userId: string): boolean {
   try {
     const lease = localStorage.getItem(PUSH_ENABLING_KEY);
     if (!lease) return false;
-    const at = lease.lastIndexOf(':');
-    const ts = Number(lease.slice(at + 1));
-    return (
-      lease.slice(0, at) === userId && Number.isFinite(ts) && Date.now() - ts < ENABLE_LEASE_MS
-    );
+    // `<userId>:<ms>` (legacy) or `<userId>:<ms>:t<token>`.
+    const match = /^(.*?):(\d+)(?::t[a-z0-9]+)?$/.exec(lease);
+    if (!match) return false;
+    const ts = Number(match[2]);
+    return match[1] === userId && Date.now() - ts < ENABLE_LEASE_MS;
   } catch {
     return false;
   }
