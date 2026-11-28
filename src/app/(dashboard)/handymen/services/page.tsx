@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { parseAsStringLiteral, useQueryState } from 'nuqs';
 import { toast } from 'sonner';
@@ -13,14 +13,28 @@ import {
   useApplyToRequest,
   useAssignedRequests,
   useBrowseRequests,
+  useCancelAssignedRequest,
   useCompleteRequest,
   useHandymanApplications,
   useHandymanProfile,
   useStartRequest,
+  useWithdrawApplication,
 } from '@/hooks/use-handyman';
-import { toBannerStatus, toUiRequests } from '@/lib/handyman-adapters';
+import {
+  applicationBadgeFor,
+  declinedRequests as selectDeclinedRequests,
+  findNewlyAcceptedApplication,
+  hiddenRequestIds,
+  markAcceptanceNoticeSeen,
+  shouldRedirectToOngoing,
+  toBannerStatus,
+  toUiRequest,
+  toUiRequests,
+  wasAcceptanceNoticeSeen,
+} from '@/lib/handyman-adapters';
 import type { Request } from '@/types/dashboard';
 import type { ServiceRequest } from '@/types/handyman';
+import { useCurrentUser } from '@/hooks/use-user';
 
 const TABS = ['new', 'ongoing', 'completed'] as const;
 const PAGE_SIZE = 20;
@@ -40,6 +54,7 @@ function JobsPageContent() {
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
 
   const { data: profile } = useHandymanProfile();
+  const { data: user } = useCurrentUser();
   const isVerified = toBannerStatus(profile?.verificationStatus) === 'verified';
 
   const browseQuery = useBrowseRequests(
@@ -55,16 +70,52 @@ function JobsPageContent() {
     { enabled: tab === 'completed' }
   );
   // Powers the design's "Cancel Request" pill: a job you've already applied to.
-  const { data: applications } = useHandymanApplications();
+  const applicationsQuery = useHandymanApplications();
+  const applications = useMemo(() => applicationsQuery.data ?? [], [applicationsQuery.data]);
 
   const applyMutation = useApplyToRequest();
   const startMutation = useStartRequest();
   const completeMutation = useCompleteRequest();
+  const cancelJobMutation = useCancelAssignedRequest();
+  const withdrawMutation = useWithdrawApplication();
   const isBusy =
-    applyMutation.isPending || startMutation.isPending || completeMutation.isPending;
+    applyMutation.isPending ||
+    startMutation.isPending ||
+    completeMutation.isPending ||
+    cancelJobMutation.isPending ||
+    withdrawMutation.isPending;
 
   const activeQuery =
     tab === 'new' ? browseQuery : tab === 'ongoing' ? ongoingQuery : completedQuery;
+
+  const applicationsByRequestId = useMemo(
+    () => new Map(applications.map((application) => [application.serviceRequestId, application])),
+    [applications]
+  );
+  const newlyAcceptedApplication = useMemo(
+    () => findNewlyAcceptedApplication(applications, user?.lastLoginAt),
+    [applications, user?.lastLoginAt]
+  );
+
+  // Once per acceptance. Without the seen check this re-ran whenever the tab
+  // changed, so a handyman with an accepted job that hadn't started was bounced
+  // back to Ongoing every time they opened "New requests".
+  useEffect(() => {
+    if (
+      !newlyAcceptedApplication ||
+      !shouldRedirectToOngoing({
+        tab,
+        application: newlyAcceptedApplication,
+        seen: wasAcceptanceNoticeSeen,
+      })
+    )
+      return;
+    markAcceptanceNoticeSeen(newlyAcceptedApplication.id);
+    setTab('ongoing');
+    toast.success('Customer accepted your application', {
+      description: 'The job is now in your Ongoing requests.',
+    });
+  }, [newlyAcceptedApplication, setTab, tab]);
 
   /** Raw DTOs kept alongside the UI shape so we can read the real status. */
   const rawById = useMemo(() => {
@@ -73,19 +124,32 @@ function JobsPageContent() {
     return map;
   }, [activeQuery.data?.data]);
 
-  const appliedIds = useMemo(() => {
-    const ids = new Set<string>();
-    for (const application of applications ?? []) {
+  /** Request id → id of this handyman's PENDING application to it (what withdraw takes). */
+  const pendingApplicationIds = useMemo(() => {
+    const ids = new Map<string, string>();
+    for (const application of applications) {
       if (String(application.status).toUpperCase() === 'PENDING') {
-        ids.add(application.serviceRequestId);
+        ids.set(application.serviceRequestId, application.id);
       }
     }
     return ids;
   }, [applications]);
 
   const requests = useMemo(
-    () => toUiRequests(activeQuery.data?.data).filter((r) => !dismissed.has(r.id)),
-    [activeQuery.data?.data, dismissed]
+    () => {
+      const declinedRequests =
+        tab === 'new' ? selectDeclinedRequests(applications, user?.lastLoginAt) : [];
+      const declinedIds = new Set(declinedRequests.map((request) => request.id));
+      const hiddenApplicationIds = tab === 'new' ? hiddenRequestIds(applications) : new Set<string>();
+      const availableRequests = (activeQuery.data?.data ?? []).filter(
+        (request) => !hiddenApplicationIds.has(request.id) && !declinedIds.has(request.id)
+      );
+
+      return [...declinedRequests.map(toUiRequest), ...toUiRequests(availableRequests)].filter(
+        (request) => !dismissed.has(request.id)
+      );
+    },
+    [activeQuery.data?.data, applications, user?.lastLoginAt, dismissed, tab]
   );
 
   const handleAccept = (request: Request) => {
@@ -112,8 +176,25 @@ function JobsPageContent() {
 
   const handleComplete = (request: Request) => {
     completeMutation.mutate(request.id, {
-      onSuccess: () => toast.success('Job marked complete'),
+      onSuccess: () =>
+        toast.success('Job marked complete', {
+          description: `${request.user.name} will be asked to confirm it’s done.`,
+        }),
       onError: (error) => toast.error(error.message || 'Could not complete this job'),
+    });
+  };
+
+  const handleCancelJob = (request: Request) => {
+    cancelJobMutation.mutate(request.id, {
+      onSuccess: () => toast.success('Job cancelled', { description: `${request.user.name} has been told.` }),
+      onError: (error) => toast.error(error.message || 'Could not cancel this job'),
+    });
+  };
+
+  const handleWithdraw = (applicationId: string) => {
+    withdrawMutation.mutate(applicationId, {
+      onSuccess: () => toast.success('Application withdrawn'),
+      onError: (error) => toast.error(error.message || 'Could not withdraw this application'),
     });
   };
 
@@ -130,6 +211,12 @@ function JobsPageContent() {
       : tab === 'ongoing'
         ? 'No ongoing jobs'
         : 'No completed jobs';
+  const selectedApplication =
+    selectedRequest && applicationsByRequestId.get(selectedRequest.id);
+  const selectedApplicationStatus = applicationBadgeFor(
+    selectedApplication,
+    user?.lastLoginAt
+  );
 
   return (
     <div className="w-full">
@@ -139,7 +226,7 @@ function JobsPageContent() {
         </div>
 
         <div className="flex flex-col gap-4 p-4 sm:gap-5 sm:p-5">
-          {activeQuery.isLoading ? (
+          {activeQuery.isLoading || (tab === 'new' && applicationsQuery.isLoading) ? (
             Array.from({ length: 3 }).map((_, index) => (
               <div
                 key={index}
@@ -168,31 +255,37 @@ function JobsPageContent() {
           ) : (
             requests.map((request) => {
               const raw = rawById.get(request.id);
-              const hasApplied = tab === 'new' && appliedIds.has(request.id);
-              const needsStart =
-                tab === 'ongoing' && NEEDS_START.has(String(raw?.status ?? '').toUpperCase());
+              const rawStatus = String(raw?.status ?? '').toUpperCase();
+              const pendingApplicationId =
+                tab === 'new' ? pendingApplicationIds.get(request.id) : undefined;
+              const application = applicationsByRequestId.get(request.id);
+              const applicationStatus =
+                tab === 'new' ? applicationBadgeFor(application, user?.lastLoginAt) : undefined;
+              const needsStart = tab === 'ongoing' && NEEDS_START.has(rawStatus);
 
               return (
                 <RequestCard
                   key={request.id}
                   request={request}
                   tabType={tab}
+                  applicationStatus={applicationStatus}
                   isBusy={isBusy}
                   onViewDetails={() => setSelectedRequest(request)}
                   onAccept={() => handleAccept(request)}
                   onDecline={() => hide(request, 'Request hidden')}
                   onStart={needsStart ? () => handleStart(request) : undefined}
+                  // The API only lets a handyman back out before work starts.
+                  onCancelJob={
+                    tab === 'ongoing' && rawStatus === 'ASSIGNED'
+                      ? () => handleCancelJob(request)
+                      : undefined
+                  }
+                  awaitingConfirmation={rawStatus === 'AWAITING_CONFIRMATION'}
                   onComplete={() => handleComplete(request)}
                   onChat={() => router.push('/handymen/chat')}
                   onDelete={() => hide(request, 'Removed from your list')}
                   onCancel={
-                    hasApplied
-                      ? () =>
-                          toast.info('Withdrawing an application isn’t supported yet', {
-                            description:
-                              'The customer can still decline it, or you can message them.',
-                          })
-                      : undefined
+                    pendingApplicationId ? () => handleWithdraw(pendingApplicationId) : undefined
                   }
                 />
               );
@@ -201,12 +294,13 @@ function JobsPageContent() {
         </div>
       </SurfaceCard>
 
-      {selectedRequest && (
+      {selectedRequest && selectedApplicationStatus !== 'ACCEPTED' && (
         <RequestDetailModal
           request={selectedRequest}
           onBack={() => setSelectedRequest(null)}
           onAccept={() => handleAccept(selectedRequest)}
           onDecline={() => hide(selectedRequest, 'Request hidden')}
+          applicationStatus={selectedApplicationStatus}
         />
       )}
     </div>

@@ -147,13 +147,26 @@ export default function About() {
             ref={frontImageRef}
             className="relative -bottom-16 left-10 z-20 h-[170px] w-[170px] overflow-hidden rounded-xl opacity-0 shadow-md lg:-bottom-24 lg:left-20 lg:h-[240px] lg:w-[240px]"
           >
-            <Image src="/Frame 9.png" alt="Items" fill className="object-cover" />
+            <Image
+              src="/Frame 9.png"
+              alt="Items"
+              fill
+              sizes="(min-width: 1024px) 240px, 170px"
+              className="object-cover"
+            />
           </div>
           <div
             ref={backImageRef}
             className="absolute h-[170px] w-[170px] overflow-hidden rounded-xl opacity-0 shadow-md lg:h-[240px] lg:w-[240px]"
           >
-            <Image src="/Rectangle 8.png" alt="Driver" fill className="object-cover" priority />
+            <Image
+              src="/Rectangle 8.png"
+              alt="Driver"
+              fill
+              sizes="(min-width: 1024px) 240px, 170px"
+              className="object-cover"
+              priority
+            />
           </div>
         </div>
       </div>

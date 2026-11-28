@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Pencil, User, LogOut } from 'lucide-react';
 import { authService } from '@/lib/auth';
@@ -13,6 +12,7 @@ import { ThemeToggle } from '@/app/components/shared/theme-toggle';
 import { NotificationBell } from '@/app/components/shared/notification-bell';
 import { Logo } from '@/app/components/shared/logo';
 import { useCurrentUser, useSessionCache } from '@/hooks/use-user';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { usePushOwnershipGuard } from '@/hooks/use-push-ownership-guard';
 
 interface TopNavProps {
@@ -103,14 +103,15 @@ export function TopNav({
             className="bg-brand/15 hover:border-brand flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-transparent transition-colors md:h-11 md:w-11"
             onClick={() => setIsDropdownOpen(!isDropdownOpen)}
           >
-            <Image
-              src={user?.avatar || '/avatar-placeholder.png'}
-              alt={user?.username ? `${user.username} profile` : 'Profile'}
-              width={40}
-              height={40}
-              unoptimized={Boolean(user?.avatar)}
-              className="h-full w-full object-cover"
-            />
+            <Avatar className="h-full w-full rounded-full bg-brand/15">
+              <AvatarImage
+                src={user?.avatar || undefined}
+                alt={user?.username ? `${user.username} profile` : 'Profile'}
+              />
+              <AvatarFallback className="bg-brand/15 text-brand">
+                <User className="h-5 w-5" aria-hidden />
+              </AvatarFallback>
+            </Avatar>
           </div>
 
           {isDropdownOpen && (

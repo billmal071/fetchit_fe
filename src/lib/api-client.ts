@@ -20,7 +20,7 @@ export class ApiError extends Error {
     public statusCode: number,
     public error?: string,
     public path?: string,
-    /** Domain error code from the backend, e.g. `INVALID_VERIFICATION_TRANSITION`. */
+    /** Machine-readable backend reason, e.g. `AUTH_ACCOUNT_SUSPENDED` or `INVALID_VERIFICATION_TRANSITION`. */
     public code?: string,
     /** Field-level validation errors, or an arbitrary detail object. */
     public details?: ApiValidationError[] | Record<string, unknown>
@@ -43,6 +43,9 @@ export class ApiError extends Error {
       : this.message;
   }
 }
+
+/** Login, refresh and Google sign-in all refuse a suspended or deactivated account with this. */
+export const ACCOUNT_SUSPENDED_CODE = 'AUTH_ACCOUNT_SUSPENDED';
 
 const TOKEN_KEYS = {
   ACCESS_TOKEN: 'accessToken',
@@ -79,7 +82,7 @@ const secondsUntilExpiry = (token: string): number | null => {
 };
 
 /**
- * The middleware guards routes off an `accessToken` cookie while requests
+ * The proxy guards routes off an `accessToken` cookie while requests
  * authenticate from localStorage, so both have to move together — otherwise a
  * stale cookie waves you into a dashboard whose every call 401s. The cookie
  * expires with the JWT rather than on a fixed timer, so it can't outlive it.
@@ -109,7 +112,7 @@ export const clearTokens = (): void => {
   if (typeof window === 'undefined') return;
   localStorage.removeItem(TOKEN_KEYS.ACCESS_TOKEN);
   localStorage.removeItem(TOKEN_KEYS.REFRESH_TOKEN);
-  // Drop the cookie too, so the middleware bounces to /login instead of
+  // Drop the cookie too, so the proxy bounces to /login instead of
   // rendering a dashboard that cannot load anything.
   clearCookie();
   // The browser push subscription belongs to the user whose session just
@@ -121,7 +124,7 @@ export const clearTokens = (): void => {
  * A dead session should not leave you sitting on a dashboard where every
  * request 401s. Drop the credentials and send the browser to /login.
  */
-const endSession = (): void => {
+const endSession = (reason: 'expired' | 'suspended' = 'expired'): void => {
   if (typeof window === 'undefined') return;
   clearTokens();
   // jsdom has no navigation, so assigning `href` under test logs a
@@ -129,7 +132,7 @@ const endSession = (): void => {
   // the tokens is the part the tests care about; the redirect is browser-only.
   if (process.env.NODE_ENV === 'test') return;
   if (!window.location.pathname.startsWith('/login')) {
-    window.location.href = '/login?expired=1';
+    window.location.href = `/login?${reason}=1`;
   }
 };
 
@@ -265,8 +268,12 @@ class ApiClient {
         try {
           await this.refreshAccessToken();
           return this.request<T>(method, endpoint, data, config, retryCount + 1);
-        } catch {
-          endSession();
+        } catch (refreshError) {
+          // An account suspended mid-session fails here, at refresh — say so
+          // on the login page rather than calling it an expired session.
+          const suspended =
+            refreshError instanceof ApiError && refreshError.code === ACCOUNT_SUSPENDED_CODE;
+          endSession(suspended ? 'suspended' : 'expired');
           const errorResponse = responseData as ApiErrorResponse;
           throw new ApiError(
             errorResponse.message || 'Authentication failed',

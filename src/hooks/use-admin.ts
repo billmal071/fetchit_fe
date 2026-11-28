@@ -32,11 +32,21 @@ export function usePendingHandymen(params: PendingHandymenParams = {}) {
   });
 }
 
+/**
+ * Document `fileUrl`s are signed links that expire 5 minutes after the API
+ * issues them, so refetch before that — otherwise an admin who reads a
+ * profile for a while gets an access-denied page when opening an ID.
+ */
+const SIGNED_URL_REFRESH_MS = 4 * 60 * 1000;
+
 export function useHandymanForReview(profileId: string) {
   return useQuery<AdminHandymanProfile, ApiError>({
     queryKey: adminKeys.review(profileId),
     queryFn: () => adminService.getHandymanForReview(profileId),
     enabled: Boolean(profileId),
+    staleTime: 0,
+    refetchInterval: SIGNED_URL_REFRESH_MS,
+    refetchOnWindowFocus: true,
   });
 }
 

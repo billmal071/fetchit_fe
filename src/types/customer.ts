@@ -81,7 +81,13 @@ export interface CreateServiceRequestPayload {
 export type UpdateServiceRequestPayload = Partial<Omit<CreateServiceRequestPayload, 'categoryId'>>;
 
 /** The statuses the backend accepts as a list filter. */
-export type CustomerRequestFilter = 'OPEN' | 'ASSIGNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+export type CustomerRequestFilter =
+  | 'OPEN'
+  | 'ASSIGNED'
+  | 'IN_PROGRESS'
+  | 'AWAITING_CONFIRMATION'
+  | 'COMPLETED'
+  | 'CANCELLED';
 
 export interface CustomerRequestParams extends Pick<PaginationParams, 'page' | 'limit'> {
   status?: CustomerRequestFilter;

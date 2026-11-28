@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RequestForm } from '../request-form';
 
@@ -14,11 +14,11 @@ const CATEGORIES = {
   timestamp: '2026-10-14T17:00:00.000Z',
 };
 
-function renderForm() {
+function renderForm(onSubmit: () => void = () => {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <RequestForm submitLabel="Post job" onSubmit={() => {}} />
+      <RequestForm submitLabel="Post job" onSubmit={onSubmit} />
     </QueryClientProvider>
   );
 }
@@ -52,5 +52,29 @@ describe('RequestForm categories', () => {
 
     expect(await screen.findByText(/couldn’t load the list of services/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
+  });
+});
+
+describe('RequestForm location', () => {
+  it('won’t post a new job until its location is pinned', async () => {
+    mockFetch({ ok: true, status: 200, body: CATEGORIES });
+    const onSubmit = jest.fn();
+    renderForm(onSubmit);
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Plumbing' })).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText('Type of work'), {
+      target: { value: CATEGORIES.data[1].id },
+    });
+    fireEvent.change(screen.getByLabelText('Job title'), { target: { value: 'Fix leaking sink' } });
+    fireEvent.change(screen.getByLabelText('What needs doing?'), {
+      target: { value: 'The kitchen sink drips constantly under the basin.' },
+    });
+    fireEvent.change(screen.getByLabelText('Address or area'), {
+      target: { value: '12 Admiralty Way, Lekki' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Post job' }));
+
+    expect(await screen.findByText(/pin the job’s location/i)).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });

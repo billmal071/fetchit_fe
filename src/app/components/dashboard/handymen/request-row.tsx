@@ -3,6 +3,7 @@
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import type { Request } from '@/types/dashboard';
+import type { KnownApplicationStatus } from '@/types/handyman';
 
 interface RequestRowProps {
   request: Request;
@@ -10,6 +11,7 @@ interface RequestRowProps {
   onDecline?: () => void;
   onViewDetails?: () => void;
   isBusy?: boolean;
+  applicationStatus?: KnownApplicationStatus;
 }
 
 function initialsOf(name: string): string {
@@ -33,6 +35,7 @@ export function RequestRow({
   onDecline,
   onViewDetails,
   isBusy,
+  applicationStatus,
 }: RequestRowProps) {
   const { user } = request;
 
@@ -63,22 +66,38 @@ export function RequestRow({
       </button>
 
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-        <button
-          type="button"
-          onClick={onDecline}
-          disabled={isBusy}
-          className="font-ui rounded-lg bg-surface-muted px-4 py-2.5 text-sm font-medium text-strong transition-colors hover:bg-surface-subtle disabled:opacity-50 sm:px-5"
-        >
-          Decline
-        </button>
-        <button
-          type="button"
-          onClick={onAccept}
-          disabled={isBusy}
-          className="font-ui rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-hover disabled:opacity-50 sm:px-5"
-        >
-          Accept
-        </button>
+        {applicationStatus === 'PENDING' ? (
+          <span className="font-ui text-right text-xs font-semibold text-accent-yellow-foreground sm:text-sm">
+            Waiting for customer approval
+          </span>
+        ) : applicationStatus === 'ACCEPTED' ? (
+          <span className="font-ui text-right text-xs font-semibold text-brand sm:text-sm">
+            Accepted — in Ongoing
+          </span>
+        ) : applicationStatus === 'REJECTED' ? (
+          <span className="font-ui text-right text-xs font-semibold text-body sm:text-sm">
+            Customer declined
+          </span>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={onDecline}
+              disabled={isBusy}
+              className="font-ui rounded-lg bg-surface-muted px-4 py-2.5 text-sm font-medium text-strong transition-colors hover:bg-surface-subtle disabled:opacity-50 sm:px-5"
+            >
+              Decline
+            </button>
+            <button
+              type="button"
+              onClick={onAccept}
+              disabled={isBusy}
+              className="font-ui rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-hover disabled:opacity-50 sm:px-5"
+            >
+              Apply
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

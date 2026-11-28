@@ -8,6 +8,8 @@ import { useSearchParams } from "next/navigation"
 const MESSAGES: Record<string, string> = {
   account_exists:
     "An account with this email already exists. Sign in with your email and password instead.",
+  account_suspended:
+    "This account is not active. Contact support for assistance.",
   oauth_failed: "Google sign-in failed. Please try again.",
 }
 

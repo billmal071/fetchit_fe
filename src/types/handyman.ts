@@ -158,6 +158,8 @@ export type ServiceRequestStatus =
   | 'ASSIGNED'
   | 'ACCEPTED'
   | 'IN_PROGRESS'
+  /** The handyman marked the job done; waiting for the customer to confirm. */
+  | 'AWAITING_CONFIRMATION'
   | 'COMPLETED'
   | 'CANCELLED'
   | (string & {});
@@ -192,7 +194,8 @@ export interface ServiceRequest {
   updatedAt?: string;
 }
 
-export type ApplicationStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | (string & {});
+export type ApplicationStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN' | (string & {});
+export type KnownApplicationStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
 
 export interface HandymanApplication {
   id: string;
@@ -203,6 +206,7 @@ export interface HandymanApplication {
   proposedRate?: number;
   serviceRequest?: ServiceRequest;
   createdAt?: string;
+  updatedAt?: string;
 }
 
 /** POST /handyman/service-requests/{id}/apply — both fields optional per the spec. */

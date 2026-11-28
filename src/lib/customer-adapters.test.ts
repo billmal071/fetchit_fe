@@ -47,11 +47,13 @@ describe('customer actions by status', () => {
     expect(canCancel('OPEN')).toBe(true);
     expect(canCancel('ASSIGNED')).toBe(true);
     expect(canCancel('IN_PROGRESS')).toBe(false);
+    expect(canCancel('AWAITING_CONFIRMATION')).toBe(false);
     expect(canCancel('COMPLETED')).toBe(false);
   });
 
-  it('confirms completion only while IN_PROGRESS', () => {
-    expect(canConfirmCompletion('IN_PROGRESS')).toBe(true);
+  it('confirms completion only once the handyman has marked it done', () => {
+    expect(canConfirmCompletion('AWAITING_CONFIRMATION')).toBe(true);
+    expect(canConfirmCompletion('IN_PROGRESS')).toBe(false);
     expect(canConfirmCompletion('ASSIGNED')).toBe(false);
   });
 
@@ -59,5 +61,6 @@ describe('customer actions by status', () => {
     expect(showsHandymanContact('OPEN')).toBe(false);
     expect(showsHandymanContact('CANCELLED')).toBe(false);
     expect(showsHandymanContact('ASSIGNED')).toBe(true);
+    expect(showsHandymanContact('AWAITING_CONFIRMATION')).toBe(true);
   });
 });

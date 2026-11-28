@@ -81,7 +81,7 @@ export interface ApiErrorResponse {
   statusCode: number;
   timestamp: string;
   path: string;
-  /** Domain error code, e.g. `INVALID_VERIFICATION_TRANSITION`. */
+  /** Machine-readable backend reason, e.g. `AUTH_ACCOUNT_SUSPENDED` or `INVALID_VERIFICATION_TRANSITION`. */
   code?: string;
   /** Field-level validation errors, or an arbitrary detail object. */
   details?: ApiValidationError[] | Record<string, unknown>;

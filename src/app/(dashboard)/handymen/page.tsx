@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -14,16 +14,26 @@ import {
   useApplyToRequest,
   useBrowseRequests,
   useHandymanDashboard,
+  useHandymanApplications,
 } from '@/hooks/use-handyman';
 import { useCurrentUser } from '@/hooks/use-user';
 import {
+  applicationBadgeFor,
+  declinedRequests,
+  findNewlyAcceptedApplication,
   formatEarnings,
+  hiddenRequestIds,
+  ongoingApplicationCount,
+  shouldRedirectToOngoing,
   formatRating,
+  markAcceptanceNoticeSeen,
   selectDashboard,
   toBannerStatus,
   toUiRequests,
+  wasAcceptanceNoticeSeen,
 } from '@/lib/handyman-adapters';
 import type { Request } from '@/types/dashboard';
+import type { ServiceRequest } from '@/types/handyman';
 
 const PREVIEW_LIMIT = 5;
 
@@ -49,6 +59,8 @@ export default function DashboardPage() {
   const dashboard = useMemo(() => selectDashboard(dashboardData), [dashboardData]);
   const bannerStatus = toBannerStatus(dashboard.verificationStatus);
   const isVerified = bannerStatus === 'verified';
+  const applicationsQuery = useHandymanApplications({ enabled: isVerified });
+  const applications = useMemo(() => applicationsQuery.data ?? [], [applicationsQuery.data]);
 
   // The dashboard payload may already carry the new-request preview. Only reach
   // for /browse when it doesn't — and never before verification, which 403s.
@@ -60,14 +72,62 @@ export default function DashboardPage() {
 
   const applyMutation = useApplyToRequest();
 
+  const applicationsByRequestId = useMemo(
+    () => new Map(applications.map((application) => [application.serviceRequestId, application])),
+    [applications]
+  );
+  const applicationStatusForRequest = (requestId: string) =>
+    applicationBadgeFor(applicationsByRequestId.get(requestId), user?.lastLoginAt);
+  const newlyAcceptedApplication = useMemo(
+    () => findNewlyAcceptedApplication(applications, user?.lastLoginAt),
+    [applications, user?.lastLoginAt]
+  );
+
+  useEffect(() => {
+    if (
+      !newlyAcceptedApplication ||
+      !shouldRedirectToOngoing({
+        application: newlyAcceptedApplication,
+        seen: wasAcceptanceNoticeSeen,
+      })
+    )
+      return;
+    markAcceptanceNoticeSeen(newlyAcceptedApplication.id);
+    toast.success('Customer accepted your application', {
+      description: 'Your job is now in Ongoing requests.',
+    });
+    router.push('/handymen/services?tab=ongoing');
+  }, [newlyAcceptedApplication, router]);
+
   const requests = useMemo(() => {
     const source = dashboardHasRequests ? dashboard.newRequests : (browsed?.data ?? []);
-    return toUiRequests(source)
+    const hiddenIds = hiddenRequestIds(applications);
+    const rejectedRequests = declinedRequests(applications, user?.lastLoginAt);
+    const declinedIds = new Set(rejectedRequests.map((request) => request.id));
+    const availableRequests = source.filter(
+      (request) => !hiddenIds.has(request.id) && !declinedIds.has(request.id)
+    );
+    const unique = new Map<string, ServiceRequest>();
+    for (const request of [...rejectedRequests, ...availableRequests]) {
+      unique.set(request.id, request);
+    }
+
+    return toUiRequests([...unique.values()])
       .filter((request) => !dismissed.has(request.id))
       .slice(0, PREVIEW_LIMIT);
-  }, [dashboard.newRequests, dashboardHasRequests, browsed?.data, dismissed]);
+  }, [
+    applications,
+    user?.lastLoginAt,
+    dashboard.newRequests,
+    dashboardHasRequests,
+    browsed?.data,
+    dismissed,
+  ]);
 
-  const isRequestsLoading = isDashboardLoading || (isVerified && isBrowseLoading);
+  const isRequestsLoading =
+    isDashboardLoading ||
+    (isVerified && (isBrowseLoading || applicationsQuery.isLoading));
+  const ongoingApplicationsCount = ongoingApplicationCount(applications);
 
   const handleAccept = (request: Request) => {
     applyMutation.mutate(
@@ -148,6 +208,17 @@ export default function DashboardPage() {
             </Link>
           }
         >
+          {ongoingApplicationsCount > 0 && (
+            <Link
+              href="/handymen/services?tab=ongoing"
+              className="font-ui mb-4 flex items-center justify-between rounded-lg bg-brand/10 px-4 py-3 text-sm font-medium text-brand hover:bg-brand/15"
+            >
+              {ongoingApplicationsCount === 1
+                ? '1 accepted job is in Ongoing requests'
+                : `${ongoingApplicationsCount} accepted jobs are in Ongoing requests`}
+              <span aria-hidden>→</span>
+            </Link>
+          )}
 
           {isRequestsLoading ? (
             <div className="space-y-3">
@@ -178,6 +249,7 @@ export default function DashboardPage() {
                 <RequestRow
                   key={request.id}
                   request={request}
+                  applicationStatus={applicationStatusForRequest(request.id)}
                   isBusy={applyMutation.isPending}
                   onViewDetails={() => setSelectedRequest(request)}
                   onAccept={() => handleAccept(request)}
@@ -195,6 +267,7 @@ export default function DashboardPage() {
           onBack={() => setSelectedRequest(null)}
           onAccept={() => handleAccept(selectedRequest)}
           onDecline={() => handleDecline(selectedRequest)}
+          applicationStatus={applicationStatusForRequest(selectedRequest.id)}
         />
       )}
     </div>

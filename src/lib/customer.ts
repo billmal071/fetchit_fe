@@ -135,7 +135,7 @@ export const customerService = {
     return normaliseApplication(response.data);
   },
 
-  /** PATCH /service-requests/:id/complete — customer confirms an IN_PROGRESS job. */
+  /** PATCH /service-requests/:id/complete — customer confirms a job the handyman marked done (AWAITING_CONFIRMATION → COMPLETED). */
   async confirmCompletion(id: string): Promise<CustomerServiceRequest> {
     const response = await apiClient.patch<ApiSuccessResponse<CustomerServiceRequest>>(
       `/service-requests/${id}/complete`,

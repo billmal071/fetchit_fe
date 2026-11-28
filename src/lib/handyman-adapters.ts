@@ -1,15 +1,218 @@
 import type { Request as UiRequest } from '@/types/dashboard';
 import type {
   DashboardView,
+  HandymanApplication,
   HandymanDashboard,
+  ApplicationStatus,
+  KnownApplicationStatus,
   ServiceRequest,
   ServiceRequestStatus,
   VerificationStatus,
 } from '@/types/handyman';
 
 /** Statuses that mean "already mine and in flight". */
-const ONGOING_STATUSES = new Set(['ASSIGNED', 'ACCEPTED', 'IN_PROGRESS']);
+const ONGOING_STATUSES = new Set(['ASSIGNED', 'ACCEPTED', 'IN_PROGRESS', 'AWAITING_CONFIRMATION']);
 const COMPLETED_STATUSES = new Set(['COMPLETED', 'CLOSED']);
+const ACCEPTED_APPLICATION_NOTICE_PREFIX = 'handyman:accepted-application-notice:';
+
+/** Rejection notices are visible only for the login in which they arrived. */
+export function wasUpdatedAfterLogin(updatedAt?: string, lastLoginAt?: string): boolean {
+  if (!updatedAt || !lastLoginAt) return false;
+  const updatedTime = Date.parse(updatedAt);
+  const loginTime = Date.parse(lastLoginAt);
+  return Number.isFinite(updatedTime) && Number.isFinite(loginTime) && updatedTime > loginTime;
+}
+
+const upper = (value: unknown): string => String(value ?? '').toUpperCase();
+
+/**
+ * The application the customer accepted during this login session whose job is
+ * still waiting to start. `serviceRequest` is optional on the wire (older
+ * backends omit it); without it there is nothing to announce.
+ */
+export function findNewlyAcceptedApplication(
+  applications: HandymanApplication[],
+  lastLoginAt?: string
+): HandymanApplication | undefined {
+  return applications.find(
+    (application) =>
+      upper(application.status) === 'ACCEPTED' &&
+      upper(application.serviceRequest?.status) === 'ASSIGNED' &&
+      wasUpdatedAfterLogin(application.updatedAt, lastLoginAt)
+  );
+}
+
+/**
+ * Whether the request was modified after the application was rejected. The
+ * backend's explicit decline (PATCH .../reject) writes only the application,
+ * leaving the request OPEN and untouched; a reopened job (the accepted handyman
+ * cancelled) writes the request AFTER the earlier auto-reject of the others. So
+ * on an OPEN request a rejection older than the request's own updatedAt means
+ * "the job reopened". Unknown or unparsable timestamps count as reopened, which
+ * keeps Apply available (the backend allows re-applying either way).
+ *
+ * Known gap: a customer editing the request after explicitly declining also
+ * bumps its updatedAt, and reads as reopened (the notice is then hidden). The
+ * API has no field that tells the two apart.
+ */
+function requestChangedAfterRejection(application: HandymanApplication): boolean {
+  const requestTime = Date.parse(application.serviceRequest?.updatedAt ?? '');
+  const applicationTime = Date.parse(application.updatedAt ?? '');
+  if (!Number.isFinite(requestTime) || !Number.isFinite(applicationTime)) return true;
+  return requestTime > applicationTime;
+}
+
+/**
+ * Whether a rejection should show as a "Customer declined" card: it arrived in
+ * this login session and either the job was given to someone else (its request
+ * is known and neither OPEN nor CANCELLED) or the customer declined it while the
+ * request stayed OPEN. A REJECTED application on an OPEN request that changed
+ * after the rejection means the job reopened (see requestChangedAfterRejection)
+ * and is an ordinary open job. Applications without `serviceRequest` are skipped.
+ */
+export function isDeclinedApplication(
+  application: HandymanApplication,
+  lastLoginAt?: string
+): boolean {
+  if (upper(application.status) !== 'REJECTED' || !application.serviceRequest) return false;
+  if (!wasUpdatedAfterLogin(application.updatedAt, lastLoginAt)) return false;
+  const requestStatus = upper(application.serviceRequest.status);
+  if (requestStatus === 'CANCELLED') return false;
+  if (requestStatus === 'OPEN') return !requestChangedAfterRejection(application);
+  return true;
+}
+
+export function declinedApplications(
+  applications: HandymanApplication[],
+  lastLoginAt?: string
+): HandymanApplication[] {
+  return applications.filter((application) => isDeclinedApplication(application, lastLoginAt));
+}
+
+/**
+ * The application badge a request card should show: PENDING / ACCEPTED as-is,
+ * REJECTED only for a current-session decline (see isDeclinedApplication), and
+ * nothing otherwise, so a reopened job offers Apply like any open job.
+ */
+export function applicationBadgeFor(
+  application: HandymanApplication | null | undefined,
+  lastLoginAt?: string
+): KnownApplicationStatus | undefined {
+  const status = toKnownApplicationStatus(application?.status);
+  if (status === 'REJECTED' && application && !isDeclinedApplication(application, lastLoginAt)) {
+    return undefined;
+  }
+  return status;
+}
+
+/** The requests behind the "Customer declined" cards. */
+export function declinedRequests(
+  applications: HandymanApplication[],
+  lastLoginAt?: string
+): ServiceRequest[] {
+  return declinedApplications(applications, lastLoginAt).flatMap((application) =>
+    application.serviceRequest ? [application.serviceRequest] : []
+  );
+}
+
+/** Accepted applications whose job is underway (drives the "in Ongoing" banner). */
+export function ongoingApplicationCount(applications: HandymanApplication[]): number {
+  return applications.filter(
+    (application) =>
+      upper(application.status) === 'ACCEPTED' &&
+      ['ASSIGNED', 'IN_PROGRESS', 'AWAITING_CONFIRMATION'].includes(
+        upper(application.serviceRequest?.status)
+      )
+  ).length;
+}
+
+/**
+ * Whether to send the handyman to Ongoing: only from the "new" view (or a page
+ * with no tabs), only for an acceptance not yet announced. Once marked seen the
+ * redirect never repeats, so switching back to "New requests" stays put.
+ */
+export function shouldRedirectToOngoing({
+  tab,
+  application,
+  seen,
+}: {
+  tab?: string;
+  application?: HandymanApplication;
+  seen: (applicationId: string) => boolean;
+}): boolean {
+  if (tab !== undefined && tab !== 'new') return false;
+  if (!application) return false;
+  return !seen(application.id);
+}
+
+/**
+ * Should this handyman's application keep the request out of the browse list?
+ * ACCEPTED lives in Ongoing. REJECTED hides it only when the request is no
+ * longer OPEN (someone else got it; the declined card, if any, is rendered
+ * separately); an OPEN request (reopened) stays in browse as a normal job. With no
+ * `serviceRequest` the status is unknown, so fall back to hiding any
+ * REJECTED/ACCEPTED application.
+ */
+export function isRequestHiddenByApplication(application: HandymanApplication): boolean {
+  const status = upper(application.status);
+  if (status === 'ACCEPTED') return true;
+  if (status !== 'REJECTED') return false;
+  if (!application.serviceRequest) return true;
+  return upper(application.serviceRequest.status) !== 'OPEN';
+}
+
+export function hiddenRequestIds(applications: HandymanApplication[]): Set<string> {
+  return new Set(
+    applications.filter(isRequestHiddenByApplication).map((a) => a.serviceRequestId)
+  );
+}
+
+export function toKnownApplicationStatus(
+  status?: ApplicationStatus
+): KnownApplicationStatus | undefined {
+  switch (status) {
+    case 'PENDING':
+      return 'PENDING';
+    case 'ACCEPTED':
+      return 'ACCEPTED';
+    case 'REJECTED':
+      return 'REJECTED';
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * sessionStorage can throw (blocked storage, some private modes), and these run
+ * inside effects, where a throw takes the page down. The in-memory set keeps
+ * "seen once" working for the life of the page when storage is unavailable.
+ */
+const seenInMemory = new Set<string>();
+
+export function wasAcceptanceNoticeSeen(applicationId: string): boolean {
+  if (seenInMemory.has(applicationId)) return true;
+  try {
+    return (
+      sessionStorage.getItem(`${ACCEPTED_APPLICATION_NOTICE_PREFIX}${applicationId}`) === 'true'
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function markAcceptanceNoticeSeen(applicationId: string): void {
+  seenInMemory.add(applicationId);
+  try {
+    sessionStorage.setItem(`${ACCEPTED_APPLICATION_NOTICE_PREFIX}${applicationId}`, 'true');
+  } catch {
+    // Storage unavailable: the in-memory record above still applies.
+  }
+}
+
+/** Test hook: forget what this page has seen. */
+export function resetAcceptanceNoticeMemory(): void {
+  seenInMemory.clear();
+}
 
 /**
  * Collapses the backend's status vocabulary onto the three tabs the design
