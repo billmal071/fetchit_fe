@@ -3,13 +3,14 @@
 import { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { Bell, Pencil, User, LogOut } from 'lucide-react';
+import { Pencil, User, LogOut } from 'lucide-react';
 import { authService } from '@/lib/auth';
 import { clearTokens } from '@/lib/api-client';
 import { clearOnboardedMarker } from '@/lib/onboarding';
 import { teardownPushSubscription } from '@/lib/push';
 import { toast } from 'sonner';
 import { ThemeToggle } from '@/app/components/shared/theme-toggle';
+import { NotificationBell } from '@/app/components/shared/notification-bell';
 import { Logo } from '@/app/components/shared/logo';
 import { useCurrentUser, useSessionCache } from '@/hooks/use-user';
 import { usePushOwnershipGuard } from '@/hooks/use-push-ownership-guard';
@@ -91,10 +92,7 @@ export function TopNav({
       {/* Right Icons */}
       <div className="ml-auto flex items-center gap-4">
         <ThemeToggle variant="bordered" />
-        <button className="text-body border-hairline hover:bg-surface-subtle relative flex h-10 w-10 items-center justify-center rounded-full border transition-colors md:h-11 md:w-11">
-          <Bell className="h-5 w-5" />
-          <span className="bg-accent-yellow absolute top-2 right-2.5 h-2 w-2 rounded-full drop-shadow"></span>
-        </button>
+        <NotificationBell />
         <button className="text-body border-hairline hover:bg-surface-subtle flex h-10 w-10 items-center justify-center rounded-full border transition-colors md:h-11 md:w-11">
           <Pencil className="h-5 w-5" />
         </button>
