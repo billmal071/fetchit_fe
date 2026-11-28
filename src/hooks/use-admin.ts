@@ -1,13 +1,17 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { adminService } from '@/lib/admin';
+import { adminService, adminShopperService } from '@/lib/admin';
 import type { ApiError } from '@/lib/api-client';
 import type { PaginatedResponse } from '@/types/handyman';
 import type {
   AdminHandymanDocument,
   AdminHandymanProfile,
+  AdminShopperApplication,
+  ApproveShopperPayload,
   PendingHandymenParams,
+  RejectShopperPayload,
+  ShopperApplicationsParams,
   ReviewDocumentPayload,
 } from '@/types/admin';
 
@@ -15,6 +19,9 @@ export const adminKeys = {
   all: ['admin'] as const,
   pending: () => [...adminKeys.all, 'pending-handymen'] as const,
   pendingList: (params: PendingHandymenParams) => [...adminKeys.pending(), params] as const,
+  shoppers: () => [...adminKeys.all, 'shopper-applications'] as const,
+  shopperList: (params: ShopperApplicationsParams) => [...adminKeys.shoppers(), 'list', params] as const,
+  shopperReview: (id: string) => [...adminKeys.shoppers(), 'review', id] as const,
   review: (profileId: string) => [...adminKeys.all, 'handyman-review', profileId] as const,
 };
 
@@ -79,4 +86,45 @@ export function useReviewDocument(profileId: string) {
       queryClient.invalidateQueries({ queryKey: adminKeys.review(profileId) });
     },
   });
+}
+
+export function useShopperApplications(params: ShopperApplicationsParams = {}) {
+  return useQuery<PaginatedResponse<AdminShopperApplication>, ApiError>({
+    queryKey: adminKeys.shopperList(params),
+    queryFn: () => adminShopperService.list(params),
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useShopperApplication(id: string) {
+  return useQuery<AdminShopperApplication, ApiError>({
+    queryKey: adminKeys.shopperReview(id),
+    queryFn: () => adminShopperService.get(id),
+    enabled: Boolean(id),
+  });
+}
+
+/** A decision moves the application out of its current state, so every list is stale. */
+function useShopperDecision<TVars>(
+  mutationFn: (vars: TVars) => Promise<AdminShopperApplication>
+) {
+  const queryClient = useQueryClient();
+  return useMutation<AdminShopperApplication, ApiError, TVars>({
+    mutationFn,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: adminKeys.shoppers() });
+    },
+  });
+}
+
+export function useApproveShopper(id: string) {
+  return useShopperDecision<ApproveShopperPayload>((vars) =>
+    adminShopperService.approve(id, vars)
+  );
+}
+
+export function useRejectShopper(id: string) {
+  return useShopperDecision<RejectShopperPayload>((vars) =>
+    adminShopperService.reject(id, vars)
+  );
 }

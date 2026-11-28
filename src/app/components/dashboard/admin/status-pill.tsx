@@ -6,6 +6,9 @@ const TONES: Record<string, { label: string; className: string }> = {
   DOCUMENTS_SUBMITTED: { label: 'Awaiting review', className: 'bg-amber-100 text-amber-800' },
   APPROVED: { label: 'Approved', className: 'bg-emerald-100 text-emerald-800' },
   VERIFIED: { label: 'Verified', className: 'bg-emerald-100 text-emerald-800' },
+  VERIFICATION_PENDING: { label: 'Awaiting review', className: 'bg-amber-100 text-amber-800' },
+  VERIFICATION_REQUIRES_UPDATE: { label: 'Update requested', className: 'bg-red-100 text-red-800' },
+  SUSPENDED: { label: 'Suspended', className: 'bg-red-100 text-red-800' },
   REJECTED: { label: 'Rejected', className: 'bg-red-100 text-red-800' },
 };
 

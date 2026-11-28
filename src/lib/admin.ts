@@ -4,6 +4,10 @@ import type { ApiSuccessResponse } from '@/types/auth';
 import type { PaginatedResponse, ServiceCategory } from '@/types/handyman';
 import type {
   AdminHandymanDocument,
+  AdminShopperApplication,
+  ApproveShopperPayload,
+  RejectShopperPayload,
+  ShopperApplicationsParams,
   AdminHandymanProfile,
   PendingHandymenParams,
   RejectHandymanPayload,
@@ -77,6 +81,53 @@ export const adminService = {
   ): Promise<AdminHandymanDocument> {
     const response = await apiClient.patch<ApiSuccessResponse<AdminHandymanDocument>>(
       `${BASE}/${profileId}/documents/${documentId}/review`,
+      payload,
+      { auth: true }
+    );
+    return response.data;
+  },
+};
+
+const SHOPPER_BASE = '/admin/shopper-verification';
+
+/** Every endpoint under the `Admin - Shopper Verification` tag. ADMIN only. */
+export const adminShopperService = {
+  /** GET — applications in `state` (default VERIFICATION_PENDING), oldest first. */
+  async list(params: ShopperApplicationsParams = {}): Promise<PaginatedResponse<AdminShopperApplication>> {
+    const query: Record<string, string> = {};
+    if (params.state) query.state = params.state;
+    if (params.page) query.page = String(params.page);
+    if (params.limit) query.limit = String(params.limit);
+    const response = await apiClient.get<PaginatedResponse<AdminShopperApplication>>(SHOPPER_BASE, {
+      auth: true,
+      params: query,
+    });
+    return { ...response, data: response.data ?? [] };
+  },
+
+  /** GET /:id — the profile plus the applicant's contact details. */
+  async get(id: string): Promise<AdminShopperApplication> {
+    const response = await apiClient.get<ApiSuccessResponse<AdminShopperApplication>>(
+      `${SHOPPER_BASE}/${id}`,
+      { auth: true }
+    );
+    return response.data;
+  },
+
+  /** PATCH /:id/approve — VERIFICATION_PENDING → APPROVED. 409 if resubmitted since `submittedAt`. */
+  async approve(id: string, payload: ApproveShopperPayload): Promise<AdminShopperApplication> {
+    const response = await apiClient.patch<ApiSuccessResponse<AdminShopperApplication>>(
+      `${SHOPPER_BASE}/${id}/approve`,
+      payload,
+      { auth: true }
+    );
+    return response.data;
+  },
+
+  /** PATCH /:id/reject — VERIFICATION_PENDING → VERIFICATION_REQUIRES_UPDATE; the shopper can resubmit. 409 if resubmitted since `submittedAt`. */
+  async reject(id: string, payload: RejectShopperPayload): Promise<AdminShopperApplication> {
+    const response = await apiClient.patch<ApiSuccessResponse<AdminShopperApplication>>(
+      `${SHOPPER_BASE}/${id}/reject`,
       payload,
       { auth: true }
     );

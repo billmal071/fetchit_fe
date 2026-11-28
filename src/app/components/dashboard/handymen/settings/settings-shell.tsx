@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { authService } from '@/lib/auth';
 import { clearTokens } from '@/lib/api-client';
 import { clearOnboardedMarker } from '@/lib/onboarding';
+import { teardownPushSubscription } from '@/lib/push';
 import { useSessionCache } from '@/hooks/use-user';
 import { cn } from '@/lib/utils';
 import { GeneralTab } from './general-tab';
@@ -131,6 +132,8 @@ function SettingsFooter({ className }: { className?: string }) {
   const session = useSessionCache();
 
   const handleLogout = async () => {
+    // Best effort, and before the token is cleared so the DELETE is authorised.
+    await teardownPushSubscription();
     try {
       await authService.logout();
     } catch (error) {

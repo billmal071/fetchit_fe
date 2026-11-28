@@ -17,7 +17,6 @@ import type {
   RequestSubstitutionPayload,
   ShopperDashboard,
   ShopperEarnings,
-  ShopperNotification,
   ShopperOffer,
   ShopperOrder,
   ShopperOrderEvent,
@@ -448,27 +447,5 @@ export const shopperService = {
       { auth: true }
     );
     return response.data;
-  },
-
-  /* ---------------------------------------------------------------------- */
-  /* Notifications                                                           */
-  /* ---------------------------------------------------------------------- */
-
-  /** GET /shopper/notifications */
-  async getNotifications(): Promise<ShopperNotification[]> {
-    const response = await apiClient.get<ApiSuccessResponse<ShopperNotification[]>>(
-      '/shopper/notifications',
-      { auth: true }
-    );
-    return response.data ?? [];
-  },
-
-  /** PATCH /shopper/notifications/:id/read */
-  async markNotificationRead(id: string): Promise<void> {
-    await apiClient.patch<ApiSuccessResponse<null>>(
-      `/shopper/notifications/${id}/read`,
-      undefined,
-      { auth: true }
-    );
   },
 };
