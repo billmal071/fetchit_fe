@@ -1,4 +1,5 @@
 import { env } from '@/config/env';
+import { endPushSession } from '@/lib/push-session';
 import type {
   ApiErrorResponse,
   ApiSuccessResponse,
@@ -111,6 +112,9 @@ export const clearTokens = (): void => {
   // Drop the cookie too, so the middleware bounces to /login instead of
   // rendering a dashboard that cannot load anything.
   clearCookie();
+  // The browser push subscription belongs to the user whose session just
+  // ended; drop it so the next account on this browser can't receive it.
+  endPushSession();
 };
 
 /**
@@ -307,6 +311,11 @@ class ApiClient {
 
   delete<T>(endpoint: string, config?: RequestConfig): Promise<T> {
     return this.request<T>('DELETE', endpoint, undefined, config);
+  }
+
+  /** DELETE for endpoints that identify the target in the JSON body. */
+  deleteWithBody<T>(endpoint: string, data: unknown, config?: RequestConfig): Promise<T> {
+    return this.request<T>('DELETE', endpoint, data, config);
   }
 }
 

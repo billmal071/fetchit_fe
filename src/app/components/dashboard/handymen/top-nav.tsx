@@ -7,10 +7,12 @@ import { Bell, Pencil, User, LogOut } from 'lucide-react';
 import { authService } from '@/lib/auth';
 import { clearTokens } from '@/lib/api-client';
 import { clearOnboardedMarker } from '@/lib/onboarding';
+import { teardownPushSubscription } from '@/lib/push';
 import { toast } from 'sonner';
 import { ThemeToggle } from '@/app/components/shared/theme-toggle';
 import { Logo } from '@/app/components/shared/logo';
 import { useCurrentUser, useSessionCache } from '@/hooks/use-user';
+import { usePushOwnershipGuard } from '@/hooks/use-push-ownership-guard';
 
 interface TopNavProps {
   /** Where the profile menu item navigates. */
@@ -35,6 +37,7 @@ export function TopNav({
   const router = useRouter();
   const { data: user } = useCurrentUser();
   const session = useSessionCache();
+  usePushOwnershipGuard();
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -47,6 +50,8 @@ export function TopNav({
   }, []);
 
   const handleLogout = async () => {
+    // Best effort, and before the token is cleared so the DELETE is authorised.
+    await teardownPushSubscription();
     try {
       await authService.logout();
     } catch (error) {
