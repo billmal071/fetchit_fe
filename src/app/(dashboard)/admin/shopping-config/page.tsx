@@ -215,7 +215,11 @@ function ConfigForm({ config }: { config: ShoppingConfig }) {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5 sm:gap-6">
-      <p className="font-ui text-subtle text-sm outline-none" tabIndex={-1} data-config-status>
+      <p
+        className="font-ui text-subtle focus-visible:ring-ring/50 scroll-mt-24 text-sm outline-none focus-visible:ring-2"
+        tabIndex={-1}
+        data-config-status
+      >
         Last updated {formatDate(config.updatedAt)} by {config.updatedBy?.username ?? 'system'}
       </p>
 
@@ -276,7 +280,10 @@ function ConfigForm({ config }: { config: ShoppingConfig }) {
               if (save?.isConnected && !save.disabled) {
                 save.focus();
               } else {
-                document.querySelector<HTMLElement>('[data-config-status]')?.focus();
+                const status = document.querySelector<HTMLElement>('[data-config-status]');
+                // Scroll first: with the page scrolled, the line can sit under the sticky nav.
+                status?.scrollIntoView?.({ block: 'center' });
+                status?.focus({ preventScroll: true });
               }
             });
           }}
