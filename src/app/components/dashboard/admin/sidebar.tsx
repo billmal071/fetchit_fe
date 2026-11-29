@@ -1,6 +1,6 @@
 'use client';
 
-import { ShieldCheck, ShoppingBag } from 'lucide-react';
+import { ShieldCheck, ShoppingBag, ToggleRight } from 'lucide-react';
 import { HomeIcon } from '@/app/components/dashboard/handymen/nav-icons';
 import { DashboardRail, type RailItem } from '@/app/components/dashboard/shell/dashboard-rail';
 
@@ -8,7 +8,12 @@ import { DashboardRail, type RailItem } from '@/app/components/dashboard/shell/d
 const ICON = 'h-6 w-6 md:h-7 md:w-7 xl:h-8 xl:w-8 transition-colors';
 
 const ITEMS: RailItem[] = [
-  { id: 'home', label: 'Dashboard', href: '/admin', icon: (a) => <HomeIcon className={ICON} active={a} /> },
+  {
+    id: 'home',
+    label: 'Dashboard',
+    href: '/admin',
+    icon: (a) => <HomeIcon className={ICON} active={a} />,
+  },
   {
     id: 'verifications',
     label: 'Handyman verification',
@@ -20,6 +25,12 @@ const ITEMS: RailItem[] = [
     label: 'Shopper applications',
     href: '/admin/shoppers',
     icon: () => <ShoppingBag className={ICON} strokeWidth={1.5} />,
+  },
+  {
+    id: 'feature-flags',
+    label: 'Feature flags',
+    href: '/admin/feature-flags',
+    icon: () => <ToggleRight className={ICON} strokeWidth={1.5} />,
   },
 ];
 

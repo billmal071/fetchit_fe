@@ -3,7 +3,9 @@
 import type { ReactNode } from 'react';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
+import { useFeatureFlags } from '@/hooks/use-feature-flags';
 import { cn } from '@/lib/utils';
+import type { FeatureFlagKey } from '@/types/feature-flags';
 
 export interface RailItem {
   id: string;
@@ -13,6 +15,8 @@ export interface RailItem {
   icon: (active: boolean) => ReactNode;
   /** Keeps the item on the desktop rail but out of the crowded mobile bar. */
   hideOnMobile?: boolean;
+  /** Hidden while this feature flag is explicitly off (shown while flags load or fail). */
+  flag?: FeatureFlagKey;
 }
 
 interface DashboardRailProps {
@@ -30,9 +34,18 @@ interface DashboardRailProps {
  * Extracted from the handyman sidebar so the shopper section renders the
  * identical chrome from one definition instead of a copy that drifts.
  */
-export function DashboardRail({ items, bottomItems = [], fallbackId }: DashboardRailProps) {
+export function DashboardRail({
+  items: allItems,
+  bottomItems: allBottomItems = [],
+  fallbackId,
+}: DashboardRailProps) {
   const pathname = usePathname() ?? '';
   const router = useRouter();
+  // Only a flag the server says is off hides an entry; unknown (loading/error) keeps it.
+  const { data: flags } = useFeatureFlags();
+  const visible = (item: RailItem) => !item.flag || flags?.[item.flag] !== false;
+  const items = allItems.filter(visible);
+  const bottomItems = allBottomItems.filter(visible);
 
   const all = [...items, ...bottomItems];
   // Longest matching href wins, so /shopper/orders beats /shopper.
@@ -55,7 +68,7 @@ export function DashboardRail({ items, bottomItems = [], fallbackId }: Dashboard
       >
         {item.icon(active === item.id)}
       </div>
-      <span className="pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-[40%] translate-x-0 whitespace-nowrap rounded-md bg-brand px-3 py-1.5 text-xs text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-1 group-hover:opacity-100">
+      <span className="bg-brand pointer-events-none absolute top-1/2 left-full ml-2 translate-x-0 -translate-y-[40%] rounded-md px-3 py-1.5 text-xs whitespace-nowrap text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-1 group-hover:opacity-100">
         {item.label}
       </span>
     </div>
@@ -65,7 +78,7 @@ export function DashboardRail({ items, bottomItems = [], fallbackId }: Dashboard
     <>
       {/* Desktop rail. The design draws it at 105px with 48px glyphs; those
           overshoot on a laptop, so it steps up with the viewport instead. */}
-      <aside className="sticky top-0 z-40 hidden h-screen w-20 shrink-0 flex-col items-center border-r border-hairline bg-surface pt-6 md:flex xl:w-[105px] xl:pt-10">
+      <aside className="border-hairline bg-surface sticky top-0 z-40 hidden h-screen w-20 shrink-0 flex-col items-center border-r pt-6 md:flex xl:w-[105px] xl:pt-10">
         <div className="shrink-0">
           <Image
             src="/purple-logo.svg"
@@ -90,24 +103,26 @@ export function DashboardRail({ items, bottomItems = [], fallbackId }: Dashboard
       </aside>
 
       {/* Mobile bottom bar */}
-      <nav className="pb-safe fixed bottom-0 left-0 right-0 z-[60] flex items-center justify-around border-t border-hairline bg-surface px-2 py-3 md:hidden">
-        {all.filter((item) => !item.hideOnMobile).map((item) => (
-          <div
-            key={item.id}
-            onClick={() => router.push(item.href)}
-            aria-label={item.label}
-            className="flex w-[60px] cursor-pointer flex-col items-center justify-center p-2"
-          >
+      <nav className="pb-safe border-hairline bg-surface fixed right-0 bottom-0 left-0 z-[60] flex items-center justify-around border-t px-2 py-3 md:hidden">
+        {all
+          .filter((item) => !item.hideOnMobile)
+          .map((item) => (
             <div
-              className={cn(
-                'flex h-10 w-10 items-center justify-center transition-colors',
-                active === item.id ? 'text-brand' : 'text-strong hover:text-brand'
-              )}
+              key={item.id}
+              onClick={() => router.push(item.href)}
+              aria-label={item.label}
+              className="flex w-[60px] cursor-pointer flex-col items-center justify-center p-2"
             >
-              {item.icon(active === item.id)}
+              <div
+                className={cn(
+                  'flex h-10 w-10 items-center justify-center transition-colors',
+                  active === item.id ? 'text-brand' : 'text-strong hover:text-brand'
+                )}
+              >
+                {item.icon(active === item.id)}
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
       </nav>
     </>
   );
