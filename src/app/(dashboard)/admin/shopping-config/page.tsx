@@ -1,0 +1,321 @@
+'use client';
+
+import { useMemo, useState, type FormEvent } from 'react';
+import { toast } from 'sonner';
+import { AlertCircle, Loader2 } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
+import { QueryState } from '@/app/components/dashboard/shopper/query-state';
+import { formatDate } from '@/app/components/dashboard/admin/pending-handyman-row';
+import { useShoppingConfig, useUpdateShoppingConfig } from '@/hooks/use-admin';
+import {
+  FIELD_META,
+  describeChanges,
+  describeMinutes,
+  diffConfig,
+  draftFromConfig,
+  validateConfigDraft,
+} from '@/lib/shopping-config-form';
+import type {
+  ShoppingConfig,
+  ShoppingConfigDraft,
+  ShoppingConfigField,
+} from '@/types/shopping-config';
+
+interface FieldSpec {
+  field: ShoppingConfigField;
+  /** Static helper text under the input. */
+  hint?: string;
+}
+
+const SECTIONS: Array<{ title: string; fields: FieldSpec[] }> = [
+  {
+    title: 'Shopper fees',
+    fields: [
+      { field: 'minShopperFee', hint: 'The lowest fee a shopper can ask for on an offer.' },
+      { field: 'maxShopperFee', hint: 'The highest fee a shopper can ask for on an offer.' },
+      { field: 'deliveryFee', hint: 'Flat delivery fee added to each order.' },
+    ],
+  },
+  {
+    title: 'Percentages',
+    fields: [
+      { field: 'serviceChargePercent', hint: 'Platform service charge, e.g. 7.5 means 7.5%.' },
+      { field: 'vatPercent', hint: 'VAT applied to orders, e.g. 7.5 means 7.5%.' },
+      { field: 'priceBufferPercent', hint: 'Extra headroom held on estimated item prices.' },
+    ],
+  },
+  {
+    title: 'Timing',
+    fields: [
+      {
+        field: 'offerWindowMinutes',
+        hint: 'How long shoppers can bid on a new or reopened request.',
+      },
+      {
+        field: 'shopperAcceptWindowMinutes',
+        hint: 'How long a shopper has to accept an assigned order. Changing it also affects orders that are still waiting to be accepted.',
+      },
+      {
+        field: 'offerAcceptanceWindowMinutes',
+        hint: 'How long the customer can accept an offer after bidding closes.',
+      },
+    ],
+  },
+];
+
+function errorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback;
+}
+
+function isForbidden(error: unknown): boolean {
+  return (error as { statusCode?: number } | null)?.statusCode === 403;
+}
+
+/** The typed minutes as a hint ("1,440 min = 24 h"), or null while the value isn't a number. */
+function minutesHint(text: string): string | null {
+  const cleaned = text.replace(/[,\s]/g, '');
+  return /^\d+$/.test(cleaned) ? describeMinutes(Number(cleaned)) : null;
+}
+
+interface ConfigFieldProps {
+  spec: FieldSpec;
+  value: string;
+  error?: string;
+  disabled: boolean;
+  onChange: (field: ShoppingConfigField, value: string) => void;
+}
+
+function ConfigField({ spec, value, error, disabled, onChange }: ConfigFieldProps) {
+  const { field, hint } = spec;
+  const { label, kind } = FIELD_META[field];
+  const id = `config-${field}`;
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  const minutes = kind === 'minutes' ? minutesHint(value) : null;
+
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <Label htmlFor={id} className="font-ui text-strong">
+        {label}
+      </Label>
+      <div className="relative">
+        {kind === 'fee' && (
+          <span
+            aria-hidden
+            className="font-ui text-subtle pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm"
+          >
+            ₦
+          </span>
+        )}
+        <Input
+          id={id}
+          name={field}
+          type="text"
+          inputMode={kind === 'percent' ? 'decimal' : 'numeric'}
+          autoComplete="off"
+          value={value}
+          disabled={disabled}
+          onChange={(event) => onChange(field, event.target.value)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={[hintId, error ? errorId : null].filter(Boolean).join(' ')}
+          className={kind === 'fee' ? 'pl-7' : kind === 'percent' ? 'pr-8' : undefined}
+        />
+        {kind === 'percent' && (
+          <span
+            aria-hidden
+            className="font-ui text-subtle pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm"
+          >
+            %
+          </span>
+        )}
+      </div>
+      {error && (
+        <p id={errorId} className="font-ui text-destructive text-xs">
+          {error}
+        </p>
+      )}
+      <p id={hintId} className="font-ui text-subtle text-xs">
+        {minutes && <span className="text-strong font-medium">{minutes}. </span>}
+        {hint}
+      </p>
+    </div>
+  );
+}
+
+function ConfigForm({ config }: { config: ShoppingConfig }) {
+  const update = useUpdateShoppingConfig();
+  const [draft, setDraft] = useState<ShoppingConfigDraft>(() => draftFromConfig(config));
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+
+  const errors = useMemo(() => validateConfigDraft(draft), [draft]);
+  const changes = useMemo(() => diffConfig(config, draft), [config, draft]);
+  const changeLines = useMemo(() => describeChanges(config, changes), [config, changes]);
+  const hasErrors = Object.keys(errors).length > 0;
+  const hasChanges = changeLines.length > 0;
+  const canSave = hasChanges && !hasErrors && !update.isPending;
+
+  const handleChange = (field: ShoppingConfigField, value: string) => {
+    setServerError(null);
+    setDraft((current) => ({ ...current, [field]: value }));
+  };
+
+  const handleReset = () => {
+    setServerError(null);
+    setDraft(draftFromConfig(config));
+  };
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (canSave) setConfirming(true);
+  };
+
+  const handleConfirm = async () => {
+    try {
+      await update.mutateAsync(changes);
+      setConfirming(false);
+    } catch (error) {
+      // The server validates too (400/422): show its words, keep the draft so nothing is lost.
+      const message = errorMessage(error, 'Could not update the shopping configuration.');
+      setServerError(message);
+      toast.error(message);
+      setConfirming(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5 sm:gap-6">
+      <p className="font-ui text-subtle text-sm">
+        Last updated {formatDate(config.updatedAt)} by {config.updatedBy?.username ?? 'system'}
+      </p>
+
+      {serverError && (
+        <Alert variant="destructive">
+          <AlertCircle />
+          <AlertTitle>Not saved</AlertTitle>
+          <AlertDescription>{serverError}</AlertDescription>
+        </Alert>
+      )}
+
+      {SECTIONS.map((section) => (
+        <SurfaceCard key={section.title} title={section.title}>
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {section.fields.map((spec) => (
+              <ConfigField
+                key={spec.field}
+                spec={spec}
+                value={draft[spec.field]}
+                error={errors[spec.field]}
+                disabled={update.isPending}
+                onChange={handleChange}
+              />
+            ))}
+          </div>
+        </SurfaceCard>
+      ))}
+
+      <p className="font-ui text-subtle text-xs">
+        Changes apply to new requests, offers and orders; existing ones keep their snapshot (except
+        the shopper accept window, see its hint).
+      </p>
+
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={handleReset}
+          disabled={!hasChanges || update.isPending}
+        >
+          Reset
+        </Button>
+        <Button type="submit" disabled={!canSave}>
+          {update.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          Save changes
+        </Button>
+      </div>
+
+      <Dialog open={confirming} onOpenChange={(next) => !update.isPending && setConfirming(next)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Save these changes?</DialogTitle>
+            <DialogDescription>
+              These apply to new requests, offers and orders from now on.
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="font-ui flex flex-col gap-1.5 text-sm" aria-label="Changes">
+            {changeLines.map((line) => (
+              <li key={line.field}>
+                <span className="text-strong font-medium">{line.label}:</span> {line.from} -&gt;{' '}
+                {line.to}
+              </li>
+            ))}
+          </ul>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirming(false)}
+              disabled={update.isPending}
+            >
+              Cancel
+            </Button>
+            <Button type="button" onClick={handleConfirm} disabled={update.isPending}>
+              {update.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Confirm and save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </form>
+  );
+}
+
+export default function AdminShoppingConfigPage() {
+  const query = useShoppingConfig();
+
+  return (
+    <div className="flex w-full flex-col gap-5 sm:gap-6">
+      <div className="flex flex-col gap-1">
+        <h1 className="font-heading text-strong text-xl font-bold sm:text-2xl">
+          Shopping configuration
+        </h1>
+        <p className="font-ui text-subtle text-sm">
+          Fees, percentages and time windows used by personal shopping.
+        </p>
+      </div>
+
+      {isForbidden(query.error) ? (
+        <div className="flex min-h-[30vh] flex-col items-center justify-center gap-1 text-center">
+          <p className="font-heading text-strong text-base font-bold">Admins only</p>
+          <p className="font-ui text-subtle text-sm">
+            Your account can’t view or change the shopping configuration.
+          </p>
+        </div>
+      ) : (
+        <QueryState
+          isLoading={query.isLoading}
+          isError={query.isError}
+          error={query.error}
+          onRetry={() => query.refetch()}
+          skeletonRows={3}
+          skeletonHeight="h-[160px]"
+        >
+          {/* A new version (our save, or another admin's) remounts the form so it shows that, not a stale draft. */}
+          {query.data && <ConfigForm key={query.data.updatedAt} config={query.data} />}
+        </QueryState>
+      )}
+    </div>
+  );
+}

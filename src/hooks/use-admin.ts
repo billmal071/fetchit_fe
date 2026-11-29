@@ -1,7 +1,9 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { adminService, adminShopperService } from '@/lib/admin';
+import { adminShoppingConfigService } from '@/lib/admin-shopping-config';
 import type { ApiError } from '@/lib/api-client';
 import type { PaginatedResponse } from '@/types/handyman';
 import type {
@@ -14,6 +16,7 @@ import type {
   ShopperApplicationsParams,
   ReviewDocumentPayload,
 } from '@/types/admin';
+import type { ShoppingConfig, UpdateShoppingConfigPayload } from '@/types/shopping-config';
 
 export const adminKeys = {
   all: ['admin'] as const,
@@ -22,6 +25,7 @@ export const adminKeys = {
   shoppers: () => [...adminKeys.all, 'shopper-applications'] as const,
   shopperList: (params: ShopperApplicationsParams) => [...adminKeys.shoppers(), 'list', params] as const,
   shopperReview: (id: string) => [...adminKeys.shoppers(), 'review', id] as const,
+  shoppingConfig: () => [...adminKeys.all, 'shopping-config'] as const,
   review: (profileId: string) => [...adminKeys.all, 'handyman-review', profileId] as const,
 };
 
@@ -127,4 +131,26 @@ export function useRejectShopper(id: string) {
   return useShopperDecision<RejectShopperPayload>((vars) =>
     adminShopperService.reject(id, vars)
   );
+}
+
+export function useShoppingConfig() {
+  return useQuery<ShoppingConfig, ApiError>({
+    queryKey: adminKeys.shoppingConfig(),
+    queryFn: () => adminShoppingConfigService.get(),
+    // An HTTP error (403, 5xx) won't fix itself on retry and the page has its own Try again; only a network failure is retried.
+    retry: (count, error) => !error?.statusCode && count < 2,
+  });
+}
+
+/** The response is the full new config: put it straight in the cache, then revalidate. */
+export function useUpdateShoppingConfig() {
+  const queryClient = useQueryClient();
+  return useMutation<ShoppingConfig, ApiError, UpdateShoppingConfigPayload>({
+    mutationFn: (payload) => adminShoppingConfigService.update(payload),
+    onSuccess: (config) => {
+      queryClient.setQueryData(adminKeys.shoppingConfig(), config);
+      queryClient.invalidateQueries({ queryKey: adminKeys.shoppingConfig() });
+      toast.success('Shopping configuration updated');
+    },
+  });
 }
