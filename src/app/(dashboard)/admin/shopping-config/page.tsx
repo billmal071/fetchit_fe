@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -18,6 +18,7 @@ import { Label } from '@/components/ui/label';
 import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
 import { QueryState } from '@/app/components/dashboard/shopper/query-state';
 import { formatDate } from '@/app/components/dashboard/admin/pending-handyman-row';
+import { ApiError } from '@/lib/api-client';
 import { useShoppingConfig, useUpdateShoppingConfig } from '@/hooks/use-admin';
 import {
   FIELD_META,
@@ -76,6 +77,8 @@ const SECTIONS: Array<{ title: string; fields: FieldSpec[] }> = [
 ];
 
 function errorMessage(error: unknown, fallback: string): string {
+  // ApiError.displayMessage adds the reasons the backend nests in `details`.
+  if (error instanceof ApiError) return error.displayMessage || fallback;
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
@@ -85,8 +88,10 @@ function isForbidden(error: unknown): boolean {
 
 /** The typed minutes as a hint ("1,440 min = 24 h"), or null while the value isn't a number. */
 function minutesHint(text: string): string | null {
-  const cleaned = text.replace(/[,\s]/g, '');
-  return /^\d+$/.test(cleaned) ? describeMinutes(Number(cleaned)) : null;
+  const cleaned = text.replace(/\s/g, '');
+  return /^(\d+|\d{1,3}(,\d{3})+)$/.test(cleaned)
+    ? describeMinutes(Number(cleaned.replace(/,/g, '')))
+    : null;
 }
 
 interface ConfigFieldProps {
@@ -159,6 +164,8 @@ function ConfigForm({ config }: { config: ShoppingConfig }) {
   const [draft, setDraft] = useState<ShoppingConfigDraft>(() => draftFromConfig(config));
   const [serverError, setServerError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const submitting = useRef(false);
 
   const errors = useMemo(() => validateConfigDraft(draft), [draft]);
   const changes = useMemo(() => diffConfig(config, draft), [config, draft]);
@@ -183,6 +190,9 @@ function ConfigForm({ config }: { config: ShoppingConfig }) {
   };
 
   const handleConfirm = async () => {
+    // A fast double click / double Enter must send one PATCH, not two.
+    if (submitting.current) return;
+    submitting.current = true;
     try {
       await update.mutateAsync(changes);
       setConfirming(false);
@@ -192,6 +202,8 @@ function ConfigForm({ config }: { config: ShoppingConfig }) {
       setServerError(message);
       toast.error(message);
       setConfirming(false);
+    } finally {
+      submitting.current = false;
     }
   };
 
@@ -240,14 +252,20 @@ function ConfigForm({ config }: { config: ShoppingConfig }) {
         >
           Reset
         </Button>
-        <Button type="submit" disabled={!canSave}>
+        <Button ref={saveButton} type="submit" disabled={!canSave}>
           {update.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Save changes
         </Button>
       </div>
 
       <Dialog open={confirming} onOpenChange={(next) => !update.isPending && setConfirming(next)}>
-        <DialogContent>
+        <DialogContent
+          onCloseAutoFocus={(event) => {
+            // The dialog opens from state, so Radix has no trigger to give focus back to.
+            event.preventDefault();
+            saveButton.current?.focus();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Save these changes?</DialogTitle>
             <DialogDescription>

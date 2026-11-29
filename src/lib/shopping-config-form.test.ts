@@ -51,6 +51,29 @@ describe('diffConfig', () => {
     expect(diffConfig(config, draft)).toEqual({ maxShopperFee: 7500 });
   });
 
+  it('rejects misplaced thousands separators instead of reading them as another number', () => {
+    for (const bad of ['1,0,0', '1,00', '12,34,567', ',100', '100,', '1,,000']) {
+      const draft = { ...draftFromConfig(config), deliveryFee: bad };
+      expect(diffConfig(config, draft)).toEqual({});
+      expect(validateConfigDraft(draft).deliveryFee).toBeTruthy();
+    }
+  });
+
+  it('reads trailing zeros after the point as the whole number the server accepts', () => {
+    const draft = {
+      ...draftFromConfig(config),
+      deliveryFee: '2,000.0',
+      offerWindowMinutes: '45.00',
+    };
+    expect(validateConfigDraft(draft).deliveryFee).toBeUndefined();
+    expect(validateConfigDraft(draft).offerWindowMinutes).toBeUndefined();
+    expect(diffConfig(config, draft)).toMatchObject({ deliveryFee: 2000, offerWindowMinutes: 45 });
+    // a real fraction is still refused on a whole-number field
+    expect(
+      validateConfigDraft({ ...draftFromConfig(config), deliveryFee: '5.1' }).deliveryFee
+    ).toMatch(/whole/i);
+  });
+
   it('skips unparseable values instead of sending NaN', () => {
     const draft = { ...draftFromConfig(config), deliveryFee: 'abc', vatPercent: '' };
     expect(diffConfig(config, draft)).toEqual({});

@@ -31,11 +31,18 @@ export const FIELD_META: Record<ShoppingConfigField, FieldMeta> = {
 
 export const CONFIG_FIELDS = Object.keys(FIELD_META) as ShoppingConfigField[];
 
-/** Parse what was typed: thousands separators and spaces are allowed; null when not a plain number. */
+/**
+ * Parse what was typed: spaces are ignored and thousands separators must be real groups of
+ * three ("1,500" and "1,000,000" yes, "1,0,0" no). Trailing zeros after the point are not
+ * decimals ("5.0" is the whole number 5, which is what the server accepts). Null when it is
+ * not a plain number.
+ */
 function parseNumber(text: string): { value: number; decimals: number } | null {
-  const cleaned = text.replace(/[,\s]/g, '');
-  if (!/^\d+(\.\d+)?$/.test(cleaned)) return null;
-  return { value: Number(cleaned), decimals: (cleaned.split('.')[1] ?? '').length };
+  const cleaned = text.replace(/\s/g, '');
+  if (!/^(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/.test(cleaned)) return null;
+  const plain = cleaned.replace(/,/g, '');
+  const fraction = (plain.split('.')[1] ?? '').replace(/0+$/, '');
+  return { value: Number(plain), decimals: fraction.length };
 }
 
 export function draftFromConfig(config: ShoppingConfigValues): ShoppingConfigDraft {

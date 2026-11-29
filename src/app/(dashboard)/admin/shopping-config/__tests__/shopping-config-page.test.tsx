@@ -117,8 +117,14 @@ describe('AdminShoppingConfigPage', () => {
   });
 
   it('shows the server 422 message in an alert and a toast, keeping the draft', async () => {
-    const message = 'minShopperFee (4000) must not be more than maxShopperFee (3000)';
-    service.update.mockRejectedValue(new ApiError(message, 422));
+    const reason = 'minShopperFee (4000) must not be more than maxShopperFee (3000)';
+    const message = `Invalid shopping configuration: ${reason}`;
+    // the real 422 envelope: top-level message has no reason, details.errors does
+    service.update.mockRejectedValue(
+      new ApiError('Invalid shopping configuration', 422, undefined, undefined, undefined, {
+        errors: [{ field: 'minShopperFee', message: reason }],
+      })
+    );
     renderPage();
     await screen.findByLabelText(/delivery fee/i);
     await setValue(/^maximum shopper fee/i, '3500');
@@ -129,6 +135,33 @@ describe('AdminShoppingConfigPage', () => {
     expect(toast.error).toHaveBeenCalledWith(message);
     expect(field(/^maximum shopper fee/i)).toHaveValue('3500');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('sends one PATCH when "Confirm and save" is clicked twice quickly', async () => {
+    let resolve!: (value: ShoppingConfig) => void;
+    service.update.mockImplementation(() => new Promise((r) => (resolve = r)));
+    renderPage();
+    await screen.findByLabelText(/delivery fee/i);
+    await setValue(/delivery fee/i, '2000');
+    await userEvent.click(save());
+    const confirm = await screen.findByRole('button', { name: /confirm and save/i });
+    await Promise.all([userEvent.click(confirm), userEvent.click(confirm)]);
+    expect(service.update).toHaveBeenCalledTimes(1);
+    resolve({
+      ...config,
+      deliveryFee: 2000,
+      updatedAt: '2026-11-28T10:00:00.000Z',
+    } as ShoppingConfig);
+  });
+
+  it('gives focus back to "Save changes" when the confirm dialog is cancelled', async () => {
+    renderPage();
+    await screen.findByLabelText(/delivery fee/i);
+    await setValue(/delivery fee/i, '2000');
+    await userEvent.click(save());
+    await userEvent.click(await screen.findByRole('button', { name: /^cancel$/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(save()).toHaveFocus();
   });
 
   it('Reset restores the loaded values', async () => {

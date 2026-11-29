@@ -47,13 +47,25 @@ describe('adminShoppingConfigService', () => {
       {
         success: false,
         statusCode: 422,
-        message: 'minShopperFee (9000) must not be more than maxShopperFee (5000)',
+        // the real envelope: the reason is only in details.errors, never in message
+        message: 'Invalid shopping configuration',
+        details: {
+          errors: [
+            {
+              field: 'minShopperFee',
+              message: 'minShopperFee (9000) must not be more than maxShopperFee (5000)',
+            },
+          ],
+        },
       },
       { ok: false, status: 422 }
     );
-    await expect(adminShoppingConfigService.update({ minShopperFee: 9000 })).rejects.toMatchObject({
-      statusCode: 422,
-      message: expect.stringContaining('must not be more than'),
-    });
+    const error = await adminShoppingConfigService
+      .update({ minShopperFee: 9000 })
+      .catch((e: unknown) => e);
+    expect(error).toMatchObject({ statusCode: 422, message: 'Invalid shopping configuration' });
+    expect((error as { displayMessage: string }).displayMessage).toBe(
+      'Invalid shopping configuration: minShopperFee (9000) must not be more than maxShopperFee (5000)'
+    );
   });
 });
