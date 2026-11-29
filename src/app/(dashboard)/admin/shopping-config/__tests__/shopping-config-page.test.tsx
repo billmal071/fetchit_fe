@@ -161,7 +161,34 @@ describe('AdminShoppingConfigPage', () => {
     await userEvent.click(save());
     await userEvent.click(await screen.findByRole('button', { name: /^cancel$/i }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(save()).toHaveFocus();
+    await waitFor(() => expect(save()).toHaveFocus());
+  });
+
+  it('Reset stays enabled when the only edit is one that cannot be parsed', async () => {
+    renderPage();
+    await screen.findByLabelText(/delivery fee/i);
+    await setValue(/delivery fee/i, 'abc');
+    expect(save()).toBeDisabled();
+    const reset = screen.getByRole('button', { name: /reset/i });
+    expect(reset).toBeEnabled();
+    await userEvent.click(reset);
+    expect(field(/delivery fee/i)).toHaveValue('1500');
+    expect(reset).toBeDisabled();
+  });
+
+  it('keeps focus on the page (the status line), not <body>, after a successful save', async () => {
+    service.update.mockResolvedValue({
+      ...config,
+      deliveryFee: 2000,
+      updatedAt: '2026-11-28T10:00:00.000Z',
+    } as ShoppingConfig);
+    renderPage();
+    await screen.findByLabelText(/delivery fee/i);
+    await setValue(/delivery fee/i, '2000');
+    await userEvent.click(save());
+    await userEvent.click(await screen.findByRole('button', { name: /confirm and save/i }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
   });
 
   it('Reset restores the loaded values', async () => {

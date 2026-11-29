@@ -21,6 +21,7 @@ import { formatDate } from '@/app/components/dashboard/admin/pending-handyman-ro
 import { ApiError } from '@/lib/api-client';
 import { useShoppingConfig, useUpdateShoppingConfig } from '@/hooks/use-admin';
 import {
+  CONFIG_FIELDS,
   FIELD_META,
   describeChanges,
   describeMinutes,
@@ -172,6 +173,11 @@ function ConfigForm({ config }: { config: ShoppingConfig }) {
   const changeLines = useMemo(() => describeChanges(config, changes), [config, changes]);
   const hasErrors = Object.keys(errors).length > 0;
   const hasChanges = changeLines.length > 0;
+  // Reset must work even when the only edit is one that cannot be parsed (diffConfig drops it).
+  const isDirty = useMemo(() => {
+    const loaded = draftFromConfig(config);
+    return CONFIG_FIELDS.some((field) => draft[field] !== loaded[field]);
+  }, [config, draft]);
   const canSave = hasChanges && !hasErrors && !update.isPending;
 
   const handleChange = (field: ShoppingConfigField, value: string) => {
@@ -209,7 +215,7 @@ function ConfigForm({ config }: { config: ShoppingConfig }) {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5 sm:gap-6">
-      <p className="font-ui text-subtle text-sm">
+      <p className="font-ui text-subtle text-sm outline-none" tabIndex={-1} data-config-status>
         Last updated {formatDate(config.updatedAt)} by {config.updatedBy?.username ?? 'system'}
       </p>
 
@@ -248,7 +254,7 @@ function ConfigForm({ config }: { config: ShoppingConfig }) {
           type="button"
           variant="outline"
           onClick={handleReset}
-          disabled={!hasChanges || update.isPending}
+          disabled={!isDirty || update.isPending}
         >
           Reset
         </Button>
@@ -263,7 +269,16 @@ function ConfigForm({ config }: { config: ShoppingConfig }) {
           onCloseAutoFocus={(event) => {
             // The dialog opens from state, so Radix has no trigger to give focus back to.
             event.preventDefault();
-            saveButton.current?.focus();
+            // Wait a frame: after a successful save the form remounts (keyed by updatedAt), and the
+            // old Save button is gone. Then Save if it is usable, else the status line.
+            requestAnimationFrame(() => {
+              const save = saveButton.current;
+              if (save?.isConnected && !save.disabled) {
+                save.focus();
+              } else {
+                document.querySelector<HTMLElement>('[data-config-status]')?.focus();
+              }
+            });
           }}
         >
           <DialogHeader>
