@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -33,11 +33,25 @@ const config: ShoppingConfig = {
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const utils = render(
     <QueryClientProvider client={client}>
       <AdminShoppingConfigPage />
     </QueryClientProvider>
   );
+  return { ...utils, client };
+}
+
+/** Another admin saves: the next fetch returns a newer version. */
+async function externalUpdate(client: QueryClient, changes: Partial<ShoppingConfig>) {
+  service.get.mockResolvedValue({
+    ...config,
+    ...changes,
+    updatedAt: '2026-11-29T09:00:00.000Z',
+    updatedBy: { id: 'u2', username: 'grace' },
+  });
+  await act(async () => {
+    await client.invalidateQueries();
+  });
 }
 
 const field = (name: RegExp) => screen.getByLabelText(name) as HTMLInputElement;
@@ -94,7 +108,12 @@ describe('AdminShoppingConfigPage', () => {
 
     await userEvent.click(within(dialog).getByRole('button', { name: /confirm and save/i }));
     await waitFor(() =>
-      expect(service.update).toHaveBeenCalledWith({ deliveryFee: 2000, vatPercent: 5 })
+      expect(service.update).toHaveBeenCalledWith({
+        deliveryFee: 2000,
+        vatPercent: 5,
+        // the version the form was loaded from, so the server can refuse a stale edit
+        expectedUpdatedAt: config.updatedAt,
+      })
     );
     expect(toast.success).toHaveBeenCalledWith('Shopping configuration updated');
   });
@@ -191,6 +210,33 @@ describe('AdminShoppingConfigPage', () => {
     await waitFor(() => expect(document.activeElement).not.toBe(document.body));
   });
 
+  it('scrolls the "Last updated" line into view and focuses it after a successful save', async () => {
+    // jsdom has no layout and no scrollIntoView; the page calls it so the line is not left
+    // under the sticky top bar, so assert the call.
+    const scrollIntoView = jest.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      service.update.mockResolvedValue({
+        ...config,
+        deliveryFee: 2000,
+        updatedAt: '2026-11-28T10:00:00.000Z',
+      });
+      renderPage();
+      await screen.findByLabelText(/delivery fee/i);
+      const status = document.querySelector<HTMLElement>('[data-config-status]');
+      expect(status).not.toBeNull();
+      await setValue(/delivery fee/i, '2000');
+      await userEvent.click(save());
+      await userEvent.click(await screen.findByRole('button', { name: /confirm and save/i }));
+
+      await waitFor(() => expect(status).toHaveFocus());
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+      expect(scrollIntoView.mock.contexts[0]).toBe(status);
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
   it('Reset restores the loaded values', async () => {
     renderPage();
     await screen.findByLabelText(/delivery fee/i);
@@ -198,6 +244,176 @@ describe('AdminShoppingConfigPage', () => {
     await userEvent.click(screen.getByRole('button', { name: /reset/i }));
     expect(field(/delivery fee/i)).toHaveValue('1500');
     expect(save()).toBeDisabled();
+  });
+
+  it('keeps an unsaved edit when another admin saves, and blocks saving until the latest is loaded', async () => {
+    const { client } = renderPage();
+    await screen.findByLabelText(/delivery fee/i);
+    await setValue(/delivery fee/i, '2000');
+
+    await externalUpdate(client, { vatPercent: 5 });
+
+    expect(await screen.findByText(/changed while you were editing/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/by grace/i, { selector: 'p:not([data-config-status])' })
+    ).toBeInTheDocument();
+    // my draft survives, the other admin's value is not applied over it yet
+    expect(field(/delivery fee/i)).toHaveValue('2000');
+    expect(field(/^vat/i)).toHaveValue('7.5');
+    expect(save()).toBeDisabled();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /discard my edits and load the latest/i })
+    );
+    expect(field(/delivery fee/i)).toHaveValue('1500');
+    expect(field(/^vat/i)).toHaveValue('5');
+    expect(screen.queryByText(/changed while you were editing/i)).not.toBeInTheDocument();
+    expect(save()).toBeDisabled();
+  });
+
+  it("follows another admin's save when there is nothing unsaved", async () => {
+    const { client } = renderPage();
+    await screen.findByLabelText(/delivery fee/i);
+
+    await externalUpdate(client, { vatPercent: 5 });
+
+    await waitFor(() => expect(field(/^vat/i)).toHaveValue('5'));
+    expect(screen.queryByText(/changed while you were editing/i)).not.toBeInTheDocument();
+  });
+
+  it('Reset also clears the conflict notice and shows the latest values', async () => {
+    const { client } = renderPage();
+    await screen.findByLabelText(/delivery fee/i);
+    await setValue(/delivery fee/i, '2000');
+    await externalUpdate(client, { vatPercent: 5 });
+    await screen.findByText(/changed while you were editing/i);
+
+    await userEvent.click(screen.getByRole('button', { name: /reset/i }));
+
+    await waitFor(() => expect(field(/^vat/i)).toHaveValue('5'));
+    expect(field(/delivery fee/i)).toHaveValue('1500');
+    expect(screen.queryByText(/changed while you were editing/i)).not.toBeInTheDocument();
+  });
+
+  it('sends the latest version as expectedUpdatedAt after loading it, and the saved one on the next save', async () => {
+    const { client } = renderPage();
+    await screen.findByLabelText(/delivery fee/i);
+    await setValue(/delivery fee/i, '2000');
+    await externalUpdate(client, { vatPercent: 5 });
+    await userEvent.click(
+      await screen.findByRole('button', { name: /discard my edits and load the latest/i })
+    );
+
+    const saved = {
+      ...config,
+      vatPercent: 6,
+      updatedAt: '2026-11-29T10:00:00.000Z',
+    };
+    service.update.mockResolvedValueOnce(saved);
+    await setValue(/^vat/i, '6');
+    await userEvent.click(save());
+    await userEvent.click(await screen.findByRole('button', { name: /confirm and save/i }));
+    await waitFor(() =>
+      expect(service.update).toHaveBeenLastCalledWith({
+        vatPercent: 6,
+        expectedUpdatedAt: '2026-11-29T09:00:00.000Z',
+      })
+    );
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+
+    // the next edit is made against what that save stored
+    service.update.mockResolvedValueOnce({ ...saved, vatPercent: 7 });
+    await setValue(/^vat/i, '7');
+    await userEvent.click(save());
+    await userEvent.click(await screen.findByRole('button', { name: /confirm and save/i }));
+    await waitFor(() =>
+      expect(service.update).toHaveBeenLastCalledWith({
+        vatPercent: 7,
+        expectedUpdatedAt: '2026-11-29T10:00:00.000Z',
+      })
+    );
+  });
+
+  it('on a 409 stale refusal keeps the edit, refetches, and offers to load the latest', async () => {
+    const message =
+      'The shopping configuration was changed by someone else after you loaded it. Reload it and apply your edit again.';
+    service.update.mockRejectedValue(
+      new ApiError(message, 409, 'Conflict', undefined, 'SHOPPING_CONFIG_STALE', {
+        currentUpdatedAt: '2026-11-29T09:00:00.000Z',
+      })
+    );
+    renderPage();
+    await screen.findByLabelText(/delivery fee/i);
+    await setValue(/delivery fee/i, '2000');
+    // the other admin's save lands before ours is sent; the refetch after the 409 returns it
+    service.get.mockResolvedValue({
+      ...config,
+      vatPercent: 5,
+      updatedAt: '2026-11-29T09:00:00.000Z',
+      updatedBy: { id: 'u2', username: 'grace' },
+    });
+    await userEvent.click(save());
+    await userEvent.click(await screen.findByRole('button', { name: /confirm and save/i }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    expect(await screen.findByText(/changed while you were editing/i)).toBeInTheDocument();
+    // one notice, not a second "Not saved" alert on top of it
+    expect(screen.queryByText(/^not saved$/i)).not.toBeInTheDocument();
+    expect(field(/delivery fee/i)).toHaveValue('2000');
+    expect(save()).toBeDisabled();
+    expect(service.get).toHaveBeenCalledTimes(2);
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /discard my edits and load the latest/i })
+    );
+    expect(field(/delivery fee/i)).toHaveValue('1500');
+    expect(field(/^vat/i)).toHaveValue('5');
+  });
+
+  it('after saving, shows what the server stored and is clean again', async () => {
+    service.update.mockResolvedValue({
+      ...config,
+      deliveryFee: 2000,
+      updatedAt: '2026-11-28T10:00:00.000Z',
+    });
+    renderPage();
+    await screen.findByLabelText(/delivery fee/i);
+    await setValue(/delivery fee/i, '2000');
+    await userEvent.click(save());
+    await userEvent.click(await screen.findByRole('button', { name: /confirm and save/i }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+
+    expect(field(/delivery fee/i)).toHaveValue('2000');
+    expect(screen.queryByText(/changed while you were editing/i)).not.toBeInTheDocument();
+    expect(save()).toBeDisabled();
+    expect(screen.getByRole('button', { name: /reset/i })).toBeDisabled();
+  });
+
+  it('says the shopper accept window also affects waiting orders, only when it is changed', async () => {
+    renderPage();
+    await screen.findByLabelText(/delivery fee/i);
+
+    await setValue(/delivery fee/i, '2000');
+    await userEvent.click(save());
+    let dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByText(/still waiting to be accepted/i)).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: /^cancel$/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await setValue(/shopper accept window/i, '45');
+    await userEvent.click(save());
+    dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/still waiting to be accepted/i)).toBeInTheDocument();
+  });
+
+  it('never opens the confirmation or sends an invalid value', async () => {
+    renderPage();
+    await screen.findByLabelText(/delivery fee/i);
+    await setValue(/delivery fee/i, '10.5');
+    expect(save()).toBeDisabled();
+    await userEvent.type(field(/delivery fee/i), '{Enter}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(service.update).not.toHaveBeenCalled();
   });
 
   it('shows an error with retry', async () => {

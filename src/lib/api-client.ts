@@ -50,6 +50,9 @@ export class ApiError extends Error {
 /** Login, refresh and Google sign-in all refuse a suspended or deactivated account with this. */
 export const ACCOUNT_SUSPENDED_CODE = 'AUTH_ACCOUNT_SUSPENDED';
 
+/** 409 on the shopping-config PATCH: it changed after the form was loaded, and the edit was not applied. */
+export const SHOPPING_CONFIG_STALE_CODE = 'SHOPPING_CONFIG_STALE';
+
 const TOKEN_KEYS = {
   ACCESS_TOKEN: 'accessToken',
   REFRESH_TOKEN: 'refreshToken',

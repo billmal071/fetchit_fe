@@ -21,8 +21,15 @@ export interface ShoppingConfig {
 export type ShoppingConfigField = Exclude<keyof ShoppingConfig, 'updatedAt' | 'updatedBy'>;
 export type ShoppingConfigValues = Pick<ShoppingConfig, ShoppingConfigField>;
 
-/** PATCH body: only the changed fields, at least one. */
-export type UpdateShoppingConfigPayload = Partial<ShoppingConfigValues>;
+/** The fields that differ from the loaded config. */
+export type ShoppingConfigChanges = Partial<ShoppingConfigValues>;
+
+/**
+ * PATCH body: only the changed fields, at least one, plus the optimistic-lock token: the
+ * `updatedAt` the form was loaded from. The server refuses with 409 SHOPPING_CONFIG_STALE
+ * when the config changed since.
+ */
+export type UpdateShoppingConfigPayload = ShoppingConfigChanges & { expectedUpdatedAt?: string };
 
 /** Form state: what is typed in each input. */
 export type ShoppingConfigDraft = Record<ShoppingConfigField, string>;

@@ -11,7 +11,11 @@ export const adminShoppingConfigService = {
     return response.data;
   },
 
-  /** PATCH with only the changed fields. 400 on unknown/ill-typed fields, 422 when min > max. */
+  /**
+   * PATCH with only the changed fields and `expectedUpdatedAt`, the version they were made
+   * against. 400 on unknown/ill-typed fields, 422 when min > max, 409 SHOPPING_CONFIG_STALE
+   * when the config changed since `expectedUpdatedAt` (nothing is written).
+   */
   async update(payload: UpdateShoppingConfigPayload): Promise<ShoppingConfig> {
     const response = await apiClient.patch<ApiSuccessResponse<ShoppingConfig>>(BASE, payload, {
       auth: true,

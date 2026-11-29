@@ -42,6 +42,35 @@ describe('adminShoppingConfigService', () => {
     expect(result.vatPercent).toBe(5);
   });
 
+  it('sends expectedUpdatedAt next to the changed fields', async () => {
+    const calls = captureFetch({ success: true, data: { vatPercent: 5 } });
+    await adminShoppingConfigService.update({
+      vatPercent: 5,
+      expectedUpdatedAt: '2026-11-26T10:00:00.000Z',
+    });
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({
+      vatPercent: 5,
+      expectedUpdatedAt: '2026-11-26T10:00:00.000Z',
+    });
+  });
+
+  it('surfaces the stale-edit refusal as a 409 with its code', async () => {
+    captureFetch(
+      {
+        success: false,
+        statusCode: 409,
+        code: 'SHOPPING_CONFIG_STALE',
+        message: 'The shopping configuration was changed by someone else after you loaded it.',
+        details: { currentUpdatedAt: '2026-11-26T11:00:00.000Z' },
+      },
+      { ok: false, status: 409 }
+    );
+    const error = await adminShoppingConfigService
+      .update({ vatPercent: 5, expectedUpdatedAt: '2026-11-26T10:00:00.000Z' })
+      .catch((e: unknown) => e);
+    expect(error).toMatchObject({ statusCode: 409, code: 'SHOPPING_CONFIG_STALE' });
+  });
+
   it('surfaces the server message on 422', async () => {
     captureFetch(
       {

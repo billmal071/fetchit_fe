@@ -1,10 +1,10 @@
 import type {
   ShoppingConfig,
   ShoppingConfigDraft,
+  ShoppingConfigChanges,
   ShoppingConfigErrors,
   ShoppingConfigField,
   ShoppingConfigValues,
-  UpdateShoppingConfigPayload,
 } from '@/types/shopping-config';
 
 type FieldKind = 'fee' | 'percent' | 'minutes';
@@ -51,12 +51,12 @@ export function draftFromConfig(config: ShoppingConfigValues): ShoppingConfigDra
   return draft;
 }
 
-/** Only the fields whose (valid) typed value differs from the loaded one: the PATCH body. */
+/** Only the fields whose (valid) typed value differs from the loaded one: the PATCH body's fields. */
 export function diffConfig(
   original: ShoppingConfigValues,
   draft: ShoppingConfigDraft
-): UpdateShoppingConfigPayload {
-  const changes: UpdateShoppingConfigPayload = {};
+): ShoppingConfigChanges {
+  const changes: ShoppingConfigChanges = {};
   for (const field of CONFIG_FIELDS) {
     const parsed = parseNumber(draft[field] ?? '');
     if (parsed && parsed.value !== original[field]) changes[field] = parsed.value;
@@ -137,7 +137,7 @@ export function describeMinutes(minutes: number): string {
 /** "Minimum shopper fee: ₦1,000 -> ₦2,000" lines for the confirmation dialog. */
 export function describeChanges(
   original: ShoppingConfig,
-  changes: UpdateShoppingConfigPayload
+  changes: ShoppingConfigChanges
 ): Array<{ field: ShoppingConfigField; label: string; from: string; to: string }> {
   return CONFIG_FIELDS.filter((field) => changes[field] !== undefined).map((field) => ({
     field,

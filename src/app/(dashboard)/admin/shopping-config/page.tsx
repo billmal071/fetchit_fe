@@ -18,7 +18,7 @@ import { Label } from '@/components/ui/label';
 import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
 import { QueryState } from '@/app/components/dashboard/shopper/query-state';
 import { formatDate } from '@/app/components/dashboard/admin/pending-handyman-row';
-import { ApiError } from '@/lib/api-client';
+import { ApiError, SHOPPING_CONFIG_STALE_CODE } from '@/lib/api-client';
 import { useShoppingConfig, useUpdateShoppingConfig } from '@/hooks/use-admin';
 import {
   CONFIG_FIELDS,
@@ -162,6 +162,9 @@ function ConfigField({ spec, value, error, disabled, onChange }: ConfigFieldProp
 
 function ConfigForm({ config }: { config: ShoppingConfig }) {
   const update = useUpdateShoppingConfig();
+  // `base` is the version the draft was started from. `config` can move ahead of it when
+  // another admin saves; an unsaved draft is kept (and flagged) rather than replaced.
+  const [base, setBase] = useState<ShoppingConfig>(config);
   const [draft, setDraft] = useState<ShoppingConfigDraft>(() => draftFromConfig(config));
   const [serverError, setServerError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -169,16 +172,25 @@ function ConfigForm({ config }: { config: ShoppingConfig }) {
   const submitting = useRef(false);
 
   const errors = useMemo(() => validateConfigDraft(draft), [draft]);
-  const changes = useMemo(() => diffConfig(config, draft), [config, draft]);
-  const changeLines = useMemo(() => describeChanges(config, changes), [config, changes]);
+  const changes = useMemo(() => diffConfig(base, draft), [base, draft]);
+  const changeLines = useMemo(() => describeChanges(base, changes), [base, changes]);
   const hasErrors = Object.keys(errors).length > 0;
   const hasChanges = changeLines.length > 0;
   // Reset must work even when the only edit is one that cannot be parsed (diffConfig drops it).
   const isDirty = useMemo(() => {
-    const loaded = draftFromConfig(config);
+    const loaded = draftFromConfig(base);
     return CONFIG_FIELDS.some((field) => draft[field] !== loaded[field]);
-  }, [config, draft]);
-  const canSave = hasChanges && !hasErrors && !update.isPending;
+  }, [base, draft]);
+  // Strictly newer, so a render between our own save resolving and the cache catching up
+  // (config still the old version) is not mistaken for someone else's change.
+  const hasNewerVersion = new Date(config.updatedAt).getTime() > new Date(base.updatedAt).getTime();
+  const hasConflict = hasNewerVersion && isDirty;
+  if (hasNewerVersion && !isDirty) {
+    // Nothing unsaved to lose: follow the new version.
+    setBase(config);
+    setDraft(draftFromConfig(config));
+  }
+  const canSave = hasChanges && !hasErrors && !hasConflict && !update.isPending;
 
   const handleChange = (field: ShoppingConfigField, value: string) => {
     setServerError(null);
@@ -187,6 +199,12 @@ function ConfigForm({ config }: { config: ShoppingConfig }) {
 
   const handleReset = () => {
     setServerError(null);
+    setDraft(draftFromConfig(base));
+  };
+
+  const handleLoadLatest = () => {
+    setServerError(null);
+    setBase(config);
     setDraft(draftFromConfig(config));
   };
 
@@ -198,14 +216,28 @@ function ConfigForm({ config }: { config: ShoppingConfig }) {
   const handleConfirm = async () => {
     // A fast double click / double Enter must send one PATCH, not two.
     if (submitting.current) return;
+    // Someone else saved while the dialog was open: don't overwrite it, let the notice explain.
+    if (hasConflict) {
+      setConfirming(false);
+      return;
+    }
     submitting.current = true;
     try {
-      await update.mutateAsync(changes);
+      // The token is the version the changes were made against: if anyone saved since, the
+      // server refuses (409) instead of overwriting them.
+      const saved = await update.mutateAsync({ ...changes, expectedUpdatedAt: base.updatedAt });
+      // Follow what the server stored, so the form shows it and is clean again.
+      setBase(saved);
+      setDraft(draftFromConfig(saved));
       setConfirming(false);
     } catch (error) {
       // The server validates too (400/422): show its words, keep the draft so nothing is lost.
       const message = errorMessage(error, 'Could not update the shopping configuration.');
-      setServerError(message);
+      // A stale refusal (409) is explained by the conflict notice once the refetch (started by
+      // the mutation) lands, so it gets a toast only, not a second alert.
+      if (!(error instanceof ApiError && error.code === SHOPPING_CONFIG_STALE_CODE)) {
+        setServerError(message);
+      }
       toast.error(message);
       setConfirming(false);
     } finally {
@@ -222,6 +254,22 @@ function ConfigForm({ config }: { config: ShoppingConfig }) {
       >
         Last updated {formatDate(config.updatedAt)} by {config.updatedBy?.username ?? 'system'}
       </p>
+
+      {hasConflict && (
+        <Alert>
+          <AlertCircle />
+          <AlertTitle>The configuration changed while you were editing</AlertTitle>
+          <AlertDescription>
+            <p>
+              Updated {formatDate(config.updatedAt)} by {config.updatedBy?.username ?? 'system'}.
+              Your edits are kept, but you can only save once you load the latest values.
+            </p>
+            <Button type="button" variant="outline" size="sm" onClick={handleLoadLatest}>
+              Discard my edits and load the latest
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
 
       {serverError && (
         <Alert variant="destructive">
@@ -273,8 +321,8 @@ function ConfigForm({ config }: { config: ShoppingConfig }) {
           onCloseAutoFocus={(event) => {
             // The dialog opens from state, so Radix has no trigger to give focus back to.
             event.preventDefault();
-            // Wait a frame: after a successful save the form remounts (keyed by updatedAt), and the
-            // old Save button is gone. Then Save if it is usable, else the status line.
+            // Wait a frame so the form has settled after a save. Then Save if it is usable (it is
+            // disabled once the draft matches the saved values), else the status line.
             requestAnimationFrame(() => {
               const save = saveButton.current;
               if (save?.isConnected && !save.disabled) {
@@ -292,6 +340,8 @@ function ConfigForm({ config }: { config: ShoppingConfig }) {
             <DialogTitle>Save these changes?</DialogTitle>
             <DialogDescription>
               These apply to new requests, offers and orders from now on.
+              {changes.shopperAcceptWindowMinutes !== undefined &&
+                ' The shopper accept window also applies to orders that are still waiting to be accepted.'}
             </DialogDescription>
           </DialogHeader>
           <ul className="font-ui flex flex-col gap-1.5 text-sm" aria-label="Changes">
@@ -352,8 +402,8 @@ export default function AdminShoppingConfigPage() {
           skeletonRows={3}
           skeletonHeight="h-[160px]"
         >
-          {/* A new version (our save, or another admin's) remounts the form so it shows that, not a stale draft. */}
-          {query.data && <ConfigForm key={query.data.updatedAt} config={query.data} />}
+          {/* The form follows new versions itself and keeps unsaved edits (see ConfigForm). */}
+          {query.data && <ConfigForm config={query.data} />}
         </QueryState>
       )}
     </div>

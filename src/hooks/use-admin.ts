@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { adminService, adminShopperService } from '@/lib/admin';
 import { adminShoppingConfigService } from '@/lib/admin-shopping-config';
-import type { ApiError } from '@/lib/api-client';
+import { SHOPPING_CONFIG_STALE_CODE, type ApiError } from '@/lib/api-client';
 import type { PaginatedResponse } from '@/types/handyman';
 import type {
   AdminHandymanDocument,
@@ -142,7 +142,10 @@ export function useShoppingConfig() {
   });
 }
 
-/** The response is the full new config: put it straight in the cache, then revalidate. */
+/**
+ * The response is the full new config: put it straight in the cache, then revalidate. A stale
+ * refusal (409) means someone else saved first, so fetch what they saved.
+ */
 export function useUpdateShoppingConfig() {
   const queryClient = useQueryClient();
   return useMutation<ShoppingConfig, ApiError, UpdateShoppingConfigPayload>({
@@ -151,6 +154,11 @@ export function useUpdateShoppingConfig() {
       queryClient.setQueryData(adminKeys.shoppingConfig(), config);
       queryClient.invalidateQueries({ queryKey: adminKeys.shoppingConfig() });
       toast.success('Shopping configuration updated');
+    },
+    onError: (error) => {
+      if (error.code === SHOPPING_CONFIG_STALE_CODE) {
+        queryClient.invalidateQueries({ queryKey: adminKeys.shoppingConfig() });
+      }
     },
   });
 }
