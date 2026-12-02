@@ -7,10 +7,15 @@ jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn() }),
 }));
 jest.mock('next/image', () => ({ __esModule: true, default: () => null }));
-jest.mock('@/hooks/use-feature-flags', () => ({
-  ...jest.requireActual('@/hooks/use-feature-flags'),
-  useFeatureFlags: jest.fn(),
-}));
+jest.mock('@/hooks/use-feature-flags', () => {
+  const useFeatureFlags = jest.fn();
+  return {
+    ...jest.requireActual('@/hooks/use-feature-flags'),
+    useFeatureFlags,
+    // what the menus read: the flags, or undefined (fail open) while unknown
+    useFlagValues: () => useFeatureFlags().data,
+  };
+});
 const flags = useFeatureFlags as jest.Mock;
 
 describe('handyman Sidebar gating', () => {

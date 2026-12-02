@@ -6,7 +6,10 @@ jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn() }),
 }));
 jest.mock('next/image', () => ({ __esModule: true, default: () => null }));
-jest.mock('@/hooks/use-feature-flags', () => ({ useFeatureFlags: () => ({ data: undefined }) }));
+jest.mock('@/hooks/use-feature-flags', () => ({
+  useFeatureFlags: () => ({ data: undefined }),
+  useFlagValues: () => undefined,
+}));
 
 it('lists the Feature flags entry', () => {
   render(<AdminSidebar />);
