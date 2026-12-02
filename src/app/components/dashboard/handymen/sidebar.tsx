@@ -1,7 +1,7 @@
 'use client';
 
 import { cn } from '@/lib/utils';
-import { useFeatureFlags } from '@/hooks/use-feature-flags';
+import { useFlagValues } from '@/hooks/use-feature-flags';
 import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { HomeIcon, HandymanIcon, ChatBubblesIcon, WalletIcon, SettingsGearIcon } from './nav-icons';
@@ -31,7 +31,7 @@ export function Sidebar() {
   const router = useRouter();
   const active = getActiveItem(pathname ?? '');
   // Browsing and applying to jobs lives under Services; hide it only when the server says it is off.
-  const { data: flags } = useFeatureFlags();
+  const flags = useFlagValues();
   const applicationFlowsOn = flags?.handyman_application_flows !== false;
 
   // Design node 2965:799 draws the rail's glyphs at 48px; the mobile bar keeps

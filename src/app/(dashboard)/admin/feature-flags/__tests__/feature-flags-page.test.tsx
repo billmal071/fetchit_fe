@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -48,11 +48,12 @@ const flags: AdminFeatureFlag[] = [
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const utils = render(
     <QueryClientProvider client={client}>
       <AdminFeatureFlagsPage />
     </QueryClientProvider>
   );
+  return { ...utils, client };
 }
 
 const sw = (name: RegExp) => screen.getByRole('switch', { name });
@@ -160,6 +161,63 @@ describe('AdminFeatureFlagsPage', () => {
         allowedRoles: [UserRole.CUSTOMER, UserRole.HANDYMAN],
       })
     );
+  });
+
+  it("keeps an unsaved roles selection when another admin's change arrives, and says so", async () => {
+    const { client } = renderPage();
+    await screen.findByRole('heading', { name: /shopper marketplace/i });
+    const market = within(card('Shopper marketplace'));
+    await userEvent.click(market.getByRole('checkbox', { name: 'Customer' }));
+    expect(market.getByRole('checkbox', { name: 'Customer' })).toBeChecked();
+
+    // another admin limits the same flag to Handyman while this draft is unsaved
+    service.list.mockResolvedValue(
+      flags.map((f) =>
+        f.key === 'shopper_marketplace'
+          ? {
+              ...f,
+              allowedRoles: [UserRole.HANDYMAN],
+              updatedAt: '2026-12-02T09:00:00.000Z',
+              updatedBy: { id: 'u9', username: 'grace' },
+            }
+          : f
+      )
+    );
+    await act(async () => {
+      await client.invalidateQueries();
+    });
+
+    await within(card('Shopper marketplace')).findByText(/changed while you were editing/i);
+    // the selection was not thrown away
+    expect(
+      within(card('Shopper marketplace')).getByRole('checkbox', { name: 'Customer' })
+    ).toBeChecked();
+    expect(
+      within(card('Shopper marketplace')).getByText(/changed while you were editing/i)
+    ).toBeInTheDocument();
+  });
+
+  it('a clean card follows the roles another admin saved', async () => {
+    const { client } = renderPage();
+    await screen.findByRole('heading', { name: /shopper marketplace/i });
+    service.list.mockResolvedValue(
+      flags.map((f) =>
+        f.key === 'shopper_marketplace'
+          ? { ...f, allowedRoles: [UserRole.HANDYMAN], updatedAt: '2026-12-02T09:00:00.000Z' }
+          : f
+      )
+    );
+    await act(async () => {
+      await client.invalidateQueries();
+    });
+    await waitFor(() =>
+      expect(
+        within(card('Shopper marketplace')).getByRole('checkbox', { name: 'Handyman' })
+      ).toBeChecked()
+    );
+    expect(
+      within(card('Shopper marketplace')).queryByText(/changed while you were editing/i)
+    ).not.toBeInTheDocument();
   });
 
   it('unchecking every role confirms "everyone" and sends an empty list', async () => {

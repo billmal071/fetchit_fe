@@ -87,12 +87,22 @@ function FlagCard({ flag, disabled, onRequestChange }: FlagCardProps) {
   const rolesKey = orderedRoles(flag.allowedRoles).join(',');
   const [draft, setDraft] = useState<UserRole[]>(() => orderedRoles(flag.allowedRoles));
   const [syncedKey, setSyncedKey] = useState(rolesKey);
-  // A new version from the server (our save, or another admin's) replaces the draft.
+  // Set when another admin changed the roles while this card held an unsaved selection.
+  const [changedUnderneath, setChangedUnderneath] = useState(false);
+  // A new version from the server (our save, or another admin's). A clean card follows it; an
+  // unsaved selection is kept, and the card says the server's roles moved.
   if (syncedKey !== rolesKey) {
+    const hasUnsavedSelection = draft.join(',') !== syncedKey;
     setSyncedKey(rolesKey);
-    setDraft(orderedRoles(flag.allowedRoles));
+    if (hasUnsavedSelection) {
+      setChangedUnderneath(draft.join(',') !== rolesKey);
+    } else {
+      setDraft(orderedRoles(flag.allowedRoles));
+      setChangedUnderneath(false);
+    }
   }
   const rolesChanged = draft.join(',') !== rolesKey;
+  const showChangedNotice = changedUnderneath && rolesChanged;
 
   const toggleRole = (role: UserRole, checked: boolean) =>
     setDraft((current) =>
@@ -195,6 +205,17 @@ function FlagCard({ flag, disabled, onRequestChange }: FlagCardProps) {
           </div>
         </fieldset>
 
+        {showChangedNotice && (
+          <p
+            role="status"
+            className="font-ui text-xs break-words text-amber-700 dark:text-amber-400"
+          >
+            Changed while you were editing: now {describeRoles(flag.allowedRoles)} (updated{' '}
+            {formatDate(flag.updatedAt)} by {flag.updatedBy?.username ?? 'system'}). Your selection
+            is kept; saving replaces it.
+          </p>
+        )}
+
         <p
           className="font-ui text-subtle focus-visible:ring-ring/50 scroll-mt-24 text-xs break-words outline-none focus-visible:ring-2"
           tabIndex={-1}
@@ -213,9 +234,9 @@ function FlagList({ flags }: { flags: AdminFeatureFlag[] }) {
   const [pending, setPending] = useState<PendingChange | null>(null);
   const submitting = useRef(false);
   // The change stays here while the dialog animates out, so its copy does not blank.
-  const lastPending = useRef<PendingChange | null>(null);
-  if (pending) lastPending.current = pending;
-  const shown = pending ?? lastPending.current;
+  const [lastPending, setLastPending] = useState<PendingChange | null>(pending);
+  if (pending && pending !== lastPending) setLastPending(pending);
+  const shown = pending ?? lastPending;
 
   const handleRequestChange = (change: PendingChange) => {
     setServerError(null);
@@ -266,7 +287,7 @@ function FlagList({ flags }: { flags: AdminFeatureFlag[] }) {
           onCloseAutoFocus={(event) => {
             // The dialog opens from state, so Radix has no trigger to give focus back to.
             event.preventDefault();
-            const target = lastPending.current;
+            const target = lastPending;
             // Wait a frame so the controls are enabled again, and a saved Save-roles button
             // (now disabled, nothing left to save) falls back to the card's status line.
             requestAnimationFrame(() => {

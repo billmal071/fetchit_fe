@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { useFeatureFlags } from '@/hooks/use-feature-flags';
+import { useFlagValues } from '@/hooks/use-feature-flags';
 import { cn } from '@/lib/utils';
 import type { FeatureFlagKey } from '@/types/feature-flags';
 
@@ -42,7 +42,7 @@ export function DashboardRail({
   const pathname = usePathname() ?? '';
   const router = useRouter();
   // Only a flag the server says is off hides an entry; unknown (loading/error) keeps it.
-  const { data: flags } = useFeatureFlags();
+  const flags = useFlagValues();
   const visible = (item: RailItem) => !item.flag || flags?.[item.flag] !== false;
   const items = allItems.filter(visible);
   const bottomItems = allBottomItems.filter(visible);

@@ -28,12 +28,21 @@ export function useFeatureFlags() {
 }
 
 /**
+ * The flags to act on, or undefined while loading and after a failed fetch. TanStack keeps the
+ * last data next to an error, so a cached `false` would keep hiding a feature after a failed
+ * refetch; reading `isError` first makes an error mean "unknown", which fails open.
+ */
+export function useFlagValues(): Record<FeatureFlagKey, boolean> | undefined {
+  const { data, isError } = useFeatureFlags();
+  return isError ? undefined : data;
+}
+
+/**
  * Fail-open: true while loading, on error, or for an unknown key. The server is the
  * real gate (404 FEATURE_DISABLED); this only decides what to show.
  */
 export function useFeatureEnabled(key: FeatureFlagKey): boolean {
-  const { data } = useFeatureFlags();
-  return data?.[key] !== false;
+  return useFlagValues()?.[key] !== false;
 }
 
 export function useAdminFeatureFlags() {

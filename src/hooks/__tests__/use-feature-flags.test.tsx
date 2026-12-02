@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { featureFlagService } from '@/lib/feature-flags';
@@ -51,6 +51,33 @@ describe('useFeatureFlags / useFeatureEnabled', () => {
       { wrapper }
     );
     await waitFor(() => expect(result.current.f.isSuccess).toBe(true));
+    expect(result.current.e).toBe(true);
+  });
+
+  it('fails open again when a refetch fails after an explicit "off" was cached', async () => {
+    service.get.mockResolvedValueOnce({
+      shopper_marketplace: true,
+      shopper_orders: false,
+      handyman_application_flows: true,
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const clientWrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(
+      () => ({ f: useFeatureFlags(), e: useFeatureEnabled('shopper_orders') }),
+      { wrapper: clientWrapper }
+    );
+    await waitFor(() => expect(result.current.e).toBe(false));
+
+    // The server may have turned it on meanwhile; the refetch fails, and the cached "off" must not
+    // keep hiding the feature (TanStack keeps the last data alongside the error).
+    service.get.mockRejectedValue(new Error('boom'));
+    await act(async () => {
+      await client.invalidateQueries();
+    });
+    await waitFor(() => expect(result.current.f.isError).toBe(true));
+    expect(result.current.f.data?.shopper_orders).toBe(false); // the stale data is still there
     expect(result.current.e).toBe(true);
   });
 });
