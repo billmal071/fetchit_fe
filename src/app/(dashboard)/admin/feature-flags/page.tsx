@@ -352,12 +352,32 @@ export default function AdminFeatureFlagsPage() {
       ) : (
         <QueryState
           isLoading={query.isLoading}
-          isError={query.isError}
+          // A failed background refresh must not unmount the cards (and the unsaved role
+          // selections in them): the full error screen is only for when there is nothing to show.
+          isError={query.isError && !query.data}
           error={query.error}
           onRetry={() => query.refetch()}
           skeletonRows={3}
           skeletonHeight="h-[160px]"
         >
+          {query.isError && query.data && (
+            <Alert variant="destructive">
+              <AlertCircle />
+              <AlertTitle>Could not refresh the feature flags</AlertTitle>
+              <AlertDescription>
+                <p>{errorMessage(query.error, 'The latest flags could not be loaded.')}</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={query.isFetching}
+                  onClick={() => void query.refetch()}
+                >
+                  Try again
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
           {query.data && <FlagList flags={query.data} />}
         </QueryState>
       )}

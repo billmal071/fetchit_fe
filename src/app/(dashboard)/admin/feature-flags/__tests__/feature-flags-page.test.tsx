@@ -197,6 +197,32 @@ describe('AdminFeatureFlagsPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('keeps an unsaved roles selection when a background refresh fails, with an inline retry', async () => {
+    const { client } = renderPage();
+    await screen.findByRole('heading', { name: /shopper marketplace/i });
+    await userEvent.click(
+      within(card('Shopper marketplace')).getByRole('checkbox', { name: 'Customer' })
+    );
+
+    service.list.mockRejectedValue(new ApiError('Boom', 500));
+    await act(async () => {
+      await client.invalidateQueries();
+    });
+
+    expect(await screen.findByText('Boom')).toBeInTheDocument();
+    // the cards were not unmounted: the selection is still there
+    expect(
+      within(card('Shopper marketplace')).getByRole('checkbox', { name: 'Customer' })
+    ).toBeChecked();
+
+    service.list.mockResolvedValue(flags);
+    await userEvent.click(screen.getByRole('button', { name: /try again/i }));
+    await waitFor(() => expect(screen.queryByText('Boom')).not.toBeInTheDocument());
+    expect(
+      within(card('Shopper marketplace')).getByRole('checkbox', { name: 'Customer' })
+    ).toBeChecked();
+  });
+
   it('a clean card follows the roles another admin saved', async () => {
     const { client } = renderPage();
     await screen.findByRole('heading', { name: /shopper marketplace/i });
