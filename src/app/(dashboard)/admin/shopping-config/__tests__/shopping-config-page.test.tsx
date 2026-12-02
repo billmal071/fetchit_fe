@@ -370,6 +370,53 @@ describe('AdminShoppingConfigPage', () => {
     expect(field(/^vat/i)).toHaveValue('5');
   });
 
+  it('after a 409 stays blocked from saving even while the refetch is still pending', async () => {
+    service.update.mockRejectedValue(
+      new ApiError('stale', 409, 'Conflict', undefined, 'SHOPPING_CONFIG_STALE', {
+        currentUpdatedAt: '2026-11-29T09:00:00.000Z',
+      })
+    );
+    renderPage();
+    await screen.findByLabelText(/delivery fee/i);
+    await setValue(/delivery fee/i, '2000');
+    // the refetch after the 409 never answers: config still equals the version we based on
+    service.get.mockReturnValue(new Promise(() => undefined));
+    await userEvent.click(save());
+    await userEvent.click(await screen.findByRole('button', { name: /confirm and save/i }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(await screen.findByText(/changed while you were editing/i)).toBeInTheDocument();
+    expect(save()).toBeDisabled(); // the rejected token must not be sent again
+    expect(field(/delivery fee/i)).toHaveValue('2000'); // nothing lost
+    expect(service.update).toHaveBeenCalledTimes(1);
+
+    // "Load the latest" while the newer version has not arrived asks for it again and stays blocked
+    const before = service.get.mock.calls.length;
+    await userEvent.click(
+      screen.getByRole('button', { name: /discard my edits and load the latest/i })
+    );
+    await waitFor(() => expect(service.get.mock.calls.length).toBeGreaterThan(before));
+    expect(save()).toBeDisabled();
+    expect(field(/delivery fee/i)).toHaveValue('2000');
+  });
+
+  it('keeps the unsaved draft when a background refresh fails, with an inline retry', async () => {
+    const { client } = renderPage();
+    await screen.findByLabelText(/delivery fee/i);
+    await setValue(/delivery fee/i, '2000');
+    service.get.mockRejectedValue(new ApiError('Boom', 500));
+    await act(async () => {
+      await client.invalidateQueries();
+    });
+
+    expect(await screen.findByText('Boom')).toBeInTheDocument();
+    expect(field(/delivery fee/i)).toHaveValue('2000'); // the form was not unmounted
+    service.get.mockResolvedValue(config);
+    await userEvent.click(screen.getByRole('button', { name: /try again/i }));
+    await waitFor(() => expect(screen.queryByText('Boom')).not.toBeInTheDocument());
+    expect(field(/delivery fee/i)).toHaveValue('2000');
+  });
+
   it('after saving, shows what the server stored and is clean again', async () => {
     service.update.mockResolvedValue({
       ...config,

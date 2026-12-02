@@ -160,7 +160,7 @@ function ConfigField({ spec, value, error, disabled, onChange }: ConfigFieldProp
   );
 }
 
-function ConfigForm({ config }: { config: ShoppingConfig }) {
+function ConfigForm({ config, onReload }: { config: ShoppingConfig; onReload: () => void }) {
   const update = useUpdateShoppingConfig();
   // `base` is the version the draft was started from. `config` can move ahead of it when
   // another admin saves; an unsaved draft is kept (and flagged) rather than replaced.
@@ -168,6 +168,10 @@ function ConfigForm({ config }: { config: ShoppingConfig }) {
   const [draft, setDraft] = useState<ShoppingConfigDraft>(() => draftFromConfig(config));
   const [serverError, setServerError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  // Set when the server refused our token (409). The refetch that shows the newer version may
+  // still be in flight, so until then `config` equals `base` and hasConflict alone would
+  // re-enable Save with the rejected token. Cleared by Reset or by loading the latest.
+  const [staleRejected, setStaleRejected] = useState(false);
   const saveButton = useRef<HTMLButtonElement>(null);
   const submitting = useRef(false);
 
@@ -184,11 +188,12 @@ function ConfigForm({ config }: { config: ShoppingConfig }) {
   // Strictly newer, so a render between our own save resolving and the cache catching up
   // (config still the old version) is not mistaken for someone else's change.
   const hasNewerVersion = new Date(config.updatedAt).getTime() > new Date(base.updatedAt).getTime();
-  const hasConflict = hasNewerVersion && isDirty;
+  const hasConflict = (hasNewerVersion && isDirty) || staleRejected;
   if (hasNewerVersion && !isDirty) {
     // Nothing unsaved to lose: follow the new version.
     setBase(config);
     setDraft(draftFromConfig(config));
+    setStaleRejected(false);
   }
   const canSave = hasChanges && !hasErrors && !hasConflict && !update.isPending;
 
@@ -199,11 +204,19 @@ function ConfigForm({ config }: { config: ShoppingConfig }) {
 
   const handleReset = () => {
     setServerError(null);
+    setStaleRejected(false);
     setDraft(draftFromConfig(base));
   };
 
   const handleLoadLatest = () => {
     setServerError(null);
+    if (!hasNewerVersion) {
+      // The newer version has not arrived (or its fetch failed): ask for it again. The notice
+      // stays, and Save stays blocked, until it lands.
+      onReload();
+      return;
+    }
+    setStaleRejected(false);
     setBase(config);
     setDraft(draftFromConfig(config));
   };
@@ -235,7 +248,9 @@ function ConfigForm({ config }: { config: ShoppingConfig }) {
       const message = errorMessage(error, 'Could not update the shopping configuration.');
       // A stale refusal (409) is explained by the conflict notice once the refetch (started by
       // the mutation) lands, so it gets a toast only, not a second alert.
-      if (!(error instanceof ApiError && error.code === SHOPPING_CONFIG_STALE_CODE)) {
+      if (error instanceof ApiError && error.code === SHOPPING_CONFIG_STALE_CODE) {
+        setStaleRejected(true);
+      } else {
         setServerError(message);
       }
       toast.error(message);
@@ -261,7 +276,9 @@ function ConfigForm({ config }: { config: ShoppingConfig }) {
           <AlertTitle>The configuration changed while you were editing</AlertTitle>
           <AlertDescription>
             <p>
-              Updated {formatDate(config.updatedAt)} by {config.updatedBy?.username ?? 'system'}.
+              {hasNewerVersion
+                ? `Updated ${formatDate(config.updatedAt)} by ${config.updatedBy?.username ?? 'system'}. `
+                : 'Someone else saved first. '}
               Your edits are kept, but you can only save once you load the latest values.
             </p>
             <Button type="button" variant="outline" size="sm" onClick={handleLoadLatest}>
@@ -396,14 +413,34 @@ export default function AdminShoppingConfigPage() {
       ) : (
         <QueryState
           isLoading={query.isLoading}
-          isError={query.isError}
+          // A failed background refresh must not unmount the form (and the unsaved draft in it):
+          // the full error screen is only for when there is nothing to show.
+          isError={query.isError && !query.data}
           error={query.error}
           onRetry={() => query.refetch()}
           skeletonRows={3}
           skeletonHeight="h-[160px]"
         >
+          {query.isError && query.data && (
+            <Alert variant="destructive">
+              <AlertCircle />
+              <AlertTitle>Could not refresh the configuration</AlertTitle>
+              <AlertDescription>
+                <p>{errorMessage(query.error, 'The latest values could not be loaded.')}</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={query.isFetching}
+                  onClick={() => void query.refetch()}
+                >
+                  Try again
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
           {/* The form follows new versions itself and keeps unsaved edits (see ConfigForm). */}
-          {query.data && <ConfigForm config={query.data} />}
+          {query.data && <ConfigForm config={query.data} onReload={() => void query.refetch()} />}
         </QueryState>
       )}
     </div>
