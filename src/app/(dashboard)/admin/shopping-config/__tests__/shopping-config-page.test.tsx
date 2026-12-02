@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, configure, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -16,6 +16,10 @@ jest.mock('@/lib/admin-shopping-config', () => ({
 }));
 
 const service = adminShoppingConfigService as jest.Mocked<typeof adminShoppingConfigService>;
+
+// These tests type into several inputs and open dialogs; on a busy machine that can pass the
+// default 1 s findBy/waitFor limit and fail intermittently. A longer limit only affects failures.
+configure({ asyncUtilTimeout: 3000 });
 
 const config: ShoppingConfig = {
   minShopperFee: 1000,
@@ -56,6 +60,18 @@ async function externalUpdate(client: QueryClient, changes: Partial<ShoppingConf
 
 const field = (name: RegExp) => screen.getByLabelText(name) as HTMLInputElement;
 const save = () => screen.getByRole('button', { name: /save changes/i });
+
+/**
+ * After a dialog closes the page moves focus on the next animation frame. A real person cannot
+ * type within one frame, but a test can: the frame would land mid-typing and steal focus,
+ * leaving the field half typed. Let it pass before typing again.
+ */
+async function afterDialogClosed() {
+  await act(async () => {
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+  });
+}
 
 async function setValue(label: RegExp, value: string) {
   const input = field(label);
@@ -320,6 +336,7 @@ describe('AdminShoppingConfigPage', () => {
       })
     );
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    await afterDialogClosed();
 
     // the next edit is made against what that save stored
     service.update.mockResolvedValueOnce({ ...saved, vatPercent: 7 });
@@ -400,6 +417,32 @@ describe('AdminShoppingConfigPage', () => {
     expect(field(/delivery fee/i)).toHaveValue('2000');
   });
 
+  it('Reset after a 409 does not re-enable Save with the rejected token; the newer version, once it lands, does', async () => {
+    service.update.mockRejectedValue(
+      new ApiError('stale', 409, 'Conflict', undefined, 'SHOPPING_CONFIG_STALE', {
+        currentUpdatedAt: '2026-11-29T09:00:00.000Z',
+      })
+    );
+    const { client } = renderPage();
+    await screen.findByLabelText(/delivery fee/i);
+    await setValue(/delivery fee/i, '2000');
+    service.get.mockReturnValue(new Promise(() => undefined)); // the refetch never answers
+    await userEvent.click(save());
+    await userEvent.click(await screen.findByRole('button', { name: /confirm and save/i }));
+    await screen.findByText(/changed while you were editing/i);
+
+    await userEvent.click(screen.getByRole('button', { name: /reset/i }));
+    await setValue(/delivery fee/i, '1800');
+    expect(save()).toBeDisabled(); // base is still the version the server rejected
+
+    // the newer version finally arrives: the clean/followed form is usable again
+    await userEvent.click(screen.getByRole('button', { name: /reset/i }));
+    await externalUpdate(client, { vatPercent: 5 });
+    await waitFor(() => expect(field(/^vat/i)).toHaveValue('5'));
+    await setValue(/delivery fee/i, '1800');
+    expect(save()).toBeEnabled();
+  });
+
   it('keeps the unsaved draft when a background refresh fails, with an inline retry', async () => {
     const { client } = renderPage();
     await screen.findByLabelText(/delivery fee/i);
@@ -446,6 +489,7 @@ describe('AdminShoppingConfigPage', () => {
     expect(within(dialog).queryByText(/still waiting to be accepted/i)).not.toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: /^cancel$/i }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await afterDialogClosed();
 
     await setValue(/shopper accept window/i, '45');
     await userEvent.click(save());

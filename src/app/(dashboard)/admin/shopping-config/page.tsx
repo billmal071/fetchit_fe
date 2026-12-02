@@ -204,7 +204,8 @@ function ConfigForm({ config, onReload }: { config: ShoppingConfig; onReload: ()
 
   const handleReset = () => {
     setServerError(null);
-    setStaleRejected(false);
+    // staleRejected is NOT cleared here: Reset only restores the draft, `base` is still the
+    // version the server refused. It clears when the newer version is adopted (below).
     setDraft(draftFromConfig(base));
   };
 
