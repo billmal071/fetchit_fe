@@ -1,15 +1,10 @@
 'use client';
 
 import { cn } from '@/lib/utils';
+import { useFlagValues } from '@/hooks/use-feature-flags';
 import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
-import {
-  HomeIcon,
-  HandymanIcon,
-  ChatBubblesIcon,
-  WalletIcon,
-  SettingsGearIcon,
-} from './nav-icons';
+import { HomeIcon, HandymanIcon, ChatBubblesIcon, WalletIcon, SettingsGearIcon } from './nav-icons';
 
 type NavItem = 'home' | 'services' | 'chat' | 'wallet' | 'calendar' | 'settings';
 
@@ -35,13 +30,16 @@ export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const active = getActiveItem(pathname ?? '');
+  // Browsing and applying to jobs lives under Services; hide it only when the server says it is off.
+  const flags = useFlagValues();
+  const applicationFlowsOn = flags?.handyman_application_flows !== false;
 
   // Design node 2965:799 draws the rail's glyphs at 48px; the mobile bar keeps
   // them at 24px. `active` only changes the home icon's shape (it fills), every
   // other icon just inherits the brand colour.
   const iconClass = 'h-6 w-6 md:h-7 md:w-7 xl:h-8 xl:w-8 transition-colors';
 
-  const mainNavItems: Array<{ id: NavItem; icon: React.ReactNode; label: string }> = [
+  const allMainNavItems: Array<{ id: NavItem; icon: React.ReactNode; label: string }> = [
     {
       id: 'home',
       icon: <HomeIcon className={iconClass} active={active === 'home'} />,
@@ -63,6 +61,9 @@ export function Sidebar() {
       label: 'Wallet',
     },
   ];
+  const mainNavItems = allMainNavItems.filter(
+    (item) => item.id !== 'services' || applicationFlowsOn
+  );
 
   const bottomNavItems: Array<{ id: NavItem; icon: React.ReactNode; label: string }> = [
     {
@@ -82,7 +83,7 @@ export function Sidebar() {
       {/* The design's rail is drawn at a fixed 105px with 48px glyphs and 60px
           gaps. Those overshoot on ordinary laptop widths, so the rail steps up
           with the viewport instead of jumping straight to the mock's size. */}
-      <aside className="sticky top-0 z-40 hidden h-screen w-20 shrink-0 flex-col items-center border-r border-hairline bg-surface pt-6 md:flex xl:w-[105px] xl:pt-10">
+      <aside className="border-hairline bg-surface sticky top-0 z-40 hidden h-screen w-20 shrink-0 flex-col items-center border-r pt-6 md:flex xl:w-[105px] xl:pt-10">
         {/* Logo */}
         <div className="shrink-0">
           <Image
@@ -105,14 +106,12 @@ export function Sidebar() {
               <div
                 className={cn(
                   'flex items-center justify-center transition-colors',
-                  active === item.id
-                    ? 'text-brand'
-                    : 'text-strong hover:text-brand'
+                  active === item.id ? 'text-brand' : 'text-strong hover:text-brand'
                 )}
               >
                 {item.icon}
               </div>
-              <span className="pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-[40%] translate-x-0 whitespace-nowrap rounded-md bg-brand px-3 py-1.5 text-xs text-white opacity-0 shadow-lg transition-all duration-200 group-hover:opacity-100 group-hover:translate-x-1">
+              <span className="bg-brand pointer-events-none absolute top-1/2 left-full ml-2 translate-x-0 -translate-y-[40%] rounded-md px-3 py-1.5 text-xs whitespace-nowrap text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-1 group-hover:opacity-100">
                 {item.label}
               </span>
             </div>
@@ -132,14 +131,12 @@ export function Sidebar() {
               <div
                 className={cn(
                   'flex items-center justify-center transition-colors',
-                  active === item.id
-                    ? 'text-brand'
-                    : 'text-strong hover:text-brand'
+                  active === item.id ? 'text-brand' : 'text-strong hover:text-brand'
                 )}
               >
                 {item.icon}
               </div>
-              <span className="pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-[40%] translate-x-0 whitespace-nowrap rounded-md bg-brand px-3 py-1.5 text-xs text-white opacity-0 shadow-lg transition-all duration-200 group-hover:opacity-100 group-hover:translate-x-1">
+              <span className="bg-brand pointer-events-none absolute top-1/2 left-full ml-2 translate-x-0 -translate-y-[40%] rounded-md px-3 py-1.5 text-xs whitespace-nowrap text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-1 group-hover:opacity-100">
                 {item.label}
               </span>
             </div>
@@ -148,12 +145,12 @@ export function Sidebar() {
       </aside>
 
       {/* Mobile bottom navigation */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-surface border-t border-hairline flex items-center justify-around px-2 py-3 z-[60] pb-safe">
+      <nav className="bg-surface border-hairline pb-safe fixed right-0 bottom-0 left-0 z-[60] flex items-center justify-around border-t px-2 py-3 md:hidden">
         {[...mainNavItems, ...bottomNavItems].map((item) => (
           <div
             key={item.id}
             onClick={() => handleNav(item.id)}
-            className="flex flex-col items-center justify-center p-2 cursor-pointer w-[60px]"
+            className="flex w-[60px] cursor-pointer flex-col items-center justify-center p-2"
           >
             <div
               className={cn(

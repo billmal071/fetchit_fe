@@ -2,7 +2,9 @@
 
 import type { ReactNode } from 'react';
 import { EmptyState } from '@/app/components/dashboard/handymen/empty-state';
+import { FeatureUnavailable } from '@/components/feature-gate';
 import type { ApiError } from '@/lib/api-client';
+import { isFeatureDisabledError } from '@/lib/feature-flags';
 
 interface QueryStateProps {
   isLoading: boolean;
@@ -42,33 +44,37 @@ export function QueryState({
         {Array.from({ length: skeletonRows }).map((_, index) => (
           <div
             key={index}
-            className={`${skeletonHeight} animate-pulse rounded-xl border border-hairline bg-surface-muted/60`}
+            className={`${skeletonHeight} border-hairline bg-surface-muted/60 animate-pulse rounded-xl border`}
           />
         ))}
       </div>
     );
   }
 
+  if (isError && isFeatureDisabledError(error)) {
+    return <FeatureUnavailable />;
+  }
+
   if (isError) {
     const notBuilt = error?.statusCode === 404;
     return (
       <div className="flex min-h-[30vh] flex-col items-center justify-center gap-3 px-4 text-center">
-        <p className="font-ui text-sm text-destructive">
+        <p className="font-ui text-destructive text-sm">
           {notBuilt
             ? 'This endpoint isn’t available on the API yet.'
             : (error?.message ?? 'Something went wrong loading this.')}
         </p>
         {notBuilt && (
-          <p className="font-ui max-w-md text-xs text-subtle">
-            The screen is wired and typed — see docs/personal-shopper-backend.md for the
-            contract it expects.
+          <p className="font-ui text-subtle max-w-md text-xs">
+            The screen is wired and typed — see docs/personal-shopper-backend.md for the contract it
+            expects.
           </p>
         )}
         {onRetry && !notBuilt && (
           <button
             type="button"
             onClick={onRetry}
-            className="font-ui text-sm font-medium text-brand underline underline-offset-4"
+            className="font-ui text-brand text-sm font-medium underline underline-offset-4"
           >
             Try again
           </button>
