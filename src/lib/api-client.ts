@@ -34,18 +34,24 @@ export class ApiError extends Error {
    * a validation error, the specific fields that were rejected.
    */
   get displayMessage(): string {
-    const fieldErrors = Array.isArray(this.details)
-      ? this.details.map((detail) => detail.message).filter(Boolean)
-      : [];
+    // The backend sends validation failures either as a list of field errors or, for a
+    // ValidationException, as { errors: [{ message, ... }] } (the reason is only in there).
+    const list = Array.isArray(this.details)
+      ? this.details
+      : Array.isArray((this.details as { errors?: unknown } | undefined)?.errors)
+        ? (this.details as { errors: ApiValidationError[] }).errors
+        : [];
+    const fieldErrors = list.map((detail) => detail?.message).filter(Boolean);
 
-    return fieldErrors.length > 0
-      ? `${this.message}: ${fieldErrors.join(', ')}`
-      : this.message;
+    return fieldErrors.length > 0 ? `${this.message}: ${fieldErrors.join(', ')}` : this.message;
   }
 }
 
 /** Login, refresh and Google sign-in all refuse a suspended or deactivated account with this. */
 export const ACCOUNT_SUSPENDED_CODE = 'AUTH_ACCOUNT_SUSPENDED';
+
+/** 409 on the shopping-config PATCH: it changed after the form was loaded, and the edit was not applied. */
+export const SHOPPING_CONFIG_STALE_CODE = 'SHOPPING_CONFIG_STALE';
 
 const TOKEN_KEYS = {
   ACCESS_TOKEN: 'accessToken',
@@ -94,7 +100,6 @@ const writeCookie = (accessToken: string): void => {
   const secure = window.location.protocol === 'https:' ? '; Secure' : '';
   document.cookie = `${TOKEN_KEYS.ACCESS_TOKEN}=${accessToken}; path=/; SameSite=Lax${maxAge}${secure}`;
 };
-
 
 const clearCookie = (): void => {
   if (typeof document === 'undefined') return;
