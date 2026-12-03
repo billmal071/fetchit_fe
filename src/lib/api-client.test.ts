@@ -4,7 +4,7 @@
  * write `undefined` into localStorage, which used to leave a wedged session
  * that only a manual logout could clear.
  */
-import { apiClient } from './api-client';
+import { ApiError, apiClient } from './api-client';
 
 const originalFetch = global.fetch;
 
@@ -66,7 +66,7 @@ describe('apiClient token refresh', () => {
 
   it('clears the session on the retired flat shape instead of storing undefined', async () => {
     await expect(
-      runRefresh({ accessToken: 'flat-access', refreshToken: 'flat-refresh' }),
+      runRefresh({ accessToken: 'flat-access', refreshToken: 'flat-refresh' })
     ).rejects.toThrow();
 
     expect(localStorage.getItem('accessToken')).toBeNull();
@@ -78,5 +78,41 @@ describe('apiClient token refresh', () => {
 
     expect(localStorage.getItem('accessToken')).toBeNull();
     expect(localStorage.getItem('refreshToken')).toBeNull();
+  });
+});
+
+describe('ApiError.displayMessage', () => {
+  it('lists the reasons the backend nests in details.errors (ValidationException)', () => {
+    const error = new ApiError(
+      'Invalid shopping configuration',
+      422,
+      undefined,
+      undefined,
+      undefined,
+      {
+        errors: [
+          {
+            field: 'minShopperFee',
+            message: 'minShopperFee (6000) must not be more than maxShopperFee (5000)',
+          },
+        ],
+      }
+    );
+    expect(error.displayMessage).toBe(
+      'Invalid shopping configuration: minShopperFee (6000) must not be more than maxShopperFee (5000)'
+    );
+  });
+
+  it('still lists a plain array of field errors, and falls back to the message', () => {
+    expect(
+      new ApiError('Validation failed', 400, undefined, undefined, undefined, [
+        { field: 'a', message: 'a is bad' },
+        { field: 'b', message: 'b is bad' },
+      ]).displayMessage
+    ).toBe('Validation failed: a is bad, b is bad');
+    expect(new ApiError('Nope', 500).displayMessage).toBe('Nope');
+    expect(
+      new ApiError('Nope', 422, undefined, undefined, undefined, { errors: [] }).displayMessage
+    ).toBe('Nope');
   });
 });

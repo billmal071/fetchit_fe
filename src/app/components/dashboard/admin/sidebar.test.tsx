@@ -15,3 +15,11 @@ it('lists the Feature flags entry', () => {
   render(<AdminSidebar />);
   expect(screen.getAllByText('Feature flags').length).toBeGreaterThan(0);
 });
+
+it('keeps both the Shopping configuration and the Feature flags entries, in that order', () => {
+  render(<AdminSidebar />);
+  const config = screen.getAllByText('Shopping configuration')[0];
+  const flags = screen.getAllByText('Feature flags')[0];
+  // DOCUMENT_POSITION_FOLLOWING: `flags` comes after `config`
+  expect(config.compareDocumentPosition(flags) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
