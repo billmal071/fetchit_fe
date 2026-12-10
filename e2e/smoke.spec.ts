@@ -5,6 +5,9 @@ test.describe('smoke', () => {
     const response = await page.goto('/');
     expect(response?.ok()).toBeTruthy();
     await expect(page).toHaveTitle(/Fetchit/i);
+    await expect(
+      page.getByRole('heading', { level: 1, name: /Personal Shopping/ })
+    ).toBeVisible();
   });
 
   test('login renders its form', async ({ page }) => {
@@ -17,9 +20,14 @@ test.describe('smoke', () => {
 
   test('login shows validation errors on empty submit', async ({ page }) => {
     await page.goto('/login');
-    await page.getByRole('button', { name: 'Sign In', exact: true }).click();
-    await expect(page.getByText('Email is required')).toBeVisible();
+    // Clicking before hydration submits the form natively (a GET that reloads
+    // the page), so the zod errors never render. Retry the click until client
+    // JS has taken over and produced the errors.
+    await expect(async () => {
+      await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+      await expect(page.getByText('Email is required')).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
     await expect(page.getByText('Password is required')).toBeVisible();
-    await expect(page).toHaveURL(/\/login/);
+    await expect(page).toHaveURL(/\/login$/);
   });
 });
