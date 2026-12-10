@@ -18,7 +18,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const router = useRouter();
   // Always re-read the account: a role changed in the database must not be
   // overruled by a `users/me` cached before the change.
-  const { data: user, isFetching, isError, error } = useCurrentUser({ refetchOnMount: 'always' });
+  const { data: user, isFetching, isError, error, refetch } = useCurrentUser({ refetchOnMount: 'always' });
   // Gate on the first fresh read only. Later background refetches (focus,
   // reconnect, invalidation) must not blank the page the admin is working on.
   // A failed first read does not count: a cached admin shell must not render then.
@@ -39,6 +39,25 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     if (isChecking || isAdmin) return;
     router.replace(dashboardForRole(user?.role) ?? '/customer');
   }, [user, isChecking, isAdmin, isError, isRejected, router]);
+
+  // The first fresh read failed (e.g. 503) while a cached account exists: say
+  // so and offer a retry. Admin content stays hidden until a read succeeds.
+  if (isError && user && !confirmed && !isRejected) {
+    return (
+      <div className="bg-surface flex min-h-screen flex-col items-center justify-center gap-3 p-4 text-center">
+        <p role="alert" className="text-sm">
+          We could not verify your account. Check your connection and try again.
+        </p>
+        <button
+          type="button"
+          onClick={() => refetch()}
+          className="bg-brand rounded-md px-4 py-2 text-sm text-white"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
 
   if (isChecking || !isAdmin) {
     return (

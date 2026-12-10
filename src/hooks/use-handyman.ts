@@ -154,11 +154,33 @@ export function useBrowseRequests(
 /* Mutations                                                                   */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * Writes a PATCH/complete response into the cached profile before the refetch
+ * lands, so an editor mounted in that window shows the saved values and the
+ * next save sees the confirmed status. The responses omit `user` and
+ * `documents`, so merge rather than replace; empty category lists (the
+ * response did not carry them) never clobber the cached selection.
+ */
+function mergeSavedProfile(queryClient: QueryClient, saved: HandymanProfile) {
+  if (!saved) return;
+  const { categories, categoryIds, ...rest } = saved;
+  queryClient.setQueryData<HandymanProfile>(handymanKeys.profile(), (old) => {
+    if (!old) return old;
+    const carriesCategories = Boolean(categoryIds?.length);
+    return {
+      ...old,
+      ...rest,
+      ...(carriesCategories ? { categories, categoryIds } : {}),
+    };
+  });
+}
+
 export function useUpdateProfile() {
   const queryClient = useQueryClient();
   return useMutation<HandymanProfile, ApiError, UpdateProfilePayload>({
     mutationFn: (data) => handymanService.updateProfile(data),
-    onSuccess: () => {
+    onSuccess: (saved) => {
+      mergeSavedProfile(queryClient, saved);
       queryClient.invalidateQueries({ queryKey: handymanKeys.profile() });
       queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
     },
@@ -169,7 +191,8 @@ export function useCompleteProfile() {
   const queryClient = useQueryClient();
   return useMutation<HandymanProfile, ApiError, CompleteProfilePayload>({
     mutationFn: (data) => handymanService.completeProfile(data),
-    onSuccess: () => {
+    onSuccess: (saved) => {
+      mergeSavedProfile(queryClient, saved);
       queryClient.invalidateQueries({ queryKey: handymanKeys.profile() });
       queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
     },

@@ -164,6 +164,16 @@ describe('handymanService.getProfile (real API shape)', () => {
     expect(profile.hourlyRate).toBe(5000);
   });
 
+  it('keeps response categoryIds when no join rows are present', async () => {
+    captureFetch({
+      success: true,
+      data: { id: 'hp-1', userId: 'u-1', verificationStatus: 'VERIFIED', categoryIds: [category.id] },
+    });
+    const profile = await handymanService.getProfile();
+    expect(profile.categoryIds).toEqual([category.id]);
+    expect(profile.categories).toEqual([]);
+  });
+
   it('handles a profile with no categories', async () => {
     captureFetch({ success: true, data: { id: 'hp-1', userId: 'u-1', verificationStatus: 'UNVERIFIED' } });
     const profile = await handymanService.getProfile();

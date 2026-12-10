@@ -40,9 +40,10 @@ function normaliseProfile(profile: HandymanProfile): HandymanProfile {
   const categories = rows
     .map((row) => ('category' in row && row.category ? row.category : (row as ServiceCategory)))
     .filter((category): category is ServiceCategory => Boolean(category?.id));
-  const categoryIds = rows
-    .map((row) => ('categoryId' in row ? row.categoryId : row.id))
-    .filter(Boolean);
+  // No join rows (a response carrying only `categoryIds`): keep those ids.
+  const categoryIds = rows.length
+    ? rows.map((row) => ('categoryId' in row ? row.categoryId : row.id)).filter(Boolean)
+    : (profile.categoryIds ?? []);
   return { ...profile, hourlyRate: toNumber(profile.hourlyRate), categories, categoryIds };
 }
 
