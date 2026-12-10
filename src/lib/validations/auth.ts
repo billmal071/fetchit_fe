@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import {
+  PASSWORD_ALLOWED_CHARS_MESSAGE,
+  PASSWORD_ALLOWED_CHARS_REGEX,
+  PASSWORD_SPECIAL_MESSAGE,
+  PASSWORD_SPECIAL_REGEX,
+} from '@/lib/utils/password-strength';
 
 export const loginSchema = z.object({
   email: z
@@ -30,7 +36,8 @@ export const registerSchema = z.object({
     .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
     .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
     .regex(/[0-9]/, 'Password must contain at least one number')
-    .regex(/[!@#$%^&*(),.?":{}|<>]/, 'Password must contain at least one special character'),
+    .regex(PASSWORD_ALLOWED_CHARS_REGEX, PASSWORD_ALLOWED_CHARS_MESSAGE)
+    .regex(PASSWORD_SPECIAL_REGEX, PASSWORD_SPECIAL_MESSAGE),
 });
 
 export const resetPasswordSchema = z

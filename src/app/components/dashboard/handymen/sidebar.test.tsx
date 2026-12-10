@@ -6,6 +6,14 @@ jest.mock('next/navigation', () => ({
   usePathname: () => '/handymen',
   useRouter: () => ({ push: jest.fn() }),
 }));
+jest.mock('next/link', () => ({
+  __esModule: true,
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
 jest.mock('next/image', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/hooks/use-feature-flags', () => {
   const useFeatureFlags = jest.fn();
@@ -31,6 +39,16 @@ describe('handyman Sidebar gating', () => {
     });
     render(<Sidebar />);
     expect(screen.queryByText('Services')).not.toBeInTheDocument();
-    expect(screen.getAllByText('Chat').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Home').length).toBeGreaterThan(0);
+  });
+
+  it('renders real links, with no Chat entry and Wallet as a disabled non-link', () => {
+    flags.mockReturnValue({ data: undefined });
+    render(<Sidebar />);
+    expect(screen.getAllByRole('link', { name: 'Home' })[0]).toHaveAttribute('href', '/handymen');
+    expect(screen.getAllByRole('link', { name: 'Home' })[0]).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByText('Chat')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /wallet/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /wallet.*coming soon/i })[0]).toBeDisabled();
   });
 });

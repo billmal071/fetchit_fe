@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCurrentUser, useUpdateCurrentUser } from '@/hooks/use-user';
 import { ACCEPTED_UPLOAD_TYPES, uploadFile, validateUpload } from '@/lib/uploads';
+import { toApiPhone } from '@/lib/utils/phone';
 import { ProfileHeader } from '../profile-header';
 import { SettingsCard, EditPillButton } from './settings-card';
 
@@ -51,8 +52,18 @@ export function AccountCard() {
       return;
     }
 
+    // Empty phone is omitted (the API rejects ''); local 080… becomes +234….
+    const apiPhone = toApiPhone(phone);
+    if (apiPhone === null) {
+      toast.error('Enter a valid phone number, e.g. 08012345678 or +2348012345678');
+      return;
+    }
+
     try {
-      await updateUser.mutateAsync({ username: trimmed, phone: phone.trim() });
+      await updateUser.mutateAsync({
+        username: trimmed,
+        ...(apiPhone ? { phone: apiPhone } : {}),
+      });
       toast.success('Profile updated');
       setIsEditing(false);
     } catch (error) {
