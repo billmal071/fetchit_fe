@@ -11,7 +11,7 @@ const DEV_API_URL = 'https://fetchit.83.136.251.3.sslip.io/api/v1';
 // Fail closed: a production build without NEXT_PUBLIC_API_URL must not silently
 // point at the dev backend (it would send user credentials there).
 const resolveApiUrl = (): string => {
-  const url = process.env.NEXT_PUBLIC_API_URL;
+  const url = process.env.NEXT_PUBLIC_API_URL?.trim();
   if (url) return url;
   if (process.env.NODE_ENV === 'production') {
     throw new Error('NEXT_PUBLIC_API_URL must be set for production builds');
