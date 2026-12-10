@@ -252,6 +252,7 @@ class ApiClient {
     if (isAuthRequired) {
       const accessToken = getAccessToken();
       if (accessToken) {
+        delete headers['authorization']; // replace, never duplicate, a caller-supplied value
         headers['Authorization'] = `Bearer ${accessToken}`;
       }
     }

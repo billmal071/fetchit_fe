@@ -168,6 +168,7 @@ describe('apiClient response parsing', () => {
     const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
     const headers = init.headers as Record<string, string>;
     expect(headers.Authorization).toBe('Bearer tok');
+    expect(headers.authorization).toBeUndefined();
     expect(headers['x-custom']).toBe('1');
     expect(headers['Content-Type']).toBe('application/json');
   });
