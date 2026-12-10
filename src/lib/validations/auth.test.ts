@@ -1,5 +1,6 @@
 import { registerSchema, resetPasswordSchema } from './auth';
 import {
+  checkPasswordRequirements,
   PASSWORD_ALLOWED_CHARS_MESSAGE,
   PASSWORD_REGEX,
   getPasswordStrength,
@@ -44,5 +45,14 @@ describe('password rules match the backend', () => {
     expect(getPasswordStrength('Passw0rd#1')).toBe('medium');
     expect(getPasswordStrength('Passw0rd@1')).toBe('strong');
     expect(getPasswordStrength('abc')).toBe('weak');
+  });
+
+  it('flags characters the backend refuses in the requirements list', () => {
+    const met = (pw: string) => checkPasswordRequirements(pw).map((r) => r.met);
+    expect(met('Abcdefg1#')).toEqual([true, true, true, true, false, false]);
+    expect(met('Abcdefg1@')).toEqual([true, true, true, true, true, true]);
+    expect(met('')).toEqual([false, false, false, false, false, false]);
+    expect(getPasswordStrength('Abcdefg1#')).toBe('medium');
+    expect(getPasswordStrength('Abcdefg1@')).toBe('strong');
   });
 });

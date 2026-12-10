@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { userService } from '@/lib/user';
+import { userService, type UpdateMePayload } from '@/lib/user';
 import type { ApiError } from '@/lib/api-client';
 import type { User } from '@/types/auth';
 
@@ -48,7 +48,7 @@ export function useSessionCache() {
 
 export function useUpdateCurrentUser() {
   const queryClient = useQueryClient();
-  return useMutation<User, ApiError, Partial<Pick<User, 'username' | 'phone' | 'avatar'>>>({
+  return useMutation<User, ApiError, UpdateMePayload>({
     mutationFn: (data) => userService.updateMe(data),
     onSuccess: (user) => {
       queryClient.setQueryData(userKeys.me, user);

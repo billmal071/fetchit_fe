@@ -52,7 +52,9 @@ export function AccountCard() {
       return;
     }
 
-    // Empty phone is omitted (the API rejects ''); local 080… becomes +234….
+    // Empty phone is never sent as '' (the API rejects it): omitted if there was
+    // none, null (the column is nullable) to clear an existing one.
+    // Local 080… becomes +234….
     const apiPhone = toApiPhone(phone);
     if (apiPhone === null) {
       toast.error('Enter a valid phone number, e.g. 08012345678 or +2348012345678');
@@ -62,7 +64,7 @@ export function AccountCard() {
     try {
       await updateUser.mutateAsync({
         username: trimmed,
-        ...(apiPhone ? { phone: apiPhone } : {}),
+        ...(apiPhone ? { phone: apiPhone } : user?.phone ? { phone: null } : {}),
       });
       toast.success('Profile updated');
       setIsEditing(false);

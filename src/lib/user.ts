@@ -17,6 +17,11 @@ interface OnboardResponse {
   lastLoginAt: string;
 }
 
+/** PATCH /users/me. `phone: null` clears it (the column is nullable; '' is rejected). */
+export type UpdateMePayload = Partial<Pick<User, 'username' | 'avatar'>> & {
+  phone?: string | null;
+};
+
 export const userService = {
   /**
    * Assign a role to the currently authenticated user.
@@ -47,7 +52,7 @@ export const userService = {
    * Update the currently authenticated user.
    * PATCH /api/v1/users/me
    */
-  async updateMe(data: Partial<Pick<User, 'username' | 'phone' | 'avatar'>>): Promise<User> {
+  async updateMe(data: UpdateMePayload): Promise<User> {
     const response = await apiClient.patch<ApiSuccessResponse<User>>('/users/me', data, {
       auth: true,
     });

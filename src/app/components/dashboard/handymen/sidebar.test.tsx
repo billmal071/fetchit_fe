@@ -49,6 +49,6 @@ describe('handyman Sidebar gating', () => {
     expect(screen.getAllByRole('link', { name: 'Home' })[0]).toHaveAttribute('aria-current', 'page');
     expect(screen.queryByText('Chat')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /wallet/i })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /wallet.*coming soon/i })[0]).toBeDisabled();
+    expect(screen.getAllByRole('button', { name: /wallet.*coming soon/i })[0]).toHaveAttribute('aria-disabled', 'true');
   });
 });

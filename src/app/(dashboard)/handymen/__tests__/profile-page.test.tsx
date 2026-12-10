@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ProfilePage from '../profile/page';
@@ -20,15 +21,20 @@ const PROFILE = {
   longitude: 3.3,
   hourlyRate: '5000.00',
   yearsOfExperience: 5,
-  categories: [{ handymanProfileId: 'hp-1', categoryId: CATEGORY.id, category: CATEGORY }],
+  get categories() {
+    return [{ handymanProfileId: 'hp-1', categoryId: profileCategoryId, category: CATEGORY }];
+  },
   user: { id: 'u-1', username: 'Bola', email: 'b@x.com' },
 };
 
 const originalFetch = global.fetch;
 let patchBodies: unknown[] = [];
+let profileCategoryId = CATEGORY.id;
 
 beforeEach(() => {
   patchBodies = [];
+  profileCategoryId = CATEGORY.id;
+  jest.clearAllMocks();
   localStorage.setItem('accessToken', 'test-access');
   global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -77,6 +83,18 @@ describe('handyman profile page with real API shape', () => {
     await user.click(screen.getByRole('button', { name: /complete profile/i }));
 
     expect(await screen.findByText('Bio must be at least 10 characters')).toBeInTheDocument();
+    expect(patchBodies).toHaveLength(0);
+  });
+
+  it('shows the onInvalid toast and a categoryIds message for a non-UUID category', async () => {
+    profileCategoryId = 'not-a-uuid';
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: /edit profile/i }));
+    await user.click(screen.getByRole('button', { name: /complete profile/i }));
+
+    expect(await screen.findByText('Select at least one valid category')).toBeInTheDocument();
+    expect(toast.error).toHaveBeenCalledWith('Please fix the highlighted fields');
     expect(patchBodies).toHaveLength(0);
   });
 });

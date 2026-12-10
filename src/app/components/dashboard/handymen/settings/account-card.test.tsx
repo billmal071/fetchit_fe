@@ -4,12 +4,13 @@ import { toast } from 'sonner';
 import { AccountCard } from './account-card';
 
 const mutateAsync = jest.fn();
+let mockPhone = '';
 
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 jest.mock('next/image', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/hooks/use-user', () => ({
   useCurrentUser: () => ({
-    data: { username: 'bola', email: 'b@x.com', phone: '' },
+    data: { username: 'bola', email: 'b@x.com', phone: mockPhone },
     isLoading: false,
     isError: false,
   }),
@@ -28,6 +29,7 @@ async function save(phone: string) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockPhone = '';
   mutateAsync.mockResolvedValue({});
 });
 
@@ -48,5 +50,11 @@ describe('AccountCard phone handling', () => {
     await save('abc');
     expect(mutateAsync).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/valid phone/i));
+  });
+
+  it('clears an existing phone with null, not a silent no-op', async () => {
+    mockPhone = '+2348012345678';
+    await save('');
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ username: 'bola', phone: null }));
   });
 });

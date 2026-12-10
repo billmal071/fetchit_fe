@@ -57,4 +57,19 @@ describe('AdminLayout guard', () => {
     expect(replace).toHaveBeenCalledWith(expect.not.stringMatching(/login/));
     expect(screen.queryByText('content')).not.toBeInTheDocument();
   });
+
+  it('does not render a cached admin shell when the first read fails (5xx)', () => {
+    query = { data: admin, isFetching: false, isError: true, error: { statusCode: 503 } };
+    render(ui);
+    expect(screen.queryByText('content')).not.toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('does not flash content for cached data on 401/403', () => {
+    query = { data: admin, isFetching: false, isError: true, error: { statusCode: 401 } };
+    const { rerender } = render(ui);
+    expect(screen.queryByText('content')).not.toBeInTheDocument();
+    rerender(ui);
+    expect(replace).toHaveBeenCalledWith('/login');
+  });
 });

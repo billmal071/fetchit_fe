@@ -69,7 +69,7 @@ export function DashboardRail({
       </div>
     );
     const tooltip = (
-      <span className="bg-brand pointer-events-none absolute top-1/2 left-full ml-2 translate-x-0 -translate-y-[40%] rounded-md px-3 py-1.5 text-xs whitespace-nowrap text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-1 group-hover:opacity-100">
+      <span className="bg-brand pointer-events-none absolute top-1/2 left-full ml-2 translate-x-0 -translate-y-[40%] rounded-md px-3 py-1.5 text-xs whitespace-nowrap text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-1 group-hover:opacity-100 group-focus-visible:translate-x-1 group-focus-visible:opacity-100">
         {item.comingSoon ? `${item.label} (coming soon)` : item.label}
       </span>
     );
@@ -79,7 +79,8 @@ export function DashboardRail({
         <button
           key={item.id}
           type="button"
-          disabled
+          aria-disabled="true"
+          onClick={(event) => event.preventDefault()}
           aria-label={`${item.label} (coming soon)`}
           className="group relative block w-full cursor-not-allowed opacity-40"
         >
@@ -152,7 +153,8 @@ export function DashboardRail({
               <button
                 key={item.id}
                 type="button"
-                disabled
+                aria-disabled="true"
+                onClick={(event) => event.preventDefault()}
                 aria-label={`${item.label} (coming soon)`}
                 className={cn(className, 'cursor-not-allowed opacity-40')}
               >

@@ -31,8 +31,12 @@ export const API_PHONE_PATTERN = /^\+?[1-9]\d{1,14}$/;
  * a valid number, otherwise the number normalised to +234… / E.164.
  */
 export const toApiPhone = (raw: string): string | null | undefined => {
-  const cleaned = raw.replace(/[\s\-().]/g, '');
+  let cleaned = raw.replace(/[\s\-().]/g, '');
   if (!cleaned) return undefined;
+  // International dialling prefix: 0044… is +44…
+  if (cleaned.startsWith('00')) cleaned = `+${cleaned.slice(2)}`;
+  // A local number is 0 + 10 digits (080…); anything else starting with 0 is malformed.
+  if (cleaned.startsWith('0') && !/^0\d{10}$/.test(cleaned)) return null;
   const normalised = normalizePhoneNumber(cleaned);
   return API_PHONE_PATTERN.test(normalised) ? normalised : null;
 };
