@@ -35,9 +35,13 @@ import {
   StepSubmitted,
   StepVerification,
 } from '@/app/components/dashboard/shopper/onboarding/steps-late';
+import { draftKey, omitFields, removeDraft, saveDraft } from '@/lib/onboarding-draft';
 import type { AvailabilitySlot, ShopperOnboardingPayload } from '@/types/shopper';
 
-const DRAFT_KEY = 'shopper_onboarding_draft';
+const DRAFT_KEY_BASE = 'shopper_onboarding_draft';
+// Never persisted: secrets, identity and payout numbers, and the photo data
+// URL. The user re-enters them after a reload.
+const SENSITIVE_FIELDS = ['password', 'confirmPassword', 'idNumber', 'accountNumber'] as const;
 
 /**
  * Personal Shopper onboarding — seven steps in the handyman form's shell.
@@ -72,26 +76,31 @@ export default function ShopperOnboardingPage() {
 
   /* -------------------------------------------------------------- draft I/O */
 
+  const userId = user?.id;
+  const draftStorageKey = userId ? draftKey(DRAFT_KEY_BASE, userId) : null;
+
   useEffect(() => {
-    const saved = localStorage.getItem(DRAFT_KEY);
+    if (!draftStorageKey) return;
+    // Drop the legacy unscoped draft, which may contain plaintext PII.
+    removeDraft(DRAFT_KEY_BASE);
+    const saved = localStorage.getItem(draftStorageKey);
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
         if (parsed.draft) setDraft({ ...EMPTY_DRAFT, ...parsed.draft });
         // Clamp: an older draft may have been saved on a step that no longer exists.
         if (parsed.step) setStep(Math.min(Math.max(1, parsed.step), TOTAL_STEPS));
-        if (parsed.photoPreview) setPhotoPreview(parsed.photoPreview);
       } catch {
         // A corrupt draft should not block onboarding; start clean.
       }
     }
     setIsLoaded(true);
-  }, []);
+  }, [draftStorageKey]);
 
   useEffect(() => {
-    if (!isLoaded) return;
-    localStorage.setItem(DRAFT_KEY, JSON.stringify({ draft, step, photoPreview }));
-  }, [draft, step, photoPreview, isLoaded]);
+    if (!isLoaded || !draftStorageKey) return;
+    saveDraft(draftStorageKey, { draft: omitFields(draft, SENSITIVE_FIELDS), step });
+  }, [draft, step, isLoaded, draftStorageKey]);
 
   // Seed identity from the session once, without clobbering typed edits.
   useEffect(() => {
@@ -280,7 +289,7 @@ export default function ShopperOnboardingPage() {
       onSuccess: () => {
         setStatus('Submitted');
         setStep(TOTAL_STEPS);
-        localStorage.removeItem(DRAFT_KEY);
+        if (draftStorageKey) removeDraft(draftStorageKey);
       },
       onError: (error) => {
         if (error.statusCode === 404) {

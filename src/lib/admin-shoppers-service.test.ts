@@ -6,7 +6,7 @@ const captureFetch = (response: unknown) => {
   const calls: Array<{ url: string; init: RequestInit }> = [];
   global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     calls.push({ url: String(input), init: init ?? {} });
-    return { ok: true, status: 200, json: async () => response } as Response;
+    return { ok: true, status: 200, json: async () => response, text: async () => JSON.stringify(response) } as Response;
   }) as unknown as typeof fetch;
   return calls;
 };

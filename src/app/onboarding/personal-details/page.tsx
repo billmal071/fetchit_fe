@@ -11,9 +11,11 @@ import { handymanService } from '@/lib/handyman';
 import { validateUpload } from '@/lib/uploads';
 import { useServiceCategories } from '@/hooks/use-handyman';
 import type { DocumentType } from '@/types/handyman';
+import { useCurrentUser } from '@/hooks/use-user';
+import { draftKey, omitFields, removeDraft, saveDraft } from '@/lib/onboarding-draft';
 import { Logo } from '@/app/components/shared/logo';
 
-const DRAFT_KEY = 'handyman_onboarding_draft';
+const DRAFT_KEY_BASE = 'handyman_onboarding_draft';
 
 /**
  * The API stores a single `hourlyRate` on the profile — there is no price
@@ -34,6 +36,8 @@ function PersonalDetailsForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const type = searchParams.get('type') || 'handyman';
+  const { data: user } = useCurrentUser();
+  const draftStorageKey = user?.id ? draftKey(DRAFT_KEY_BASE, user.id) : null;
   
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -74,28 +78,34 @@ function PersonalDetailsForm() {
 
   // Load from local storage on mount
   useEffect(() => {
-    const saved = localStorage.getItem(DRAFT_KEY);
+    if (!draftStorageKey) return;
+    // Drop the legacy unscoped draft, which may contain a plaintext NIN.
+    removeDraft(DRAFT_KEY_BASE);
+    const saved = localStorage.getItem(draftStorageKey);
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (parsed.formData) setFormData(parsed.formData);
+        // The NIN is never persisted; the user re-enters it after a reload.
+        if (parsed.formData) setFormData((prev) => ({ ...prev, ...parsed.formData, nin: '' }));
         if (parsed.currentStep) setCurrentStep(parsed.currentStep);
-        if (parsed.imagePreview) setImagePreview(parsed.imagePreview);
         if (parsed.certFileName) setCertFileName(parsed.certFileName);
       } catch (e) {
         console.error("Failed to parse draft", e);
       }
     }
     setIsLoaded(true);
-  }, []);
+  }, [draftStorageKey]);
 
   // Save to local storage on change
   useEffect(() => {
-    if (!isLoaded) return;
-    localStorage.setItem(DRAFT_KEY, JSON.stringify({
-      formData, currentStep, imagePreview, certFileName
-    }));
-  }, [formData, currentStep, imagePreview, certFileName, isLoaded]);
+    if (!isLoaded || !draftStorageKey) return;
+    // No NIN and no selfie data URL in storage.
+    saveDraft(draftStorageKey, {
+      formData: omitFields(formData, ['nin']),
+      currentStep,
+      certFileName,
+    });
+  }, [formData, currentStep, certFileName, isLoaded, draftStorageKey]);
 
   const handleInputChange = (field: string, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -251,7 +261,7 @@ function PersonalDetailsForm() {
         });
       }
 
-      localStorage.removeItem(DRAFT_KEY);
+      if (draftStorageKey) removeDraft(draftStorageKey);
       setTimeout(proceedToDashboard, 1200);
     } catch (err: any) {
       toast.error(err?.message || 'Failed to submit. Please try again.');
