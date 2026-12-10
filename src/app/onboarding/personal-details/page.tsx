@@ -1,8 +1,8 @@
 'use client';
 
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { User, Phone, ChevronDown, Home, Camera, Upload } from 'lucide-react';
+import { Loader2, User, Phone, ChevronDown, Home, Camera, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -11,9 +11,12 @@ import { handymanService } from '@/lib/handyman';
 import { validateUpload } from '@/lib/uploads';
 import { useServiceCategories } from '@/hooks/use-handyman';
 import type { DocumentType } from '@/types/handyman';
+import { useCurrentUser } from '@/hooks/use-user';
+import { omitFields } from '@/lib/onboarding-draft';
+import { useOnboardingDraft } from '@/hooks/use-onboarding-draft';
 import { Logo } from '@/app/components/shared/logo';
 
-const DRAFT_KEY = 'handyman_onboarding_draft';
+const DRAFT_KEY_BASE = 'handyman_onboarding_draft';
 
 /**
  * The API stores a single `hourlyRate` on the profile — there is no price
@@ -30,28 +33,31 @@ const RATE_FIELD: Record<string, { label: string; helper?: string }> = {
 };
 const DEFAULT_RATE_FIELD = { label: 'Rate (₦)', helper: undefined };
 
+const INITIAL_FORM = {
+  fullName: '',
+  phone: '',
+  location: '',
+  address: '',
+  nin: '',
+  bio: '',
+  hourlyRate: '',
+  serviceType: '',
+  priceSetting: '',
+  availability: [] as string[],
+  agreedToTerms: false,
+};
+
 function PersonalDetailsForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const type = searchParams.get('type') || 'handyman';
+  const userQuery = useCurrentUser();
   
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   
   // Form State
-  const [formData, setFormData] = useState({
-    fullName: '',
-    phone: '',
-    location: '',
-    address: '',
-    nin: '',
-    bio: '',
-    hourlyRate: '',
-    serviceType: '',
-    priceSetting: '',
-    availability: [] as string[],
-    agreedToTerms: false,
-  });
+  const [formData, setFormData] = useState(INITIAL_FORM);
 
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [certFileName, setCertFileName] = useState<string | null>(null);
@@ -64,7 +70,6 @@ function PersonalDetailsForm() {
   // Document types the API already accepted in this session, so a retry after a
   // later step failed does not upload the same file a second time.
   const uploadedTypesRef = useRef<Set<DocumentType>>(new Set());
-  const [isLoaded, setIsLoaded] = useState(false);
 
   // categoryIds on /profile/complete are UUIDs, so the service picker has to
   // come from /service-categories rather than hardcoded slugs.
@@ -72,30 +77,34 @@ function PersonalDetailsForm() {
 
   const rateField = RATE_FIELD[formData.priceSetting] ?? DEFAULT_RATE_FIELD;
 
-  // Load from local storage on mount
-  useEffect(() => {
-    const saved = localStorage.getItem(DRAFT_KEY);
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed.formData) setFormData(parsed.formData);
-        if (parsed.currentStep) setCurrentStep(parsed.currentStep);
-        if (parsed.imagePreview) setImagePreview(parsed.imagePreview);
-        if (parsed.certFileName) setCertFileName(parsed.certFileName);
-      } catch (e) {
-        console.error("Failed to parse draft", e);
+  // Drafts hold no NIN and no selfie data URL, and are keyed per user.
+  const draftSnapshot = useMemo(
+    () => ({ formData: omitFields(formData, ['nin']), currentStep, certFileName }),
+    [formData, currentStep, certFileName]
+  );
+  const { ready: isLoaded, clear: clearDraft } = useOnboardingDraft({
+    base: DRAFT_KEY_BASE,
+    userId: userQuery.data?.id,
+    userPending: userQuery.isPending,
+    reset: () => {
+      setFormData(INITIAL_FORM);
+      setCurrentStep(1);
+      setImagePreview(null);
+      setCertFileName(null);
+      setSelfieFile(null);
+      setCertFile(null);
+      uploadedTypesRef.current = new Set();
+    },
+    restore: (saved) => {
+      // The NIN is never persisted; the user re-enters it after a reload.
+      if (saved.formData && typeof saved.formData === 'object') {
+        setFormData({ ...INITIAL_FORM, ...(saved.formData as object), nin: '' });
       }
-    }
-    setIsLoaded(true);
-  }, []);
-
-  // Save to local storage on change
-  useEffect(() => {
-    if (!isLoaded) return;
-    localStorage.setItem(DRAFT_KEY, JSON.stringify({
-      formData, currentStep, imagePreview, certFileName
-    }));
-  }, [formData, currentStep, imagePreview, certFileName, isLoaded]);
+      if (typeof saved.currentStep === 'number') setCurrentStep(saved.currentStep);
+      if (typeof saved.certFileName === 'string') setCertFileName(saved.certFileName);
+    },
+    snapshot: draftSnapshot,
+  });
 
   const handleInputChange = (field: string, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -251,7 +260,7 @@ function PersonalDetailsForm() {
         });
       }
 
-      localStorage.removeItem(DRAFT_KEY);
+      clearDraft();
       setTimeout(proceedToDashboard, 1200);
     } catch (err: any) {
       toast.error(err?.message || 'Failed to submit. Please try again.');
@@ -265,7 +274,13 @@ function PersonalDetailsForm() {
     proceedToDashboard();
   };
 
-  if (!isLoaded) return null;
+  if (!isLoaded) {
+    return (
+      <div role="status" aria-label="Loading" className="flex min-h-screen items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin" />
+      </div>
+    );
+  }
 
   const daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 

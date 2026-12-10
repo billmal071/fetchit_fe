@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Pencil, User, LogOut } from 'lucide-react';
 import { authService } from '@/lib/auth';
 import { clearTokens } from '@/lib/api-client';
+import { clearOnboardingDrafts } from '@/lib/onboarding-draft';
 import { clearOnboardedMarker } from '@/lib/onboarding';
 import { teardownPushSubscription } from '@/lib/push';
 import { toast } from 'sonner';
@@ -60,6 +61,8 @@ export function TopNav({
     } finally {
       // Always remove tokens and redirect even if backend logout fails
       clearTokens();
+      // Explicit logout: also drop this user's onboarding draft.
+      clearOnboardingDrafts();
       // Otherwise the next account on this device skips the role picker.
       clearOnboardedMarker();
       // …and inherits this account's cached profile and role.
