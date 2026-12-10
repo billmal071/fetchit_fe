@@ -32,7 +32,15 @@ export const removeDraft = (key: string): void => {
   }
 };
 
-/** Removes every onboarding draft (current per-user keys and the legacy unscoped ones). */
+/**
+ * Removes the legacy unscoped drafts (pre-hardening, may hold plaintext PII).
+ * Safe on any session end: per-user drafts are secret-free and survive.
+ */
+export const purgeLegacyDrafts = (): void => {
+  DRAFT_KEY_PREFIXES.forEach((key) => removeDraft(key));
+};
+
+/** Removes every onboarding draft. Only for an explicit logout. */
 export const clearOnboardingDrafts = (): void => {
   try {
     const doomed: string[] = [];

@@ -64,6 +64,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import { ThemeProvider } from 'next-themes';
 import { QueryProvider } from '@/lib/providers';
+import { DraftPurge } from '@/app/components/shared/draft-purge';
 
 export default function RootLayout({
   children,
@@ -86,6 +87,7 @@ export default function RootLayout({
           enableSystem={false}
           disableTransitionOnChange
         >
+          <DraftPurge />
           <QueryProvider>
             <NuqsAdapter>{children}</NuqsAdapter>
           </QueryProvider>

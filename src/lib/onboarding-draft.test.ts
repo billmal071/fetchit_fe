@@ -1,4 +1,4 @@
-import { draftKey, omitFields, saveDraft } from './onboarding-draft';
+import { clearOnboardingDrafts, draftKey, omitFields, purgeLegacyDrafts, saveDraft } from './onboarding-draft';
 
 describe('onboarding drafts', () => {
   afterEach(() => jest.restoreAllMocks());
@@ -18,5 +18,29 @@ describe('onboarding drafts', () => {
       throw new DOMException('full', 'QuotaExceededError');
     });
     expect(() => saveDraft('k', { a: 1 })).not.toThrow();
+  });
+});
+
+describe('draft purging', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem('shopper_onboarding_draft', 'legacy');
+    localStorage.setItem('handyman_onboarding_draft', 'legacy');
+    localStorage.setItem('shopper_onboarding_draft:u1', 'mine');
+    localStorage.setItem('other', 'keep');
+  });
+
+  it('purgeLegacyDrafts removes only the unscoped keys', () => {
+    purgeLegacyDrafts();
+    expect(localStorage.getItem('shopper_onboarding_draft')).toBeNull();
+    expect(localStorage.getItem('handyman_onboarding_draft')).toBeNull();
+    expect(localStorage.getItem('shopper_onboarding_draft:u1')).toBe('mine');
+  });
+
+  it('clearOnboardingDrafts (explicit logout) removes every draft but nothing else', () => {
+    clearOnboardingDrafts();
+    expect(localStorage.getItem('shopper_onboarding_draft:u1')).toBeNull();
+    expect(localStorage.getItem('shopper_onboarding_draft')).toBeNull();
+    expect(localStorage.getItem('other')).toBe('keep');
   });
 });

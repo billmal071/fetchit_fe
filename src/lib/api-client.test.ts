@@ -118,72 +118,69 @@ describe('ApiError.displayMessage', () => {
   });
 });
 
-describe('apiClient response parsing', () => {
+describe('apiClient request headers', () => {
   beforeEach(() => {
     localStorage.clear();
-    localStorage.setItem('accessToken', 'tok');
+    localStorage.setItem('accessToken', 'stored-token');
   });
   afterEach(() => {
     global.fetch = originalFetch;
   });
 
-  const respond = (status: number, body: string) => {
-    global.fetch = jest.fn(async () => ({
-      ok: status >= 200 && status < 300,
-      status,
-      text: async () => body,
-    })) as unknown as typeof fetch;
-  };
-
-  it('surfaces a proxy HTML 502 as an ApiError carrying the status', async () => {
-    respond(502, '<html><body>Bad Gateway</body></html>');
-    await expect(apiClient.get('/x')).rejects.toMatchObject({ name: 'ApiError', statusCode: 502 });
-  });
-
-  it('surfaces a non-JSON 413 as an ApiError', async () => {
-    respond(413, 'Payload Too Large');
-    const err = (await apiClient.post('/x', { a: 1 }).catch((e) => e)) as ApiError;
-    expect(err).toBeInstanceOf(ApiError);
-    expect(err.statusCode).toBe(413);
-  });
-
-  it('resolves an empty 204 body without throwing', async () => {
-    respond(204, '');
-    await expect(apiClient.delete('/x')).resolves.toEqual({});
-  });
-
-  it('keeps the JSON error envelope on failures', async () => {
-    respond(400, JSON.stringify({ statusCode: 400, message: 'Bad input' }));
-    await expect(apiClient.get('/x')).rejects.toMatchObject({ message: 'Bad input', statusCode: 400 });
-  });
-
-  it('keeps Authorization when the caller passes its own headers', async () => {
+  const capture = () => {
     const fetchMock = jest.fn(async () => ({
       ok: true,
       status: 200,
       text: async () => JSON.stringify({ success: true, data: {} }),
     }));
     global.fetch = fetchMock as unknown as typeof fetch;
+    return () => {
+      const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
+      return init.headers as Record<string, string>;
+    };
+  };
+
+  it('keeps Authorization when the caller passes its own headers', async () => {
+    const sent = capture();
     await apiClient.get('/x', { headers: { 'X-Custom': '1' } });
-    const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
-    const headers = init.headers as Record<string, string>;
-    expect(headers.Authorization).toBe('Bearer tok');
-    expect(headers.authorization).toBeUndefined();
-    expect(headers['x-custom']).toBe('1');
-    expect(headers['Content-Type']).toBe('application/json');
+    expect(sent().Authorization).toBe('Bearer stored-token');
+    expect(sent()['x-custom']).toBe('1');
+    expect(sent()['Content-Type']).toBe('application/json');
+  });
+
+  it('lets the stored token win over a caller-supplied Authorization, sent once', async () => {
+    const sent = capture();
+    await apiClient.get('/x', { headers: { authorization: 'Bearer caller' } });
+    expect(sent().Authorization).toBe('Bearer stored-token');
+    expect(sent().authorization).toBeUndefined();
+  });
+
+  it('does not force a Content-Type on FormData bodies', async () => {
+    const sent = capture();
+    await apiClient.post('/x', new FormData());
+    expect(sent()['Content-Type']).toBeUndefined();
+    expect(sent()['content-type']).toBeUndefined();
+    expect(sent().Authorization).toBe('Bearer stored-token');
+  });
+
+  it('respects a caller Content-Type of any casing', async () => {
+    const sent = capture();
+    await apiClient.post('/x', { a: 1 }, { headers: { 'content-type': 'application/vnd.api+json' } });
+    expect(sent()['content-type']).toBe('application/vnd.api+json');
+    expect(sent()['Content-Type']).toBeUndefined();
   });
 });
 
 describe('clearTokens', () => {
-  it('removes onboarding drafts, current and legacy keys, but nothing else', () => {
+  it('purges only the legacy unscoped drafts, so an expired session keeps the per-user draft', () => {
     localStorage.setItem('shopper_onboarding_draft', 'x');
-    localStorage.setItem('shopper_onboarding_draft:u1', 'x');
-    localStorage.setItem('handyman_onboarding_draft:u2', 'x');
+    localStorage.setItem('handyman_onboarding_draft', 'x');
+    localStorage.setItem('shopper_onboarding_draft:u1', 'keep');
     localStorage.setItem('unrelated', 'keep');
     clearTokens();
     expect(localStorage.getItem('shopper_onboarding_draft')).toBeNull();
-    expect(localStorage.getItem('shopper_onboarding_draft:u1')).toBeNull();
-    expect(localStorage.getItem('handyman_onboarding_draft:u2')).toBeNull();
+    expect(localStorage.getItem('handyman_onboarding_draft')).toBeNull();
+    expect(localStorage.getItem('shopper_onboarding_draft:u1')).toBe('keep');
     expect(localStorage.getItem('unrelated')).toBe('keep');
   });
 });

@@ -1,6 +1,6 @@
 import { env } from '@/config/env';
 import { endPushSession } from '@/lib/push-session';
-import { clearOnboardingDrafts } from '@/lib/onboarding-draft';
+import { purgeLegacyDrafts } from '@/lib/onboarding-draft';
 import type {
   ApiErrorResponse,
   ApiSuccessResponse,
@@ -124,9 +124,10 @@ export const clearTokens = (): void => {
   // The browser push subscription belongs to the user whose session just
   // ended; drop it so the next account on this browser can't receive it.
   endPushSession();
-  // Onboarding drafts are per-user form state; don't leave them for the next
-  // account on this browser.
-  clearOnboardingDrafts();
+  // Only the legacy unscoped drafts: this also runs on an involuntary session
+  // end (expiry), which must not cost the user their per-user draft. Explicit
+  // logout additionally calls clearOnboardingDrafts().
+  purgeLegacyDrafts();
 };
 
 /**
