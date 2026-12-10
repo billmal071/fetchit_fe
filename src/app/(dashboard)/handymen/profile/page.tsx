@@ -78,7 +78,7 @@ export default function HandymanProfilePage() {
       longitude: profile.longitude ?? 0,
       hourlyRate: toNumber(profile.hourlyRate) ?? 0,
       yearsOfExperience: profile.yearsOfExperience ?? 0,
-      categoryIds: profile.categoryIds ?? profile.categories?.map((c) => c.id) ?? [],
+      categoryIds: profile.categoryIds ?? [],
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id]);
@@ -167,7 +167,12 @@ export default function HandymanProfilePage() {
               </p>
             </div>
             <div>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+              <form
+                onSubmit={form.handleSubmit(onSubmit, () =>
+                  toast.error('Please fix the highlighted fields')
+                )}
+                className="space-y-6"
+              >
                 <div className="space-y-2">
               <Label htmlFor="bio">Professional Bio</Label>
               <textarea
@@ -282,7 +287,12 @@ export default function HandymanProfilePage() {
                 )}
               </div>
               {form.formState.errors.categoryIds && (
-                <p className="text-sm text-destructive">{form.formState.errors.categoryIds.message}</p>
+                <p className="text-sm text-destructive">
+                  {/* Per-item (uuid) failures nest under the array and carry no top-level message. */}
+                  {form.formState.errors.categoryIds.message ??
+                    form.formState.errors.categoryIds.root?.message ??
+                    'Select at least one valid category'}
+                </p>
               )}
             </div>
 

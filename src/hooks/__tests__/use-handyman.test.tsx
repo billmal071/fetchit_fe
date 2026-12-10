@@ -4,6 +4,8 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { HandymanApplication } from '@/types/handyman';
 import { handymanService } from '@/lib/handyman';
 import {
+  useUpdateProfile,
+  useCompleteProfile,
   useApplyToRequest,
   useBrowseRequests,
   useHandymanApplications,
@@ -16,6 +18,8 @@ jest.mock('@/lib/handyman', () => ({
     browseRequests: jest.fn(),
     applyToRequest: jest.fn(),
     withdrawApplication: jest.fn(),
+    updateProfile: jest.fn(),
+    completeProfile: jest.fn(),
   },
 }));
 
@@ -125,5 +129,68 @@ describe('handyman query wiring', () => {
       await new Promise((r) => setTimeout(r, 50));
     });
     expect(service.browseRequests).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('useUpdateProfile', () => {
+  it('invalidates the profile instead of overwriting it with the PATCH response', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const full = { id: 'hp', user: { id: 'u' }, documents: [{ id: 'd' }] };
+    client.setQueryData(['handyman', 'profile'], full);
+    const spy = jest.spyOn(client, 'invalidateQueries');
+    // PATCH returns the bare row, without user/documents.
+    service.updateProfile.mockResolvedValue({ id: 'hp' } as never);
+
+    const { result } = renderHook(() => useUpdateProfile(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ bio: 'x' });
+    });
+
+    expect(client.getQueryData(['handyman', 'profile'])).toEqual(full);
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['handyman', 'profile'] });
+  });
+
+  it('writes the saved bio into the cache before the refetch lands', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    client.setQueryData(['handyman', 'profile'], {
+      id: 'hp', bio: 'old', user: { id: 'u' }, documents: [{ id: 'd' }], categoryIds: ['c1'], categories: [{ id: 'c1' }],
+    });
+    service.updateProfile.mockResolvedValue({ id: 'hp', bio: 'new', categories: [], categoryIds: [] } as never);
+    const { result } = renderHook(() => useUpdateProfile(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ bio: 'new' });
+    });
+    expect(client.getQueryData(['handyman', 'profile'])).toMatchObject({
+      bio: 'new', user: { id: 'u' }, documents: [{ id: 'd' }], categoryIds: ['c1'],
+    });
+  });
+});
+
+describe('useCompleteProfile', () => {
+  it('merges the confirmed status into the cached profile', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    client.setQueryData(['handyman', 'profile'], {
+      id: 'hp', verificationStatus: 'UNVERIFIED', user: { id: 'u' }, documents: [{ id: 'd' }],
+    });
+    jest.spyOn(client, 'invalidateQueries').mockResolvedValue(undefined);
+    service.completeProfile.mockResolvedValue({
+      id: 'hp', verificationStatus: 'PROFILE_COMPLETE', categories: [], categoryIds: [],
+    } as never);
+    const { result } = renderHook(() => useCompleteProfile(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ bio: 'b' } as never);
+    });
+    expect(client.getQueryData(['handyman', 'profile'])).toMatchObject({
+      verificationStatus: 'PROFILE_COMPLETE', user: { id: 'u' }, documents: [{ id: 'd' }],
+    });
   });
 });

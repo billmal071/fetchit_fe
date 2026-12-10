@@ -38,12 +38,14 @@ const ITEMS: RailItem[] = [
     id: 'messages',
     label: 'Messages',
     href: '/shopper/messages',
+    comingSoon: true,
     icon: () => <ChatBubblesIcon className={ICON} />,
   },
   {
     id: 'wallet',
     label: 'Wallet',
     href: '/shopper/wallet',
+    comingSoon: true,
     icon: () => <WalletIcon className={ICON} />,
   },
 ];

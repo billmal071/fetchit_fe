@@ -10,6 +10,7 @@ import type {
   HandymanDashboard,
   HandymanDocument,
   HandymanProfile,
+  HandymanProfileCategoryRow,
   PaginatedResponse,
   PaginationParams,
   ServiceCategory,
@@ -33,7 +34,17 @@ function toQuery(params: Record<string, string | number | undefined>): Record<st
  */
 function normaliseProfile(profile: HandymanProfile): HandymanProfile {
   if (!profile) return profile;
-  return { ...profile, hourlyRate: toNumber(profile.hourlyRate) };
+  // The API returns `categories` as join rows ({ categoryId, category }), not
+  // plain categories. Flatten them so the form gets real ids and names.
+  const rows = (profile.categories ?? []) as Array<ServiceCategory | HandymanProfileCategoryRow>;
+  const categories = rows
+    .map((row) => ('category' in row && row.category ? row.category : (row as ServiceCategory)))
+    .filter((category): category is ServiceCategory => Boolean(category?.id));
+  // No join rows (a response carrying only `categoryIds`): keep those ids.
+  const categoryIds = rows.length
+    ? rows.map((row) => ('categoryId' in row ? row.categoryId : row.id)).filter(Boolean)
+    : (profile.categoryIds ?? []);
+  return { ...profile, hourlyRate: toNumber(profile.hourlyRate), categories, categoryIds };
 }
 
 /**

@@ -2,7 +2,8 @@
 
 import type { ReactNode } from 'react';
 import Image from 'next/image';
-import { usePathname, useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useFlagValues } from '@/hooks/use-feature-flags';
 import { cn } from '@/lib/utils';
 import type { FeatureFlagKey } from '@/types/feature-flags';
@@ -17,6 +18,8 @@ export interface RailItem {
   hideOnMobile?: boolean;
   /** Hidden while this feature flag is explicitly off (shown while flags load or fail). */
   flag?: FeatureFlagKey;
+  /** Page not built yet: rendered as a disabled, non-link entry instead of a 404. */
+  comingSoon?: boolean;
 }
 
 interface DashboardRailProps {
@@ -40,7 +43,6 @@ export function DashboardRail({
   fallbackId,
 }: DashboardRailProps) {
   const pathname = usePathname() ?? '';
-  const router = useRouter();
   // Only a flag the server says is off hides an entry; unknown (loading/error) keeps it.
   const flags = useFlagValues();
   const visible = (item: RailItem) => !item.flag || flags?.[item.flag] !== false;
@@ -54,25 +56,53 @@ export function DashboardRail({
       .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
       .sort((a, b) => b.href.length - a.href.length)[0]?.id ?? fallbackId;
 
-  const renderItem = (item: RailItem) => (
-    <div
-      key={item.id}
-      onClick={() => router.push(item.href)}
-      className="group relative w-full cursor-pointer"
-    >
+  const renderItem = (item: RailItem) => {
+    const isActive = active === item.id;
+    const glyph = (
       <div
         className={cn(
           'flex items-center justify-center transition-colors',
-          active === item.id ? 'text-brand' : 'text-strong hover:text-brand'
+          isActive ? 'text-brand' : 'text-strong hover:text-brand'
         )}
       >
-        {item.icon(active === item.id)}
+        {item.icon(isActive)}
       </div>
-      <span className="bg-brand pointer-events-none absolute top-1/2 left-full ml-2 translate-x-0 -translate-y-[40%] rounded-md px-3 py-1.5 text-xs whitespace-nowrap text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-1 group-hover:opacity-100">
-        {item.label}
+    );
+    const tooltip = (
+      <span className="bg-brand pointer-events-none absolute top-1/2 left-full ml-2 translate-x-0 -translate-y-[40%] rounded-md px-3 py-1.5 text-xs whitespace-nowrap text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-1 group-hover:opacity-100 group-focus-visible:translate-x-1 group-focus-visible:opacity-100">
+        {item.comingSoon ? `${item.label} (coming soon)` : item.label}
       </span>
-    </div>
-  );
+    );
+
+    if (item.comingSoon) {
+      return (
+        <button
+          key={item.id}
+          type="button"
+          aria-disabled="true"
+          onClick={(event) => event.preventDefault()}
+          aria-label={`${item.label} (coming soon)`}
+          className="group relative block w-full cursor-not-allowed opacity-40"
+        >
+          {glyph}
+          {tooltip}
+        </button>
+      );
+    }
+
+    return (
+      <Link
+        key={item.id}
+        href={item.href}
+        aria-label={item.label}
+        aria-current={isActive ? 'page' : undefined}
+        className="group relative block w-full"
+      >
+        {glyph}
+        {tooltip}
+      </Link>
+    );
+  };
 
   return (
     <>
@@ -106,23 +136,42 @@ export function DashboardRail({
       <nav className="pb-safe border-hairline bg-surface fixed right-0 bottom-0 left-0 z-[60] flex items-center justify-around border-t px-2 py-3 md:hidden">
         {all
           .filter((item) => !item.hideOnMobile)
-          .map((item) => (
-            <div
-              key={item.id}
-              onClick={() => router.push(item.href)}
-              aria-label={item.label}
-              className="flex w-[60px] cursor-pointer flex-col items-center justify-center p-2"
-            >
+          .map((item) => {
+            const isActive = active === item.id;
+            const className = 'flex w-[60px] flex-col items-center justify-center p-2';
+            const glyph = (
               <div
                 className={cn(
                   'flex h-10 w-10 items-center justify-center transition-colors',
-                  active === item.id ? 'text-brand' : 'text-strong hover:text-brand'
+                  isActive ? 'text-brand' : 'text-strong hover:text-brand'
                 )}
               >
-                {item.icon(active === item.id)}
+                {item.icon(isActive)}
               </div>
-            </div>
-          ))}
+            );
+            return item.comingSoon ? (
+              <button
+                key={item.id}
+                type="button"
+                aria-disabled="true"
+                onClick={(event) => event.preventDefault()}
+                aria-label={`${item.label} (coming soon)`}
+                className={cn(className, 'cursor-not-allowed opacity-40')}
+              >
+                {glyph}
+              </button>
+            ) : (
+              <Link
+                key={item.id}
+                href={item.href}
+                aria-label={item.label}
+                aria-current={isActive ? 'page' : undefined}
+                className={className}
+              >
+                {glyph}
+              </Link>
+            );
+          })}
       </nav>
     </>
   );

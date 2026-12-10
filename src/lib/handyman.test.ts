@@ -132,3 +132,52 @@ describe('getApiErrorMessage', () => {
     expect(getApiErrorMessage({ nope: true }, 'Could not submit')).toBe('Could not submit');
   });
 });
+
+describe('handymanService.getProfile (real API shape)', () => {
+  const category = { id: '11111111-1111-4111-8111-111111111111', name: 'Plumbing', slug: 'plumbing' };
+
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem('accessToken', 'test-access');
+  });
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  it('flattens Prisma join rows into categoryIds and categories', async () => {
+    captureFetch({
+      success: true,
+      data: {
+        id: 'hp-1',
+        userId: 'u-1',
+        verificationStatus: 'VERIFIED',
+        hourlyRate: '5000.00',
+        // handyman-profile.repository.ts: categories: { include: { category: true } }
+        categories: [{ handymanProfileId: 'hp-1', categoryId: category.id, category }],
+      },
+    });
+
+    const profile = await handymanService.getProfile();
+
+    expect(profile.categoryIds).toEqual([category.id]);
+    expect(profile.categories).toEqual([category]);
+    expect(profile.hourlyRate).toBe(5000);
+  });
+
+  it('keeps response categoryIds when no join rows are present', async () => {
+    captureFetch({
+      success: true,
+      data: { id: 'hp-1', userId: 'u-1', verificationStatus: 'VERIFIED', categoryIds: [category.id] },
+    });
+    const profile = await handymanService.getProfile();
+    expect(profile.categoryIds).toEqual([category.id]);
+    expect(profile.categories).toEqual([]);
+  });
+
+  it('handles a profile with no categories', async () => {
+    captureFetch({ success: true, data: { id: 'hp-1', userId: 'u-1', verificationStatus: 'UNVERIFIED' } });
+    const profile = await handymanService.getProfile();
+    expect(profile.categoryIds).toEqual([]);
+    expect(profile.categories).toEqual([]);
+  });
+});

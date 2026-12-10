@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import { AdminSidebar } from '@/app/components/dashboard/admin/sidebar';
@@ -18,19 +18,46 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const router = useRouter();
   // Always re-read the account: a role changed in the database must not be
   // overruled by a `users/me` cached before the change.
-  const { data: user, isFetching, isError } = useCurrentUser({ refetchOnMount: 'always' });
-  const isChecking = !user || isFetching;
+  const { data: user, isFetching, isError, error, refetch } = useCurrentUser({ refetchOnMount: 'always' });
+  // Gate on the first fresh read only. Later background refetches (focus,
+  // reconnect, invalidation) must not blank the page the admin is working on.
+  // A failed first read does not count: a cached admin shell must not render then.
+  const status = (error as { statusCode?: number } | null)?.statusCode;
+  const isRejected = isError && (status === 401 || status === 403);
+  const [confirmed, setConfirmed] = useState(false);
+  if (!confirmed && user && !isFetching && !isError) setConfirmed(true);
+  const isChecking = !user || !confirmed || isRejected;
   const isAdmin = user?.role?.toUpperCase() === UserRole.ADMIN;
 
   useEffect(() => {
-    // Without an account to check there is nothing to show; sign in again.
-    if (isError) {
+    // Sign in again when there is no account to check, or the session is
+    // rejected. A transient failure on a refetch keeps the admin where they are.
+    if (isError && (!user || isRejected)) {
       router.replace('/login');
       return;
     }
     if (isChecking || isAdmin) return;
     router.replace(dashboardForRole(user?.role) ?? '/customer');
-  }, [user, isChecking, isAdmin, isError, router]);
+  }, [user, isChecking, isAdmin, isError, isRejected, router]);
+
+  // The first fresh read failed (e.g. 503) while a cached account exists: say
+  // so and offer a retry. Admin content stays hidden until a read succeeds.
+  if (isError && user && !confirmed && !isRejected) {
+    return (
+      <div className="bg-surface flex min-h-screen flex-col items-center justify-center gap-3 p-4 text-center">
+        <p role="alert" className="text-sm">
+          We could not verify your account. Check your connection and try again.
+        </p>
+        <button
+          type="button"
+          onClick={() => refetch()}
+          className="bg-brand rounded-md px-4 py-2 text-sm text-white"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
 
   if (isChecking || !isAdmin) {
     return (

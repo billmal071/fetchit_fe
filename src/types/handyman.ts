@@ -55,6 +55,17 @@ export const VerificationStatus = {
 
 export type VerificationStatus = (typeof VerificationStatus)[keyof typeof VerificationStatus];
 
+/**
+ * Join row as the API returns it in `profile.categories` (Prisma
+ * `HandymanProfileCategory` with the category included). `handymanService`
+ * flattens these before they reach the UI.
+ */
+export interface HandymanProfileCategoryRow {
+  handymanProfileId?: string;
+  categoryId: string;
+  category?: ServiceCategory;
+}
+
 export interface HandymanProfile {
   id: string;
   userId: string;
