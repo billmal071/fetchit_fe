@@ -28,6 +28,7 @@ test.describe('smoke', () => {
       await expect(page.getByText('Email is required')).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
     await expect(page.getByText('Password is required')).toBeVisible();
-    await expect(page).toHaveURL(/\/login$/);
+    // Native-submit recovery may leave ?email=&password= on the URL; check path only.
+    expect(new URL(page.url()).pathname).toBe('/login');
   });
 });
