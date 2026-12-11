@@ -10,7 +10,7 @@
     "type-check": "tsc --noEmit",
     "test": "jest --passWithNoTests",
     "test:watch": "jest --watch --passWithNoTests",
-    "test:ci": "jest --ci --passWithNoTests",
+    "test:ci": "jest --ci --coverage --passWithNoTests",
     "test:e2e": "playwright test"
   },
   "dependencies": {
