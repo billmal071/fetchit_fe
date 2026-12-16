@@ -22,21 +22,28 @@ const BASE = '/admin/handyman-verification';
  */
 function normaliseProfile(profile: AdminHandymanProfile): AdminHandymanProfile {
   if (!profile) return profile;
-  const categories = (profile.categories as unknown as Array<ServiceCategory | { category?: ServiceCategory }> | undefined)
-    ?.map((entry) => ('category' in entry && entry.category ? entry.category : (entry as ServiceCategory)))
+  const categories = (
+    profile.categories as unknown as
+      | Array<ServiceCategory | { category?: ServiceCategory }>
+      | undefined
+  )
+    ?.map((entry) =>
+      'category' in entry && entry.category ? entry.category : (entry as ServiceCategory)
+    )
     .filter((category): category is ServiceCategory => Boolean(category?.id));
   return { ...profile, categories, hourlyRate: toNumber(profile.hourlyRate) };
 }
 
 /** Every endpoint under the `Admin - Handyman Verification` tag. ADMIN only. */
 export const adminService = {
-  /** GET — profiles in DOCUMENTS_SUBMITTED, newest first. */
+  /** GET — profiles in `status` (default DOCUMENTS_SUBMITTED), newest first. */
   async getPendingHandymen(
     params: PendingHandymenParams = {}
   ): Promise<PaginatedResponse<AdminHandymanProfile>> {
     const query: Record<string, string> = {};
     if (params.page) query.page = String(params.page);
     if (params.limit) query.limit = String(params.limit);
+    if (params.status) query.status = params.status;
     const response = await apiClient.get<PaginatedResponse<AdminHandymanProfile>>(BASE, {
       auth: true,
       params: query,
@@ -64,7 +71,10 @@ export const adminService = {
   },
 
   /** PATCH /:id/reject — DOCUMENTS_SUBMITTED → REJECTED; the handyman can resubmit. */
-  async rejectHandyman(profileId: string, payload: RejectHandymanPayload): Promise<AdminHandymanProfile> {
+  async rejectHandyman(
+    profileId: string,
+    payload: RejectHandymanPayload
+  ): Promise<AdminHandymanProfile> {
     const response = await apiClient.patch<ApiSuccessResponse<AdminHandymanProfile>>(
       `${BASE}/${profileId}/reject`,
       payload,
@@ -93,7 +103,9 @@ const SHOPPER_BASE = '/admin/shopper-verification';
 /** Every endpoint under the `Admin - Shopper Verification` tag. ADMIN only. */
 export const adminShopperService = {
   /** GET — applications in `state` (default VERIFICATION_PENDING), oldest first. */
-  async list(params: ShopperApplicationsParams = {}): Promise<PaginatedResponse<AdminShopperApplication>> {
+  async list(
+    params: ShopperApplicationsParams = {}
+  ): Promise<PaginatedResponse<AdminShopperApplication>> {
     const query: Record<string, string> = {};
     if (params.state) query.state = params.state;
     if (params.page) query.page = String(params.page);

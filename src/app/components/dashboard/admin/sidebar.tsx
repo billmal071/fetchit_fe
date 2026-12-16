@@ -1,11 +1,13 @@
 'use client';
 
-import { ShieldCheck, ShoppingBag, SlidersHorizontal, ToggleRight } from 'lucide-react';
 import { HomeIcon } from '@/app/components/dashboard/handymen/nav-icons';
 import { DashboardRail, type RailItem } from '@/app/components/dashboard/shell/dashboard-rail';
+import { permissionForPath } from '@/lib/admin-console';
+import type { AdminPermission } from '@/types/admin-console';
+import { ADMIN_SECTIONS, MORE_ICON as MoreIcon } from './sections';
 
-// Same geometry as the other dashboard rails.
-const ICON = 'h-6 w-6 md:h-7 md:w-7 xl:h-8 xl:w-8 transition-colors';
+// A step smaller than the other rails: this one has twice as many entries.
+const ICON = 'h-6 w-6 xl:h-7 xl:w-7 transition-colors';
 
 const ITEMS: RailItem[] = [
   {
@@ -14,32 +16,32 @@ const ITEMS: RailItem[] = [
     href: '/admin',
     icon: (a) => <HomeIcon className={ICON} active={a} />,
   },
+  ...ADMIN_SECTIONS.map(({ id, label, href, icon: Icon, primary }) => ({
+    id,
+    label,
+    href,
+    icon: () => <Icon className={ICON} strokeWidth={1.5} />,
+    hideOnMobile: !primary,
+  })),
   {
-    id: 'verifications',
-    label: 'Handyman verification',
-    href: '/admin/verifications',
-    icon: () => <ShieldCheck className={ICON} strokeWidth={1.5} />,
-  },
-  {
-    id: 'shoppers',
-    label: 'Shopper applications',
-    href: '/admin/shoppers',
-    icon: () => <ShoppingBag className={ICON} strokeWidth={1.5} />,
-  },
-  {
-    id: 'shopping-config',
-    label: 'Shopping configuration',
-    href: '/admin/shopping-config',
-    icon: () => <SlidersHorizontal className={ICON} strokeWidth={1.5} />,
-  },
-  {
-    id: 'feature-flags',
-    label: 'Feature flags',
-    href: '/admin/feature-flags',
-    icon: () => <ToggleRight className={ICON} strokeWidth={1.5} />,
+    id: 'more',
+    label: 'More',
+    href: '/admin/menu',
+    icon: () => <MoreIcon className={ICON} strokeWidth={1.5} />,
+    hideOnDesktop: true,
   },
 ];
 
-export function AdminSidebar() {
-  return <DashboardRail items={ITEMS} fallbackId="home" />;
+interface AdminSidebarProps {
+  /** Hides the sections this admin's role doesn't include. */
+  can?: (permission: AdminPermission) => boolean;
+}
+
+export function AdminSidebar({ can = () => true }: AdminSidebarProps) {
+  const items = ITEMS.filter((item) => {
+    const permission = permissionForPath(item.href);
+    return !permission || can(permission);
+  });
+  // On a phone, a section without its own button is highlighted as More.
+  return <DashboardRail items={items} fallbackId="more" compact />;
 }

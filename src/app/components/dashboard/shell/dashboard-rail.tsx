@@ -15,6 +15,8 @@ export interface RailItem {
   icon: (active: boolean) => ReactNode;
   /** Keeps the item on the desktop rail but out of the crowded mobile bar. */
   hideOnMobile?: boolean;
+  /** Only in the mobile bar, e.g. a More entry for what doesn't fit there. */
+  hideOnDesktop?: boolean;
   /** Hidden while this feature flag is explicitly off (shown while flags load or fail). */
   flag?: FeatureFlagKey;
 }
@@ -25,6 +27,8 @@ interface DashboardRailProps {
   bottomItems?: RailItem[];
   /** Fallback when no item's href matches the current path. */
   fallbackId: string;
+  /** Tighter spacing, for a rail with many entries. */
+  compact?: boolean;
 }
 
 /**
@@ -38,6 +42,7 @@ export function DashboardRail({
   items: allItems,
   bottomItems: allBottomItems = [],
   fallbackId,
+  compact,
 }: DashboardRailProps) {
   const pathname = usePathname() ?? '';
   const router = useRouter();
@@ -53,6 +58,11 @@ export function DashboardRail({
     all
       .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
       .sort((a, b) => b.href.length - a.href.length)[0]?.id ?? fallbackId;
+
+  // A section the mobile bar leaves out lights up the bar's own entry (More), if it has one.
+  const isHidden = (id: string) => all.some((item) => item.id === id && item.hideOnMobile);
+  const moreItem = all.find((item) => item.hideOnDesktop);
+  const mobileActive = moreItem && isHidden(active) ? moreItem.id : active;
 
   const renderItem = (item: RailItem) => (
     <div
@@ -89,8 +99,15 @@ export function DashboardRail({
           />
         </div>
 
-        <div className="mt-10 flex w-full flex-col gap-8 xl:mt-16 xl:gap-12">
-          {items.map(renderItem)}
+        <div
+          className={cn(
+            'flex w-full flex-col',
+            compact
+              ? 'mt-6 gap-5 [@media(max-height:720px)]:gap-3 [@media(min-height:860px)]:gap-7'
+              : 'mt-10 gap-8 xl:mt-16 xl:gap-12'
+          )}
+        >
+          {items.filter((item) => !item.hideOnDesktop).map(renderItem)}
         </div>
 
         <div className="flex-1" />
@@ -116,10 +133,10 @@ export function DashboardRail({
               <div
                 className={cn(
                   'flex h-10 w-10 items-center justify-center transition-colors',
-                  active === item.id ? 'text-brand' : 'text-strong hover:text-brand'
+                  mobileActive === item.id ? 'text-brand' : 'text-strong hover:text-brand'
                 )}
               >
-                {item.icon(active === item.id)}
+                {item.icon(mobileActive === item.id)}
               </div>
             </div>
           ))}
