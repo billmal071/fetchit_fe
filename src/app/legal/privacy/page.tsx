@@ -24,7 +24,7 @@ export default function PrivacyPage() {
         points={[
           'When you hire a handyman, you can each see the other’s phone number.',
           'Shoppers making offers see your area and market, not your full address.',
-          'Our team sees the documents that handymen and shoppers send for review.',
+          'Our team sees the documents that handymen send for review.',
         ]}
       />
       <LegalSection

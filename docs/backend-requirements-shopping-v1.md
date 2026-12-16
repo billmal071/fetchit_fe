@@ -306,6 +306,14 @@ The frontend shows a plain "not available yet" message for these until the API h
 - **Search:** a `q` parameter on `/service-requests`, `/shopping-requests`, `/shopper/requests`,
   `/handyman/service-requests` and `/handyman/service-requests/browse`. The header search can only
   look through the latest 100 results now.
+- **Handyman earnings:** `GET /handyman/dashboard` sends only `ongoingCount` and `completedCount`.
+  Add `stats.totalEarnings`, the sum of `proposedRate` on the accepted applications of completed jobs.
+  The app shows "—" until then.
+- **Shopper ID documents:** the application form asks for an ID, a selfie and bank details, but
+  `POST /shopper/onboarding` accepts none of them, so an admin approves shoppers without seeing any
+  ID. Add an upload like `POST /handyman/documents/upload`, shown on the admin review page.
+- **Job location:** `POST /service-requests` requires `latitude` and `longitude`, so a customer who
+  doesn't share their location can't post a job. Make them optional, or look them up from the address.
 - **Hide a finished job:** somewhere to save that a handyman hid a completed job. It comes back on
   reload now.
 
