@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 // import { Geist, Geist_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
-import { Toaster } from 'sonner'
 
 
 // const _geist = Geist({ subsets: ["latin"] });
@@ -22,7 +21,6 @@ export default function RootLayout({
       <div className="font-sans antialiased">
         {children}
       </div>
-      <Toaster />
       <Analytics />
     </>
   )

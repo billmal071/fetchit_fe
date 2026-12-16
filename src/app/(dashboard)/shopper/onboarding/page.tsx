@@ -290,7 +290,7 @@ export default function ShopperOnboardingPage() {
           setStatus('Not Submitted');
           setStep(TOTAL_STEPS);
           toast.warning('Saved locally — not yet submitted', {
-            description: 'POST /shopper/onboarding isn’t available on the API yet.',
+            description: 'Please try again later.',
           });
           return;
         }
@@ -414,7 +414,7 @@ export default function ShopperOnboardingPage() {
                 setTimeout(() => {
                   setIsVerifyingBank(false);
                   toast.info('Bank verification isn’t available yet', {
-                    description: 'No account-resolution endpoint exists on the API.',
+                    description: 'You can carry on without it.',
                   });
                 }, 600);
               }}

@@ -6,14 +6,13 @@ import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { HomeIcon, HandymanIcon, ChatBubblesIcon, WalletIcon, SettingsGearIcon } from './nav-icons';
 
-type NavItem = 'home' | 'services' | 'chat' | 'wallet' | 'calendar' | 'settings';
+type NavItem = 'home' | 'services' | 'chat' | 'wallet' | 'settings';
 
 const NAV_ROUTES: Record<NavItem, string> = {
   home: '/handymen',
   services: '/handymen/services',
   chat: '/handymen/chat',
   wallet: '/handymen/wallet',
-  calendar: '/handymen/calendar',
   settings: '/handymen/settings',
 };
 
@@ -21,7 +20,6 @@ function getActiveItem(pathname: string): NavItem {
   if (pathname.startsWith('/handymen/chat')) return 'chat';
   if (pathname.startsWith('/handymen/services')) return 'services';
   if (pathname.startsWith('/handymen/wallet')) return 'wallet';
-  if (pathname.startsWith('/handymen/calendar')) return 'calendar';
   if (pathname.startsWith('/handymen/settings')) return 'settings';
   return 'home';
 }

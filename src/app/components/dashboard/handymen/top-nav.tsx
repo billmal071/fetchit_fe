@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Pencil, User, LogOut } from 'lucide-react';
 import { authService } from '@/lib/auth';
@@ -19,6 +20,10 @@ interface TopNavProps {
   /** Where the profile menu item navigates. */
   profileHref?: string;
   searchPlaceholder?: string;
+  /** The list page the search opens, as `?q=`. */
+  searchHref?: string;
+  /** The pencil button. */
+  quickAction?: { href: string; label: string };
   /** Rendered between the search field and the icon cluster. */
   children?: React.ReactNode;
 }
@@ -30,7 +35,9 @@ interface TopNavProps {
  */
 export function TopNav({
   profileHref = '/handymen/profile',
-  searchPlaceholder = 'Search personal shoppers to run errands...',
+  searchPlaceholder = 'Search job requests...',
+  searchHref = '/handymen/services',
+  quickAction = { href: '/handymen/profile', label: 'Edit profile' },
   children,
 }: TopNavProps = {}) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -49,6 +56,12 @@ export function TopNav({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const term = String(new FormData(event.currentTarget).get('q') ?? '').trim();
+    router.push(term ? `${searchHref}?q=${encodeURIComponent(term)}` : searchHref);
+  };
 
   const handleLogout = async () => {
     // Best effort, and before the token is cleared so the DELETE is authorised.
@@ -78,13 +91,15 @@ export function TopNav({
 
       {/* Desktop Search Bar */}
       <div className="hidden min-w-0 flex-1 max-w-xl md:flex">
-        <div className="relative w-full">
+        <form role="search" onSubmit={handleSearch} className="relative w-full">
           <input
-            type="text"
+            type="search"
+            name="q"
+            aria-label={searchPlaceholder}
             className="bg-surface-muted border-hairline text-strong placeholder:text-subtle focus:ring-brand h-11 w-full rounded-full border pr-4 pl-5 text-sm focus:ring-2 focus:outline-none md:h-12"
             placeholder={searchPlaceholder}
           />
-        </div>
+        </form>
       </div>
 
       {children}
@@ -93,13 +108,20 @@ export function TopNav({
       <div className="ml-auto flex items-center gap-4">
         <ThemeToggle variant="bordered" />
         <NotificationBell />
-        <button className="text-body border-hairline hover:bg-surface-subtle flex h-10 w-10 items-center justify-center rounded-full border transition-colors md:h-11 md:w-11">
-          <Pencil className="h-5 w-5" />
-        </button>
+        <Link
+          href={quickAction.href}
+          aria-label={quickAction.label}
+          title={quickAction.label}
+          className="text-body border-hairline hover:bg-surface-subtle flex h-10 w-10 items-center justify-center rounded-full border transition-colors md:h-11 md:w-11">
+          <Pencil className="h-5 w-5" aria-hidden />
+        </Link>
 
         {/* Profile Dropdown */}
         <div className="relative" ref={dropdownRef}>
-          <div
+          <button
+            type="button"
+            aria-label="Account menu"
+            aria-expanded={isDropdownOpen}
             className="bg-brand/15 hover:border-brand flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-transparent transition-colors md:h-11 md:w-11"
             onClick={() => setIsDropdownOpen(!isDropdownOpen)}
           >
@@ -112,7 +134,7 @@ export function TopNav({
                 <User className="h-5 w-5" aria-hidden />
               </AvatarFallback>
             </Avatar>
-          </div>
+          </button>
 
           {isDropdownOpen && (
             <div className="bg-surface-raised border-hairline absolute right-0 z-50 mt-2 w-48 rounded-xl border py-2 shadow-lg">

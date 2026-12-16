@@ -238,11 +238,11 @@ export default function SignUpPage() {
       <div className="border-b border-hairline"></div>
       <p className="text-muted-foreground text-xs">
         By clicking Signup, you agree to our{' '}
-        <Link href="#" className="text-strong hover:underline">
+        <Link href="/legal/terms" className="text-strong hover:underline">
           Terms of Service
         </Link>{' '}
         and{' '}
-        <Link href="#" className="text-strong hover:underline">
+        <Link href="/legal/privacy" className="text-strong hover:underline">
           Privacy Policy
         </Link>
       </p>

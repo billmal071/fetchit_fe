@@ -1,4 +1,5 @@
 "use client"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import HeroCircles from "./hero_circles"
 
@@ -27,14 +28,15 @@ export default function Hero() {
           {/* The buttons only got a size at lg, leaving 11px labels on a 36px box
               across the whole tablet range — hence the sm/md steps. */}
           <div className="flex gap-4 flex-wrap w-full justify-center lg:justify-start">
-            <Button className="bg-brand hover:bg-brand/20 text-white px-6 sm:px-8 font-normal h-11 sm:h-12 sm:w-[170px] text-sm sm:text-base">
-              Get Started
+            <Button asChild className="bg-brand hover:bg-brand-hover text-white px-6 sm:px-8 font-normal h-11 sm:h-12 sm:w-[170px] text-sm sm:text-base">
+              <Link href="/register">Get Started</Link>
             </Button>
             <Button
+              asChild
               variant="outline"
               className="border-brand text-brand hover:bg-brand/10 px-6 sm:px-8 bg-transparent h-11 sm:h-12 sm:w-[170px] text-sm sm:text-base font-normal"
             >
-              Learn More
+              <Link href="#about">Learn More</Link>
             </Button>
           </div>
         </div>

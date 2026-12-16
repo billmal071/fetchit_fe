@@ -7,10 +7,9 @@ import { ThemeToggle } from './shared/theme-toggle';
 import { Logo } from './shared/logo';
 
 const NAV_LINKS = [
-  { href: '#about', label: 'About' },
-  { href: '#how-it-works', label: 'How it works' },
-  { href: '#testimonials', label: 'Testimonials' },
-  { href: '#faqs', label: 'FAQs' },
+  { href: '/landing#about', label: 'About' },
+  { href: '/landing#how-it-works', label: 'How it works' },
+  { href: '/landing#faqs', label: 'FAQs' },
 ];
 
 /**
@@ -29,7 +28,7 @@ export default function Navbar() {
       <div className="hidden px-6 pt-5 lg:block xl:px-12 2xl:px-[102px] 2xl:pt-8">
         <div className="bg-brand-tint/95 border-hairline mx-auto max-w-screen-2xl rounded-full border px-6 py-3 backdrop-blur xl:px-10 xl:py-4">
           <nav className="flex items-center justify-between gap-6">
-            <Link href="/" className="text-strong flex shrink-0 items-center gap-2">
+            <Link href="/landing" className="text-strong flex shrink-0 items-center gap-2">
               <Logo className="h-9 w-9 xl:h-10 xl:w-10" />
               <span className="text-lg font-medium xl:text-xl">Fetchit</span>
             </Link>
@@ -65,7 +64,7 @@ export default function Navbar() {
       {/* ================= MOBILE + TABLET (below lg) ================= */}
       <div className="bg-brand-tint border-hairline border-b lg:hidden">
         <nav className="mx-auto flex h-16 max-w-screen-2xl items-center justify-between px-4 sm:h-20 sm:px-8">
-          <Link href="/" className="text-strong flex items-center gap-2">
+          <Link href="/landing" className="text-strong flex items-center gap-2">
             <Logo className="h-7 w-7 sm:h-9 sm:w-9" />
             <span className="text-lg font-semibold sm:text-2xl">Fetchit</span>
           </Link>

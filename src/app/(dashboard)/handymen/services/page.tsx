@@ -1,13 +1,15 @@
 'use client';
 
 import { Suspense, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { parseAsStringLiteral, useQueryState } from 'nuqs';
 import { toast } from 'sonner';
+import { ApplyDialog } from '@/app/components/dashboard/handymen/apply-dialog';
 import { RequestCard } from '@/app/components/dashboard/handymen/request-card';
 import { RequestTabs } from '@/app/components/dashboard/handymen/request-tab';
 import { RequestDetailModal } from '@/app/components/dashboard/handymen/request-modal.detail';
 import { EmptyState } from '@/app/components/dashboard/handymen/empty-state';
+import { SearchNotice } from '@/app/components/dashboard/shell/search-notice';
 import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
 import {
   useApplyToRequest,
@@ -32,8 +34,9 @@ import {
   toUiRequests,
   wasAcceptanceNoticeSeen,
 } from '@/lib/handyman-adapters';
+import { matchesSearch, SEARCH_LIMIT } from '@/lib/search';
 import type { Request } from '@/types/dashboard';
-import type { ServiceRequest } from '@/types/handyman';
+import type { ApplyPayload, ServiceRequest } from '@/types/handyman';
 import { useCurrentUser } from '@/hooks/use-user';
 
 const TABS = ['new', 'ongoing', 'completed'] as const;
@@ -43,14 +46,17 @@ const PAGE_SIZE = 20;
 const NEEDS_START = new Set(['ASSIGNED', 'ACCEPTED']);
 
 function JobsPageContent() {
-  const router = useRouter();
+  const term = useSearchParams().get('q')?.trim() ?? '';
+  const limit = term ? SEARCH_LIMIT : PAGE_SIZE;
 
   const [tab, setTab] = useQueryState(
     'tab',
     parseAsStringLiteral(TABS).withDefault('new')
   );
   const [selectedRequest, setSelectedRequest] = useState<Request | null>(null);
-  /** Decline / delete have no API counterpart; they hide the row locally. */
+  /** The job whose apply dialog is open. */
+  const [applyingTo, setApplyingTo] = useState<Request | null>(null);
+  /** Decline / hide have no API counterpart; they hide the row locally. */
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
 
   const { data: profile } = useHandymanProfile();
@@ -58,15 +64,15 @@ function JobsPageContent() {
   const isVerified = toBannerStatus(profile?.verificationStatus) === 'verified';
 
   const browseQuery = useBrowseRequests(
-    { limit: PAGE_SIZE },
+    { limit },
     { enabled: tab === 'new' && isVerified }
   );
   const ongoingQuery = useAssignedRequests(
-    { filter: 'ongoing', limit: PAGE_SIZE },
+    { filter: 'ongoing', limit },
     { enabled: tab === 'ongoing' }
   );
   const completedQuery = useAssignedRequests(
-    { filter: 'completed', limit: PAGE_SIZE },
+    { filter: 'completed', limit },
     { enabled: tab === 'completed' }
   );
   // Powers the design's "Cancel Request" pill: a job you've already applied to.
@@ -146,21 +152,34 @@ function JobsPageContent() {
       );
 
       return [...declinedRequests.map(toUiRequest), ...toUiRequests(availableRequests)].filter(
-        (request) => !dismissed.has(request.id)
+        (request) =>
+          !dismissed.has(request.id) &&
+          matchesSearch(
+            term,
+            request.user.name,
+            request.user.role,
+            request.user.location,
+            request.jobDescription
+          )
       );
     },
-    [activeQuery.data?.data, applications, user?.lastLoginAt, dismissed, tab]
+    [activeQuery.data?.data, applications, user?.lastLoginAt, dismissed, tab, term]
   );
 
-  const handleAccept = (request: Request) => {
+  const openApply = (request: Request) => {
+    setSelectedRequest(null);
+    setApplyingTo(request);
+  };
+
+  const handleApply = (request: Request, data: ApplyPayload) => {
     applyMutation.mutate(
-      { id: request.id },
+      { id: request.id, data },
       {
         onSuccess: () => {
           toast.success('Application sent', {
-            description: `${request.user.name} will be notified. You’ll start once they accept.`,
+            description: `You’ll see the job in Ongoing once ${request.user.name} accepts.`,
           });
-          setSelectedRequest(null);
+          setApplyingTo(null);
         },
         onError: (error) => toast.error(error.message || 'Could not apply to this request'),
       }
@@ -186,7 +205,9 @@ function JobsPageContent() {
 
   const handleCancelJob = (request: Request) => {
     cancelJobMutation.mutate(request.id, {
-      onSuccess: () => toast.success('Job cancelled', { description: `${request.user.name} has been told.` }),
+      onSuccess: () => toast.success('Job cancelled', {
+        description: `Let ${request.user.name} know if you haven’t already.`,
+      }),
       onError: (error) => toast.error(error.message || 'Could not cancel this job'),
     });
   };
@@ -206,11 +227,13 @@ function JobsPageContent() {
 
   const emptyMessage = !isVerified
     ? 'Complete your profile to start getting discovered by customers.'
-    : tab === 'new'
-      ? 'No new requests yet'
-      : tab === 'ongoing'
-        ? 'No ongoing jobs'
-        : 'No completed jobs';
+    : term
+      ? 'No jobs match your search.'
+      : tab === 'new'
+        ? 'No new requests yet'
+        : tab === 'ongoing'
+          ? 'No ongoing jobs'
+          : 'No completed jobs';
   const selectedApplication =
     selectedRequest && applicationsByRequestId.get(selectedRequest.id);
   const selectedApplicationStatus = applicationBadgeFor(
@@ -226,6 +249,7 @@ function JobsPageContent() {
         </div>
 
         <div className="flex flex-col gap-4 p-4 sm:gap-5 sm:p-5">
+          <SearchNotice term={term} />
           {activeQuery.isLoading || (tab === 'new' && applicationsQuery.isLoading) ? (
             Array.from({ length: 3 }).map((_, index) => (
               <div
@@ -271,7 +295,7 @@ function JobsPageContent() {
                   applicationStatus={applicationStatus}
                   isBusy={isBusy}
                   onViewDetails={() => setSelectedRequest(request)}
-                  onAccept={() => handleAccept(request)}
+                  onAccept={() => openApply(request)}
                   onDecline={() => hide(request, 'Request hidden')}
                   onStart={needsStart ? () => handleStart(request) : undefined}
                   // The API only lets a handyman back out before work starts.
@@ -282,8 +306,8 @@ function JobsPageContent() {
                   }
                   awaitingConfirmation={rawStatus === 'AWAITING_CONFIRMATION'}
                   onComplete={() => handleComplete(request)}
-                  onChat={() => router.push('/handymen/chat')}
-                  onDelete={() => hide(request, 'Removed from your list')}
+                  customerPhone={raw?.customer?.phone}
+                  onHide={() => hide(request, 'Hidden until you reload')}
                   onCancel={
                     pendingApplicationId ? () => handleWithdraw(pendingApplicationId) : undefined
                   }
@@ -294,13 +318,21 @@ function JobsPageContent() {
         </div>
       </SurfaceCard>
 
-      {selectedRequest && selectedApplicationStatus !== 'ACCEPTED' && (
+      <ApplyDialog
+        request={applyingTo}
+        isPending={applyMutation.isPending}
+        onClose={() => setApplyingTo(null)}
+        onSubmit={handleApply}
+      />
+
+      {selectedRequest && (tab !== 'new' || selectedApplicationStatus !== 'ACCEPTED') && (
         <RequestDetailModal
           request={selectedRequest}
           onBack={() => setSelectedRequest(null)}
-          onAccept={() => handleAccept(selectedRequest)}
+          onAccept={() => openApply(selectedRequest)}
           onDecline={() => hide(selectedRequest, 'Request hidden')}
-          applicationStatus={selectedApplicationStatus}
+          applicationStatus={tab === 'new' ? selectedApplicationStatus : undefined}
+          readOnly={tab !== 'new'}
         />
       )}
     </div>

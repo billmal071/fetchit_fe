@@ -65,7 +65,7 @@ export function ShopperOrderCard({ order }: ShopperOrderCardProps) {
             </div>
 
             {blocked && (
-              <p className="font-ui mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-accent-yellow-foreground">
+              <p className="font-ui mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-body">
                 <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden />
                 {order.pendingApprovals} awaiting customer approval
               </p>

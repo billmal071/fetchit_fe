@@ -170,8 +170,7 @@ export default function OrderDetailPage() {
 
           <SurfaceCard title="Activity">
             <p className="font-ui text-xs text-body">
-              Structured audit events, not chat. Every financial and state change is
-              recorded here by the backend.
+              Every change to this order is recorded here.
             </p>
             <QueryState
               isLoading={eventsQuery.isLoading}

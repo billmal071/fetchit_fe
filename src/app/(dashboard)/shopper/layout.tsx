@@ -11,23 +11,11 @@ import { TopNav } from '@/app/components/dashboard/handymen/top-nav';
  */
 export default function ShopperLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const isMessagesPage = pathname?.startsWith('/shopper/messages');
   const isOnboarding = pathname?.startsWith('/shopper/onboarding');
 
   // Onboarding is a standalone application flow with its own header, like the
   // handyman form — no rail or top nav until the shopper is inside the app.
   if (isOnboarding) return <>{children}</>;
-
-  // Messaging keeps a fixed shell: the thread list and message pane scroll
-  // independently, which needs a viewport-height container.
-  if (isMessagesPage) {
-    return (
-      <div className="flex h-screen overflow-hidden bg-surface">
-        <ShopperSidebar />
-        <div className="min-w-0 flex-1 overflow-hidden">{children}</div>
-      </div>
-    );
-  }
 
   return (
     <div className="flex min-h-screen bg-brand-tint md:bg-surface-subtle">
@@ -36,6 +24,8 @@ export default function ShopperLayout({ children }: { children: React.ReactNode 
         <TopNav
           profileHref="/shopper/profile"
           searchPlaceholder="Search shopping requests..."
+          searchHref="/shopper/requests"
+          quickAction={{ href: '/shopper/offers', label: 'My offers' }}
         />
         <main className="flex-1 pb-24 md:pb-8">
           {/* One container for every shopper page, matching the handyman route. */}

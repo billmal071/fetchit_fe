@@ -1,26 +1,21 @@
 'use client';
 
 import type React from 'react';
-import { Check } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
+import Link from 'next/link';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Image from 'next/image';
+import { SITE_LINKS } from '@/lib/site';
 import { Logo } from '../shared/logo';
 
 gsap.registerPlugin(ScrollTrigger);
 
 export default function Footer() {
-  const [email, setEmail] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSubscribed, setIsSubscribed] = useState(false);
   const footerRef = useRef<HTMLElement>(null);
   const brandRef = useRef<HTMLDivElement>(null);
-  const newsletterRef = useRef<HTMLDivElement>(null);
+  const linksRef = useRef<HTMLDivElement>(null);
   const socialsRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const successRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const ctx = gsap.context(() => {
@@ -41,9 +36,9 @@ export default function Footer() {
         }
       );
 
-      // Newsletter fades in
+      // Links fade in
       gsap.fromTo(
-        newsletterRef.current,
+        linksRef.current,
         { opacity: 0, y: 20 },
         {
           opacity: 1,
@@ -94,55 +89,6 @@ export default function Footer() {
     });
   };
 
-  const handleButtonHover = (isEnter: boolean) => {
-    if (!buttonRef.current || isSubscribed) return;
-    gsap.to(buttonRef.current, {
-      scale: isEnter ? 1.05 : 1,
-      duration: 0.2,
-      ease: 'power2.out',
-    });
-  };
-
-  const handleSubscribe = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (isSubscribed) return;
-
-    setIsSubmitting(true);
-    if (buttonRef.current) {
-      gsap.to(buttonRef.current, {
-        scale: 0.95,
-        duration: 0.1,
-        yoyo: true,
-        repeat: 1,
-      });
-    }
-
-    setTimeout(() => {
-      setEmail('');
-      setIsSubmitting(false);
-      setIsSubscribed(true);
-
-      // Success animation
-      if (successRef.current) {
-        gsap.fromTo(
-          successRef.current,
-          { scale: 0, opacity: 0 },
-          {
-            scale: 1,
-            opacity: 1,
-            duration: 0.5,
-            ease: 'back.out(1.7)',
-          }
-        );
-      }
-
-      // Reset after 3 seconds
-      setTimeout(() => {
-        setIsSubscribed(false);
-      }, 3000);
-    }, 600);
-  };
-
   return (
     <footer ref={footerRef} className="w-full bg-accent-yellow py-8 text-accent-yellow-foreground md:py-12 lg:py-16">
       {/* Three tiers. It used to jump straight from a cramped phone layout to the
@@ -167,43 +113,26 @@ export default function Footer() {
         </div>
 
         <div
-          ref={newsletterRef}
+          ref={linksRef}
           className="flex w-full flex-col gap-3 opacity-0 lg:w-[420px] lg:gap-5"
         >
           <h3 className="text-accent-yellow-foreground text-base font-medium md:text-lg">
-            Join Our Newsletter
+            New to Fetchit?
           </h3>
-          <form onSubmit={handleSubscribe} className="relative flex gap-2 sm:gap-3">
-            <input
-              type="email"
-              placeholder="Enter your mail"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              disabled={isSubscribed}
-              className="text-accent-yellow-foreground bg-accent-yellow-soft/80 h-12 min-w-0 flex-1 rounded-full border-2 border-black/25 px-4 py-2 text-sm placeholder-black/45 focus:ring-2 focus:ring-black focus:ring-offset-2 focus:ring-offset-yellow-400 focus:outline-none disabled:opacity-50 md:h-12 md:text-base lg:w-[260px] lg:flex-none"
-            />
-            {isSubscribed ? (
-              <div
-                ref={successRef}
-                className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-green-600 px-5 text-white md:h-12 lg:w-[130px]"
-              >
-                <Check className="h-5 w-5 lg:h-6 lg:w-6" />
-                <span className="text-sm md:text-base">Done!</span>
-              </div>
-            ) : (
-              <Button
-                ref={buttonRef}
-                type="submit"
-                disabled={isSubmitting}
-                onMouseEnter={() => handleButtonHover(true)}
-                onMouseLeave={() => handleButtonHover(false)}
-                className="h-12 shrink-0 cursor-pointer !rounded-full !bg-black px-5 text-sm font-normal text-white transition-colors hover:!bg-gray-800 md:h-12 md:text-base lg:w-[130px]"
-              >
-                {isSubmitting ? 'Sending...' : 'Subscribe'}
-              </Button>
-            )}
-          </form>
+          <Link
+            href="/register"
+            className="flex h-12 w-fit items-center justify-center rounded-full bg-black px-6 text-sm text-white transition-colors hover:bg-gray-800 md:text-base"
+          >
+            Create an account
+          </Link>
+          <nav
+            aria-label="Footer"
+            className="text-accent-yellow-foreground flex flex-wrap gap-x-5 gap-y-2 text-sm underline underline-offset-4"
+          >
+            <Link href={SITE_LINKS.terms}>Terms</Link>
+            <Link href={SITE_LINKS.privacy}>Privacy</Link>
+            <Link href={SITE_LINKS.help}>Help</Link>
+          </nav>
         </div>
 
         {/* A row on phones, back to the design's vertical stack from md. */}
