@@ -17,7 +17,7 @@ export default function Benefits() {
     {
       title: 'Verified & Trusted Providers',
       description:
-        'All personal shoppers and handymen are vetted to ensure professionalism and safety.',
+        'Our team reviews every personal shopper and handyman before they can take work.',
       icon: (
         <Image
           src="/Frame1.svg"

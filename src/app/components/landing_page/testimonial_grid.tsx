@@ -17,6 +17,7 @@ export function TestimonialsGrid() {
   const gridRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!gridRef.current) return;
     const ctx = gsap.context(() => {
       const cards = gsap.utils.toArray('.testimonial-card');
 
@@ -40,6 +41,8 @@ export function TestimonialsGrid() {
 
     return () => ctx.revert();
   }, []);
+
+  if (testimonials.length === 0) return null;
 
   const gridAreas = generateGridAreas(defaultRowSpans);
 
