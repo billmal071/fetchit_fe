@@ -15,12 +15,16 @@ import type { RailItem } from './shell/dashboard-rail';
 
 const APP_DIR = join(process.cwd(), 'src', 'app');
 
-/** All page routes under src/app as segment arrays (route groups stripped). */
+/**
+ * All public page routes under src/app as segment arrays. Route groups `(x)` and
+ * parallel slots `@x` add no URL segment; private folders `_x` are not routed at all.
+ */
 function collectPages(dir = APP_DIR, segments: string[] = [], out: string[][] = []): string[][] {
   for (const name of readdirSync(dir)) {
     const full = join(dir, name);
     if (statSync(full).isDirectory()) {
-      const segment = /^\(.*\)$/.test(name) ? [] : [name];
+      if (name.startsWith('_')) continue;
+      const segment = /^\(.*\)$/.test(name) || name.startsWith('@') ? [] : [name];
       collectPages(full, [...segments, ...segment], out);
     } else if (/^page\.(tsx|ts|jsx|js)$/.test(name)) {
       out.push(segments);
@@ -31,13 +35,19 @@ function collectPages(dir = APP_DIR, segments: string[] = [], out: string[][] = 
 
 const PAGES = collectPages();
 
+function matches(page: string[], parts: string[]): boolean {
+  const [seg, ...rest] = page;
+  if (seg === undefined) return parts.length === 0;
+  if (/^\[\[\.\.\..+\]\]$/.test(seg)) return true; // optional catch-all: zero or more
+  if (/^\[\.\.\..+\]$/.test(seg)) return parts.length >= 1; // catch-all: one or more
+  if (parts.length === 0) return false;
+  if (/^\[.+\]$/.test(seg) || seg === parts[0]) return matches(rest, parts.slice(1));
+  return false;
+}
+
 function routeExists(href: string): boolean {
   const parts = href.split('/').filter(Boolean);
-  return PAGES.some(
-    (page) =>
-      page.length === parts.length &&
-      page.every((seg, i) => (/^\[.+\]$/.test(seg) ? true : seg === parts[i]))
-  );
+  return PAGES.some((page) => matches(page, parts));
 }
 
 /** Calls the sidebar component and reads the items it hands to DashboardRail. */
@@ -54,6 +64,11 @@ describe('sidebar routes', () => {
     expect(existsSync(APP_DIR)).toBe(true);
     expect(routeExists('/handymen/services')).toBe(true);
     expect(routeExists('/handymen/definitely-missing')).toBe(false);
+    expect(routeExists('/handymen/services/extra')).toBe(false);
+    expect(matches(['help', '[...slug]'], ['help'])).toBe(false);
+    expect(matches(['help', '[...slug]'], ['help', 'a', 'b'])).toBe(true);
+    expect(matches(['help', '[[...slug]]'], ['help'])).toBe(true);
+    expect(matches(['help', '[slug]'], ['help', 'a', 'b'])).toBe(false);
   });
 
   it.each([

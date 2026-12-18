@@ -1,7 +1,13 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { adminService, adminShopperService } from '@/lib/admin';
 import { adminShoppingConfigService } from '@/lib/admin-shopping-config';
@@ -30,11 +36,52 @@ export const adminKeys = {
   review: (profileId: string) => [...adminKeys.all, 'handyman-review', profileId] as const,
 };
 
-export function usePendingHandymen(params: PendingHandymenParams = {}) {
-  return useQuery<PaginatedResponse<AdminHandymanProfile>, ApiError>({
-    queryKey: adminKeys.pendingList(params),
-    queryFn: () => adminService.getPendingHandymen(params),
+// Lives outside adminKeys.all so purging the admin cache does not erase it.
+const ADMIN_DENIED_KEY = ['access', 'admin-denied'] as const;
+
+/** A denial is final: do not spend retries (and keep stale data on screen) before showing it. */
+export function retryUnlessDenied(count: number, error: unknown): boolean {
+  return !isAccessDenied(error) && count < 3;
+}
+
+/**
+ * When the admin API last refused this session (0 = never). Every admin read
+ * loaded before it is masked, so a denial seen by one consumer hides contact
+ * details and signed links held by the others too.
+ */
+function useAdminDeniedAt(): number {
+  const { data } = useQuery<number>({
+    queryKey: ADMIN_DENIED_KEY,
+    queryFn: () => 0,
+    enabled: false,
+    initialData: 0,
+    staleTime: Infinity,
+    gcTime: Infinity,
   });
+  return data;
+}
+
+/** Wrap every admin read: on denial purge the admin cache and never show data loaded before it. */
+function useAdminGuard<T extends UseQueryResult<unknown, ApiError>>(query: T): T {
+  const queryClient = useQueryClient();
+  const deniedAt = useAdminDeniedAt();
+  const denied = isAccessDenied(query.error);
+  useEffect(() => {
+    if (!denied) return;
+    queryClient.setQueryData(ADMIN_DENIED_KEY, Date.now());
+    purgeAfterDenial(queryClient);
+  }, [denied, queryClient]);
+  const masked = denied || (deniedAt > 0 && query.dataUpdatedAt <= deniedAt);
+  return masked ? { ...query, data: undefined } : query;
+}
+
+export function usePendingHandymen(params: PendingHandymenParams = {}) {
+  return useAdminGuard(
+    useQuery<PaginatedResponse<AdminHandymanProfile>, ApiError>({
+      queryKey: adminKeys.pendingList(params),
+      queryFn: () => adminService.getPendingHandymen(params),
+    })
+  );
 }
 
 /** An explicit denial (expired session or lost admin role), not a transient failure. */
@@ -48,6 +95,15 @@ export function purgeAdminCache(queryClient: QueryClient) {
   queryClient.removeQueries({ queryKey: adminKeys.all });
 }
 
+/** Like purgeAdminCache, but a refused query keeps its error (its page explains it) and loses its data. */
+function purgeAfterDenial(queryClient: QueryClient) {
+  const cache = queryClient.getQueryCache();
+  for (const query of cache.findAll({ queryKey: adminKeys.all })) {
+    if (isAccessDenied(query.state.error)) query.setState({ data: undefined });
+    else cache.remove(query);
+  }
+}
+
 /**
  * Document `fileUrl`s are signed links that expire 5 minutes after the API
  * issues them, so refetch before that — otherwise an admin who reads a
@@ -56,21 +112,16 @@ export function purgeAdminCache(queryClient: QueryClient) {
 const SIGNED_URL_REFRESH_MS = 4 * 60 * 1000;
 
 export function useHandymanForReview(profileId: string) {
-  const queryClient = useQueryClient();
-  const query = useQuery<AdminHandymanProfile, ApiError>({
-    queryKey: adminKeys.review(profileId),
-    queryFn: () => adminService.getHandymanForReview(profileId),
-    enabled: Boolean(profileId),
-    staleTime: 0,
-    refetchInterval: SIGNED_URL_REFRESH_MS,
-    refetchOnWindowFocus: true,
-  });
-  const denied = isAccessDenied(query.error);
-  useEffect(() => {
-    if (denied) purgeAdminCache(queryClient);
-  }, [denied, queryClient]);
-  // After a denial never keep showing what was loaded before it.
-  return denied ? { ...query, data: undefined } : query;
+  return useAdminGuard(
+    useQuery<AdminHandymanProfile, ApiError>({
+      queryKey: adminKeys.review(profileId),
+      queryFn: () => adminService.getHandymanForReview(profileId),
+      enabled: Boolean(profileId),
+      staleTime: 0,
+      refetchInterval: SIGNED_URL_REFRESH_MS,
+      refetchOnWindowFocus: true,
+    })
+  );
 }
 
 /** Approve and reject both take the profile out of the pending queue. */
@@ -112,19 +163,23 @@ export function useReviewDocument(profileId: string) {
 }
 
 export function useShopperApplications(params: ShopperApplicationsParams = {}) {
-  return useQuery<PaginatedResponse<AdminShopperApplication>, ApiError>({
-    queryKey: adminKeys.shopperList(params),
-    queryFn: () => adminShopperService.list(params),
-    placeholderData: (previous) => previous,
-  });
+  return useAdminGuard(
+    useQuery<PaginatedResponse<AdminShopperApplication>, ApiError>({
+      queryKey: adminKeys.shopperList(params),
+      queryFn: () => adminShopperService.list(params),
+      placeholderData: (previous) => previous,
+    })
+  );
 }
 
 export function useShopperApplication(id: string) {
-  return useQuery<AdminShopperApplication, ApiError>({
-    queryKey: adminKeys.shopperReview(id),
-    queryFn: () => adminShopperService.get(id),
-    enabled: Boolean(id),
-  });
+  return useAdminGuard(
+    useQuery<AdminShopperApplication, ApiError>({
+      queryKey: adminKeys.shopperReview(id),
+      queryFn: () => adminShopperService.get(id),
+      enabled: Boolean(id),
+    })
+  );
 }
 
 /** A decision moves the application out of its current state, so every list is stale. */
@@ -153,12 +208,14 @@ export function useRejectShopper(id: string) {
 }
 
 export function useShoppingConfig() {
-  return useQuery<ShoppingConfig, ApiError>({
-    queryKey: adminKeys.shoppingConfig(),
-    queryFn: () => adminShoppingConfigService.get(),
-    // An HTTP error (403, 5xx) won't fix itself on retry and the page has its own Try again; only a network failure is retried.
-    retry: (count, error) => !error?.statusCode && count < 2,
-  });
+  return useAdminGuard(
+    useQuery<ShoppingConfig, ApiError>({
+      queryKey: adminKeys.shoppingConfig(),
+      queryFn: () => adminShoppingConfigService.get(),
+      // An HTTP error (403, 5xx) won't fix itself on retry and the page has its own Try again; only a network failure is retried.
+      retry: (count, error) => !error?.statusCode && count < 2,
+    })
+  );
 }
 
 /**

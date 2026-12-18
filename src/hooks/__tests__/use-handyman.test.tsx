@@ -169,6 +169,7 @@ describe('useUpdateProfile', () => {
     });
     expect(client.getQueryData(['handyman', 'profile'])).toMatchObject({
       bio: 'new', user: { id: 'u' }, documents: [{ id: 'd' }], categoryIds: ['c1'],
+      categories: [{ id: 'c1' }],
     });
   });
 });
@@ -255,7 +256,10 @@ describe('profile saves and category / session safety', () => {
     await act(async () => {
       await result.current.mutateAsync({ bio: 'x' });
     });
-    expect(client.getQueryData(['handyman', 'profile'])).toMatchObject({ categoryIds: ['c1'] });
+    expect(client.getQueryData(['handyman', 'profile'])).toMatchObject({
+      categoryIds: ['c1'],
+      categories: [{ id: 'c1' }],
+    });
   });
 
   it.each([
@@ -265,20 +269,21 @@ describe('profile saves and category / session safety', () => {
     const { client, wrapper } = setup();
     client.setQueryData(['user', 'me'], { id: 'u1' });
     let resolve!: (p: unknown) => void;
+    (service[method] as jest.Mock).mockClear();
     (service[method] as jest.Mock).mockReturnValue(new Promise((r) => (resolve = r)));
     const { result } = renderHook(() => hook(), { wrapper });
     let pending!: Promise<unknown>;
     act(() => {
       pending = result.current.mutateAsync({ bio: 'b' } as never);
     });
-    await waitFor(() => expect(result.current.isPending).toBe(true));
+    await waitFor(() => expect(service[method]).toHaveBeenCalledTimes(1));
     // Logout, then another account signs in and loads its own profile.
     client.clear();
     client.setQueryData(['user', 'me'], { id: 'u2' });
     client.setQueryData(['handyman', 'profile'], { id: 'hp2', bio: 'other', categoryIds: ['z'] });
     await act(async () => {
       resolve({ id: 'hp1', bio: 'mine', verificationStatus: 'PROFILE_COMPLETE', categoryIds: ['c1'] });
-      await pending.catch(() => undefined);
+      await pending;
     });
     expect(client.getQueryData(['handyman', 'profile'])).toEqual({
       id: 'hp2', bio: 'other', categoryIds: ['z'],

@@ -95,7 +95,7 @@ export function DashboardRail({
         key={item.id}
         href={item.href}
         aria-label={item.label}
-        aria-current={isActive ? 'page' : undefined}
+        aria-current={isActive && pathname === item.href ? 'page' : undefined}
         className="group relative block w-full"
       >
         {glyph}
@@ -165,7 +165,7 @@ export function DashboardRail({
                 key={item.id}
                 href={item.href}
                 aria-label={item.label}
-                aria-current={isActive ? 'page' : undefined}
+                aria-current={isActive && pathname === item.href ? 'page' : undefined}
                 className={className}
               >
                 {glyph}

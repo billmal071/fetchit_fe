@@ -45,10 +45,16 @@ describe('handyman Sidebar gating', () => {
   it('renders real links, with no Chat entry and Wallet as a disabled non-link', () => {
     flags.mockReturnValue({ data: undefined });
     render(<Sidebar />);
-    expect(screen.getAllByRole('link', { name: 'Home' })[0]).toHaveAttribute('href', '/handymen');
-    expect(screen.getAllByRole('link', { name: 'Home' })[0]).toHaveAttribute('aria-current', 'page');
+    const homes = screen.getAllByRole('link', { name: 'Home' });
+    expect(homes.length).toBeGreaterThan(1); // desktop and mobile rails
+    for (const home of homes) {
+      expect(home).toHaveAttribute('href', '/handymen');
+      expect(home).toHaveAttribute('aria-current', 'page');
+    }
     expect(screen.queryByText('Chat')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /wallet/i })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /wallet.*coming soon/i })[0]).toHaveAttribute('aria-disabled', 'true');
+    const wallets = screen.getAllByRole('button', { name: /wallet.*coming soon/i });
+    expect(wallets.length).toBeGreaterThan(1);
+    for (const wallet of wallets) expect(wallet).toHaveAttribute('aria-disabled', 'true');
   });
 });
