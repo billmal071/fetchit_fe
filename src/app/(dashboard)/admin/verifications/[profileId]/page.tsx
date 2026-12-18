@@ -19,6 +19,7 @@ import {
   useRejectHandyman,
   useReviewDocument,
 } from '@/hooks/use-admin';
+import { isApplicationChangedError } from '@/lib/admin-shoppers';
 import type { AdminHandymanDocument } from '@/types/admin';
 import type { DocumentType } from '@/types/handyman';
 
@@ -27,6 +28,8 @@ const DOCUMENT_LABELS: Record<DocumentType, string> = {
   SELFIE: 'Selfie',
   PROOF_OF_ADDRESS: 'Proof of address',
 };
+
+const STALE_MESSAGE = 'This submission changed since you opened it. Review it again.';
 
 const IMAGE_FILE = /\.(png|jpe?g|webp|gif|avif)(\?|$)/i;
 
@@ -133,23 +136,39 @@ export default function AdminHandymanReviewPage() {
   // The API only accepts a decision while the profile is DOCUMENTS_SUBMITTED.
   const canDecide = profile?.verificationStatus === 'DOCUMENTS_SUBMITTED';
   const isDeciding = approve.isPending || reject.isPending;
+  // The version the reviewer loaded; the API rejects a decision if the profile changed since.
+  const reviewedUpdatedAt = profile?.updatedAt;
+
+  /** Changed since it was loaded (or already decided): tell the admin and load the current version. */
+  const handleStale = async () => {
+    toast.error(STALE_MESSAGE);
+    await reviewQuery.refetch();
+  };
 
   const handleApprove = async () => {
+    if (!reviewedUpdatedAt) return;
     try {
-      await approve.mutateAsync();
+      await approve.mutateAsync({ reviewedUpdatedAt });
       toast.success('Handyman approved. They have been notified by email.');
       router.push('/admin/verifications');
     } catch (error) {
-      toast.error(errorMessage(error, 'Could not approve this handyman.'));
+      if (isApplicationChangedError(error)) await handleStale();
+      else toast.error(errorMessage(error, 'Could not approve this handyman.'));
     }
   };
 
   const handleReject = async (reason: string) => {
+    if (!reviewedUpdatedAt) return;
     try {
-      await reject.mutateAsync(reason);
+      await reject.mutateAsync({ reason, reviewedUpdatedAt });
       toast.success('Handyman rejected. They can fix the issues and resubmit.');
       router.push('/admin/verifications');
     } catch (error) {
+      if (isApplicationChangedError(error)) {
+        // The reason was written for a version that is gone: close the dialog so the admin re-reads.
+        await handleStale();
+        return;
+      }
       toast.error(errorMessage(error, 'Could not reject this handyman.'));
       throw error;
     }
@@ -160,10 +179,15 @@ export default function AdminHandymanReviewPage() {
     status: 'APPROVED' | 'REJECTED',
     rejectionReason?: string
   ) => {
+    if (!reviewedUpdatedAt) return;
     try {
-      await reviewDocument.mutateAsync({ documentId, status, rejectionReason });
+      await reviewDocument.mutateAsync({ documentId, status, rejectionReason, reviewedUpdatedAt });
       toast.success(status === 'APPROVED' ? 'Document approved.' : 'Document rejected.');
     } catch (error) {
+      if (isApplicationChangedError(error)) {
+        await handleStale();
+        return;
+      }
       toast.error(errorMessage(error, 'Could not update this document.'));
       throw error;
     }
@@ -275,7 +299,7 @@ export default function AdminHandymanReviewPage() {
                   <div className="flex shrink-0 gap-3">
                     <ReasonDialog
                       trigger={
-                        <Button variant="outline" disabled={isDeciding}>
+                        <Button variant="outline" disabled={isDeciding || !reviewedUpdatedAt}>
                           Reject
                         </Button>
                       }
@@ -287,7 +311,7 @@ export default function AdminHandymanReviewPage() {
                     />
                     <ConfirmAction
                       trigger={
-                        <Button className="bg-brand hover:bg-brand-hover text-white" disabled={isDeciding}>
+                        <Button className="bg-brand hover:bg-brand-hover text-white" disabled={isDeciding || !reviewedUpdatedAt}>
                           {approve.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                           Approve handyman
                         </Button>
