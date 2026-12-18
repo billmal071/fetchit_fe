@@ -17,7 +17,7 @@ import { formatDate } from '@/lib/customer-adapters';
 const PAGE_SIZE = 20;
 
 export default function AdminJobsPage() {
-  const { q, status, user, page, setFilter, setPage } = useListParams();
+  const { q, status, user, page, setFilter, setPage } = useListParams({ status: JOB_FILTERS });
   const query = useAdminJobs({ q, status, userId: user, page, limit: PAGE_SIZE });
   const jobs = query.data?.data ?? [];
   const meta = query.data?.meta;

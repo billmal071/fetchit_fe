@@ -28,22 +28,29 @@ const retry = (count: number, error: ApiError) => !error?.statusCode && count < 
 
 /**
  * What the signed-in admin may do. It only decides what to show: the API checks every request,
- * so when the answer can't be loaded everything is shown rather than nothing.
+ * so when the answer can't be loaded everything is shown rather than nothing. A failed re-check
+ * keeps the last answer.
  */
 export function useAdminAccess(enabled = true) {
+  const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: key('access'),
     queryFn: adminConsoleService.access,
     staleTime: 60 * 1000,
+    refetchOnWindowFocus: true,
     retry,
     enabled,
   });
-  const access = query.data;
+  const { data: access, refetch } = query;
   const can = useCallback(
     (permission: AdminPermission) => !access || access.permissions.includes(permission),
     [access]
   );
-  return { access, can, isLoading: query.isLoading };
+  /** Re-checks an answer already given; the first load is left to the query itself. */
+  const refresh = useCallback(() => {
+    if (queryClient.getQueryData(key('access'))) void refetch({ cancelRefetch: false });
+  }, [queryClient, refetch]);
+  return { access, can, isLoading: query.isLoading, refresh };
 }
 
 /* -------------------------------------------------------------------------- */

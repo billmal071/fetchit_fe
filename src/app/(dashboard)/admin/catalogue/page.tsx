@@ -66,6 +66,7 @@ function ItemRow({ kind, item }: { kind: Kind; item: CatalogueItem }) {
             title={`Switch off ${item.name}?`}
             description="People can no longer pick it. Jobs and orders that already use it stay as they are, and you can switch it back on."
             confirmLabel="Switch off"
+            isPending={save.isPending}
             onConfirm={toggle}
           />
         ) : (

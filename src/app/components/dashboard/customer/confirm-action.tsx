@@ -21,6 +21,8 @@ interface ConfirmActionProps {
   confirmLabel: string;
   cancelLabel?: string;
   destructive?: boolean;
+  /** The request is running: the confirm button can't send it a second time. */
+  isPending?: boolean;
   onConfirm: () => void;
 }
 
@@ -36,6 +38,7 @@ export function ConfirmAction({
   confirmLabel,
   cancelLabel = 'Go back',
   destructive,
+  isPending,
   onConfirm,
 }: ConfirmActionProps) {
   return (
@@ -50,6 +53,7 @@ export function ConfirmAction({
           <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction
             variant={destructive ? 'destructive' : 'default'}
+            disabled={isPending}
             onClick={onConfirm}
           >
             {confirmLabel}

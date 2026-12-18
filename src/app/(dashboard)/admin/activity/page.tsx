@@ -22,7 +22,7 @@ const ACTORS = [
 
 export default function AdminActivityPage() {
   // `role` is who did it and `status` is what they did: the same URL keys as the other lists.
-  const { q, role, status, page, setFilter, setPage } = useListParams();
+  const { q, role, status, page, setFilter, setPage } = useListParams({ role: ACTORS });
   const query = useAuditLogs({ q, actor: role, action: status, page, limit: PAGE_SIZE });
   const actions = useAuditActions();
   const entries = query.data?.data ?? [];

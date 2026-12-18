@@ -51,7 +51,7 @@ function Entry({ entry }: { entry: WaitlistEntry }) {
 }
 
 export default function AdminWaitlistPage() {
-  const { q, role, page, setFilter, setPage } = useListParams();
+  const { q, role, page, setFilter, setPage } = useListParams({ role: WAITLIST_FILTERS });
   const query = useAdminWaitlist({ q, role, page, limit: PAGE_SIZE });
   const entries = query.data?.data ?? [];
   const meta = query.data?.meta;

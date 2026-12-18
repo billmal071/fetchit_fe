@@ -19,7 +19,7 @@ import { orderStateTone } from '@/lib/shopper-adapters';
 const PAGE_SIZE = 20;
 
 export default function AdminOrdersPage() {
-  const { q, status, user, page, setFilter, setPage } = useListParams();
+  const { q, status, user, page, setFilter, setPage } = useListParams({ status: ORDER_FILTERS });
   const query = useAdminOrders({ q, state: status, userId: user, page, limit: PAGE_SIZE });
   const orders = query.data?.data ?? [];
   const meta = query.data?.meta;

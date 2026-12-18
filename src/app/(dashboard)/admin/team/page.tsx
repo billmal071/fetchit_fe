@@ -3,7 +3,6 @@
 import { useState, type FormEvent } from 'react';
 import Image from 'next/image';
 import { Check, Loader2, Minus } from 'lucide-react';
-import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
 import { QueryState } from '@/app/components/dashboard/shopper/query-state';
@@ -18,6 +17,7 @@ import {
 } from '@/hooks/use-admin-console';
 import { PERMISSION_LABELS, adminRoleLabel, formatDateTime } from '@/lib/admin-console';
 import { cn } from '@/lib/utils';
+import { loginSchema } from '@/lib/validations/auth';
 import type {
   AdminPermission,
   AdminRole,
@@ -26,7 +26,7 @@ import type {
 } from '@/types/admin-console';
 
 const AVATAR_FALLBACK = '/images/settings/avatar-default.png';
-const emailSchema = z.email();
+const emailSchema = loginSchema.shape.email;
 
 function MemberRow({
   member,
@@ -96,6 +96,7 @@ function MemberRow({
             title={`Make ${member.username} ${choice === 'OPERATIONS' || choice === 'SUPPORT' ? `part of ${adminRoleLabel(choice)}` : `a ${adminRoleLabel(choice || null).toLowerCase()}`}?`}
             description={roles.find(({ role }) => role === choice)?.description ?? ''}
             confirmLabel="Change role"
+            isPending={busy}
             onConfirm={() => choice && changeRole.mutate(choice)}
           />
           <ConfirmAction
@@ -107,6 +108,7 @@ function MemberRow({
             title={`Remove ${member.username} from the admin team?`}
             description="They are signed out and their account goes back to being a customer’s. You can add them again later."
             confirmLabel="Remove"
+            isPending={busy}
             destructive
             onConfirm={() => remove.mutate()}
           />

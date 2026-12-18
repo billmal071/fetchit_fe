@@ -18,7 +18,9 @@ import { formatDate, formatNaira } from '@/lib/customer-adapters';
 const PAGE_SIZE = 20;
 
 export default function AdminShoppingListsPage() {
-  const { q, status, user, page, setFilter, setPage } = useListParams();
+  const { q, status, user, page, setFilter, setPage } = useListParams({
+    status: SHOPPING_LIST_FILTERS,
+  });
   const query = useAdminShoppingLists({ q, status, userId: user, page, limit: PAGE_SIZE });
   const lists = query.data?.data ?? [];
   const meta = query.data?.meta;

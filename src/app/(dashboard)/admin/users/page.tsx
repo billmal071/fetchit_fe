@@ -24,7 +24,10 @@ import { formatDate } from '@/lib/customer-adapters';
 const PAGE_SIZE = 20;
 
 export default function AdminUsersPage() {
-  const { q, role, status, page, setFilter, setPage } = useListParams();
+  const { q, role, status, page, setFilter, setPage } = useListParams({
+    role: ACCOUNT_ROLE_FILTERS,
+    status: ACCOUNT_STATUS_FILTERS,
+  });
   const query = useAdminUsers({ q, role, status, page, limit: PAGE_SIZE });
   const users = query.data?.data ?? [];
   const meta = query.data?.meta;

@@ -97,6 +97,7 @@ function RoleAction({ user }: { user: AdminUserDetail }) {
             title={`Make ${user.username} a ${accountRoleLabel(choice).toLowerCase()}?`}
             description="They will see that dashboard the next time they open Fetchit. Anything they did in their old role is kept."
             confirmLabel="Change role"
+            isPending={changeRole.isPending}
             onConfirm={() => changeRole.mutate(choice)}
           />
         </>
@@ -121,10 +122,15 @@ function AccountActions({ user }: { user: AdminUserDetail }) {
         title="This account is closed"
         control={
           <ConfirmAction
-            trigger={<Button variant="outline">Reopen account</Button>}
+            trigger={
+              <Button variant="outline" disabled={restore.isPending}>
+                Reopen account
+              </Button>
+            }
             title={`Reopen ${user.username}’s account?`}
             description="They can sign in again and find everything as it was."
             confirmLabel="Reopen"
+            isPending={restore.isPending}
             onConfirm={() => restore.mutate()}
           />
         }
@@ -144,10 +150,15 @@ function AccountActions({ user }: { user: AdminUserDetail }) {
           title="Lift the suspension"
           control={
             <ConfirmAction
-              trigger={<Button variant="outline">Reactivate</Button>}
+              trigger={
+                <Button variant="outline" disabled={reactivate.isPending}>
+                  Reactivate
+                </Button>
+              }
               title={`Let ${user.username} back in?`}
               description="They can sign in and use Fetchit again."
               confirmLabel="Reactivate"
+              isPending={reactivate.isPending}
               onConfirm={() => reactivate.mutate()}
             />
           }
@@ -201,7 +212,7 @@ function AccountActions({ user }: { user: AdminUserDetail }) {
 }
 
 function UserActivity({ userId }: { userId: string }) {
-  const query = useAuditLogs({ q: userId, limit: 10 });
+  const query = useAuditLogs({ q: userId, actor: 'ADMIN', limit: 10 });
   const entries = query.data?.data ?? [];
   return (
     <SurfaceCard title="Admin activity on this account">
