@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -82,17 +82,24 @@ export default function ShopperOnboardingPage() {
     () => ({ draft: omitFields(draft, SENSITIVE_FIELDS), step }),
     [draft, step]
   );
+  // Fills blank identity fields from the session without clobbering saved edits.
+  const seedIdentity = (base: ShopperOnboardingDraft): ShopperOnboardingDraft => ({
+    ...base,
+    email: base.email || user?.email || '',
+    phone: base.phone || user?.phone || '',
+    firstName: base.firstName || user?.username || '',
+  });
   const { ready: isLoaded, clear: clearDraft } = useOnboardingDraft({
     base: DRAFT_KEY_BASE,
     userId: user?.id,
     userPending: userQuery.isPending,
     reset: () => {
-      setDraft(EMPTY_DRAFT);
+      setDraft(seedIdentity(EMPTY_DRAFT));
       setStep(1);
     },
     restore: (saved) => {
       const savedDraft = saved.draft as Partial<ShopperOnboardingDraft> | undefined;
-      if (savedDraft) setDraft({ ...EMPTY_DRAFT, ...savedDraft });
+      if (savedDraft) setDraft(seedIdentity({ ...EMPTY_DRAFT, ...savedDraft }));
       // Clamp: an older draft may have been saved on a step that no longer exists.
       if (typeof saved.step === 'number') {
         setStep(Math.min(Math.max(1, saved.step), TOTAL_STEPS));
@@ -100,18 +107,6 @@ export default function ShopperOnboardingPage() {
     },
     snapshot: draftSnapshot,
   });
-
-  // Seed identity from the session once, without clobbering typed edits.
-  useEffect(() => {
-    if (!isLoaded || !user) return;
-    setDraft((prev) => ({
-      ...prev,
-      email: prev.email || user.email || '',
-      phone: prev.phone || user.phone || '',
-      firstName: prev.firstName || user.username || '',
-    }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoaded, user?.id]);
 
   /* ------------------------------------------------------------- draft edit */
 
