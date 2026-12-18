@@ -4,7 +4,7 @@
  * write `undefined` into localStorage, which used to leave a wedged session
  * that only a manual logout could clear.
  */
-import { ApiError, apiClient } from './api-client';
+import { ApiError, apiClient, clearTokens } from './api-client';
 
 const originalFetch = global.fetch;
 
@@ -13,6 +13,7 @@ const refreshResponse = (data: unknown): Response =>
     ok: true,
     status: 200,
     json: async () => ({ success: true, message: 'Success', data }),
+    text: async () => JSON.stringify({ success: true, message: 'Success', data }),
   }) as Response;
 
 describe('apiClient token refresh', () => {
@@ -38,13 +39,13 @@ describe('apiClient token refresh', () => {
         return {
           ok: false,
           status: 401,
-          json: async () => ({ success: false, statusCode: 401, message: 'Unauthorized' }),
+          text: async () => JSON.stringify({ success: false, statusCode: 401, message: 'Unauthorized' }),
         } as Response;
       }
       return {
         ok: true,
         status: 200,
-        json: async () => ({ success: true, message: 'Success', data: { id: 'u1' } }),
+        text: async () => JSON.stringify({ success: true, message: 'Success', data: { id: 'u1' } }),
       } as Response;
     }) as unknown as typeof fetch;
 
@@ -114,5 +115,72 @@ describe('ApiError.displayMessage', () => {
     expect(
       new ApiError('Nope', 422, undefined, undefined, undefined, { errors: [] }).displayMessage
     ).toBe('Nope');
+  });
+});
+
+describe('apiClient request headers', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem('accessToken', 'stored-token');
+  });
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  const capture = () => {
+    const fetchMock = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ success: true, data: {} }),
+    }));
+    global.fetch = fetchMock as unknown as typeof fetch;
+    return () => {
+      const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
+      return init.headers as Record<string, string>;
+    };
+  };
+
+  it('keeps Authorization when the caller passes its own headers', async () => {
+    const sent = capture();
+    await apiClient.get('/x', { headers: { 'X-Custom': '1' } });
+    expect(sent().Authorization).toBe('Bearer stored-token');
+    expect(sent()['x-custom']).toBe('1');
+    expect(sent()['Content-Type']).toBe('application/json');
+  });
+
+  it('lets the stored token win over a caller-supplied Authorization, sent once', async () => {
+    const sent = capture();
+    await apiClient.get('/x', { headers: { authorization: 'Bearer caller' } });
+    expect(sent().Authorization).toBe('Bearer stored-token');
+    expect(sent().authorization).toBeUndefined();
+  });
+
+  it('does not force a Content-Type on FormData bodies', async () => {
+    const sent = capture();
+    await apiClient.post('/x', new FormData());
+    expect(sent()['Content-Type']).toBeUndefined();
+    expect(sent()['content-type']).toBeUndefined();
+    expect(sent().Authorization).toBe('Bearer stored-token');
+  });
+
+  it('respects a caller Content-Type of any casing', async () => {
+    const sent = capture();
+    await apiClient.post('/x', { a: 1 }, { headers: { 'content-type': 'application/vnd.api+json' } });
+    expect(sent()['content-type']).toBe('application/vnd.api+json');
+    expect(sent()['Content-Type']).toBeUndefined();
+  });
+});
+
+describe('clearTokens', () => {
+  it('purges only the legacy unscoped drafts, so an expired session keeps the per-user draft', () => {
+    localStorage.setItem('shopper_onboarding_draft', 'x');
+    localStorage.setItem('handyman_onboarding_draft', 'x');
+    localStorage.setItem('shopper_onboarding_draft:u1', 'keep');
+    localStorage.setItem('unrelated', 'keep');
+    clearTokens();
+    expect(localStorage.getItem('shopper_onboarding_draft')).toBeNull();
+    expect(localStorage.getItem('handyman_onboarding_draft')).toBeNull();
+    expect(localStorage.getItem('shopper_onboarding_draft:u1')).toBe('keep');
+    expect(localStorage.getItem('unrelated')).toBe('keep');
   });
 });

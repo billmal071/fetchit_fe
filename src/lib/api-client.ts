@@ -1,5 +1,6 @@
 import { env } from '@/config/env';
 import { endPushSession } from '@/lib/push-session';
+import { purgeLegacyDrafts } from '@/lib/onboarding-draft';
 import type {
   ApiErrorResponse,
   ApiSuccessResponse,
@@ -123,6 +124,10 @@ export const clearTokens = (): void => {
   // The browser push subscription belongs to the user whose session just
   // ended; drop it so the next account on this browser can't receive it.
   endPushSession();
+  // Only the legacy unscoped drafts: this also runs on an involuntary session
+  // end (expiry), which must not cost the user their per-user draft. Explicit
+  // logout additionally calls clearOnboardingDrafts().
+  purgeLegacyDrafts();
 };
 
 /**
@@ -235,36 +240,47 @@ class ApiClient {
 
     const isFormData = typeof FormData !== 'undefined' && data instanceof FormData;
 
-    const headers: Record<string, string> = {
-      ...(config?.headers as Record<string, string>),
-    };
+    const { headers: callerHeaders, ...restConfig } = config ?? {};
+    const headers: Record<string, string> = {};
+    new Headers(callerHeaders).forEach((value, key) => {
+      headers[key] = value;
+    });
 
-    if (!isFormData && !headers['Content-Type']) {
+    if (!isFormData && !headers['content-type']) {
       headers['Content-Type'] = 'application/json';
     }
 
     if (isAuthRequired) {
       const accessToken = getAccessToken();
       if (accessToken) {
+        delete headers['authorization']; // replace, never duplicate, a caller-supplied value
         headers['Authorization'] = `Bearer ${accessToken}`;
       }
     }
 
     const response = await fetch(url.toString(), {
+      ...restConfig,
       method,
-      headers,
       body: data ? (isFormData ? (data as FormData) : JSON.stringify(data)) : undefined,
-      ...config,
+      headers,
     });
 
-    let responseData;
-    try {
-      responseData = await response.json();
-    } catch {
-      const text = await response.text();
-      responseData = {};
-      if (!response.ok) {
-        throw new ApiError(text || 'Request failed', response.status, 'Unknown error');
+    // Read the body once: a stream can't be consumed twice, and proxies answer
+    // 502/413 with HTML while 204 has no body at all.
+    const rawBody = await response.text();
+    let responseData: unknown = {};
+    if (rawBody) {
+      try {
+        responseData = JSON.parse(rawBody);
+      } catch {
+        if (!response.ok) {
+          throw new ApiError(
+            rawBody.trim().startsWith('<') ? 'Request failed' : rawBody.slice(0, 200),
+            response.status,
+            'Unknown error'
+          );
+        }
+        responseData = {};
       }
     }
 

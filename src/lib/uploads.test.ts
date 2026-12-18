@@ -12,6 +12,7 @@ const jsonResponse = (data: unknown): Response =>
     ok: true,
     status: 201,
     json: async () => ({ success: true, message: 'Uploaded', data }),
+    text: async () => JSON.stringify({ success: true, message: 'Uploaded', data }),
   }) as Response;
 
 /** A File small enough to pass validation; contents are irrelevant to the seam. */

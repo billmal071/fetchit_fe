@@ -6,6 +6,7 @@ import { useQueryState, parseAsStringLiteral } from 'nuqs';
 import { toast } from 'sonner';
 import { authService } from '@/lib/auth';
 import { clearTokens } from '@/lib/api-client';
+import { clearOnboardingDrafts } from '@/lib/onboarding-draft';
 import { clearOnboardedMarker } from '@/lib/onboarding';
 import { teardownPushSubscription } from '@/lib/push';
 import { useSessionCache } from '@/hooks/use-user';
@@ -141,6 +142,8 @@ function SettingsFooter({ className }: { className?: string }) {
     } finally {
       // Always clear tokens and redirect even if the backend call fails.
       clearTokens();
+      // Explicit logout: also drop this user's onboarding draft.
+      clearOnboardingDrafts();
       // Otherwise the next account on this device skips the role picker.
       clearOnboardedMarker();
       // …and inherits this account's cached profile and role.

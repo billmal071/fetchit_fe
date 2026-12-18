@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { useTheme } from 'next-themes';
+import { useMounted } from '@/hooks/use-mounted';
 import { ToggleSwitch } from '@/app/components/shared/toggle-switch';
 import { PushNotificationsToggle } from '@/app/components/dashboard/shell/push-notifications-toggle';
 import { SettingsCard } from './settings-card';
@@ -10,8 +10,7 @@ export function PreferenceTab() {
   const { resolvedTheme, setTheme } = useTheme();
   // next-themes only knows the active theme after hydration; render the toggle
   // in its default (light) position until then to avoid a mismatch.
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useMounted();
 
   const isDark = mounted && resolvedTheme === 'dark';
 

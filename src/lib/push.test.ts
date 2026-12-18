@@ -86,11 +86,12 @@ describe('pushService', () => {
       return {
         ok: true,
         status: 200,
-        json: async () => ({
-          success: true,
-          message: 'ok',
-          data: { enabled: true, publicKey: 'KEY' },
-        }),
+        text: async () =>
+          JSON.stringify({
+            success: true,
+            message: 'ok',
+            data: { enabled: true, publicKey: 'KEY' },
+          }),
       } as Response;
     }) as unknown as typeof fetch;
   });
@@ -147,7 +148,7 @@ describe('teardownPushSubscription', () => {
     const fetchMock = jest.fn(async () => ({
       ok: deleteOk,
       status: deleteOk ? 200 : 500,
-      json: async () => ({ success: deleteOk, message: 'x' }),
+      text: async () => JSON.stringify({ success: deleteOk, message: 'x' }),
     }));
     global.fetch = fetchMock as unknown as typeof fetch;
     return { unsubscribe, fetchMock };

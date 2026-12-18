@@ -99,11 +99,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # There are known pre-existing app lint errors (a setState-in-effect and
-      # a few unused vars). We want CI to surface lint output without blocking
-      # the pipeline on them, so this step is allowed to fail.
       - name: Run linter
-        continue-on-error: true
         run: pnpm lint
 
   # ─── Type Check ────────────────────────────────────────────────────────────

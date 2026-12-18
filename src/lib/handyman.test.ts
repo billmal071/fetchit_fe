@@ -23,6 +23,7 @@ const captureFetch = (response: unknown, ok = true, status = 200) => {
       ok,
       status,
       json: async () => response,
+      text: async () => JSON.stringify(response),
     } as Response;
   }) as unknown as typeof fetch;
   return calls;
