@@ -57,4 +57,24 @@ describe('AccountCard phone handling', () => {
     await save('');
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ username: 'bola', phone: null }));
   });
+
+  it('never sends a phone change when the field was not touched', async () => {
+    mockPhone = '+2348012345678';
+    const user = userEvent.setup();
+    render(<AccountCard />);
+    await user.click(screen.getByRole('button', { name: /edit/i }));
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ username: 'bola' }));
+  });
+
+  it('does not clear a phone that loaded after editing began', async () => {
+    mockPhone = '';
+    const user = userEvent.setup();
+    const { rerender } = render(<AccountCard />);
+    await user.click(screen.getByRole('button', { name: /edit/i }));
+    mockPhone = '+2348012345678'; // account refetch lands while the form is open
+    rerender(<AccountCard />);
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ username: 'bola' }));
+  });
 });

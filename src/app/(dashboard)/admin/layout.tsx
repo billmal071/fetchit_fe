@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { AdminSidebar } from '@/app/components/dashboard/admin/sidebar';
 import { TopNav } from '@/app/components/dashboard/handymen/top-nav';
+import { purgeAdminCache } from '@/hooks/use-admin';
 import { useCurrentUser } from '@/hooks/use-user';
 import { dashboardForRole } from '@/lib/onboarding';
 import { UserRole } from '@/types/auth';
@@ -16,6 +18,7 @@ import { UserRole } from '@/types/auth';
  */
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   // Always re-read the account: a role changed in the database must not be
   // overruled by a `users/me` cached before the change.
   const { data: user, fetchStatus, isError, error, refetch } = useCurrentUser({ refetchOnMount: 'always' });
@@ -28,6 +31,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   if (!confirmed && user && fetchStatus === 'idle' && !isError) setConfirmed(true);
   const isChecking = !user || !confirmed || isRejected;
   const isAdmin = user?.role?.toUpperCase() === UserRole.ADMIN;
+
+  useEffect(() => {
+    // An explicit denial: drop cached applicant details and signed document links.
+    if (isRejected) purgeAdminCache(queryClient);
+  }, [isRejected, queryClient]);
 
   useEffect(() => {
     // Sign in again when there is no account to check, or the session is

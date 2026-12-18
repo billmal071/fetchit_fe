@@ -158,6 +158,7 @@ describe('useUpdateProfile', () => {
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
+    client.setQueryData(['user', 'me'], { id: 'u' });
     client.setQueryData(['handyman', 'profile'], {
       id: 'hp', bio: 'old', user: { id: 'u' }, documents: [{ id: 'd' }], categoryIds: ['c1'], categories: [{ id: 'c1' }],
     });
@@ -178,6 +179,7 @@ describe('useCompleteProfile', () => {
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
+    client.setQueryData(['user', 'me'], { id: 'u' });
     client.setQueryData(['handyman', 'profile'], {
       id: 'hp', verificationStatus: 'UNVERIFIED', user: { id: 'u' }, documents: [{ id: 'd' }],
     });
@@ -198,6 +200,7 @@ describe('useCompleteProfile', () => {
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
+    client.setQueryData(['user', 'me'], { id: 'u' });
     jest.spyOn(client, 'invalidateQueries').mockResolvedValue(undefined);
     service.completeProfile.mockResolvedValue({ id: 'hp', verificationStatus: 'PROFILE_COMPLETE' } as never);
     const { result } = renderHook(() => useCompleteProfile(), { wrapper });
@@ -206,6 +209,79 @@ describe('useCompleteProfile', () => {
     });
     expect(client.getQueryData(['handyman', 'profile'])).toMatchObject({
       id: 'hp', verificationStatus: 'PROFILE_COMPLETE',
+    });
+  });
+});
+
+describe('profile saves and category / session safety', () => {
+  const setup = () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    jest.spyOn(client, 'invalidateQueries').mockResolvedValue(undefined);
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    return { client, wrapper };
+  };
+
+  it('merges the accepted input categoryIds when the response omits categories', async () => {
+    const { client, wrapper } = setup();
+    client.setQueryData(['user', 'me'], { id: 'u1' });
+    client.setQueryData(['service-categories'], [{ id: 'c1', name: 'A' }, { id: 'c2', name: 'B' }]);
+    client.setQueryData(['handyman', 'profile'], {
+      id: 'hp', bio: 'old', user: { id: 'u1' }, documents: [{ id: 'd' }],
+      verificationStatus: 'PROFILE_COMPLETE', categoryIds: ['c1'], categories: [{ id: 'c1', name: 'A' }],
+    });
+    service.updateProfile.mockResolvedValue({ id: 'hp', bio: 'new' } as never);
+    const { result } = renderHook(() => useUpdateProfile(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ categoryIds: ['c2'] } as never);
+    });
+    expect(client.getQueryData(['handyman', 'profile'])).toMatchObject({
+      bio: 'new',
+      categoryIds: ['c2'],
+      categories: [{ id: 'c2', name: 'B' }],
+      user: { id: 'u1' },
+      documents: [{ id: 'd' }],
+      verificationStatus: 'PROFILE_COMPLETE',
+    });
+  });
+
+  it('keeps cached categories when neither response nor input carries any', async () => {
+    const { client, wrapper } = setup();
+    client.setQueryData(['user', 'me'], { id: 'u1' });
+    client.setQueryData(['handyman', 'profile'], { id: 'hp', categoryIds: ['c1'], categories: [{ id: 'c1' }] });
+    service.updateProfile.mockResolvedValue({ id: 'hp', bio: 'x' } as never);
+    const { result } = renderHook(() => useUpdateProfile(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ bio: 'x' });
+    });
+    expect(client.getQueryData(['handyman', 'profile'])).toMatchObject({ categoryIds: ['c1'] });
+  });
+
+  it.each([
+    ['update', useUpdateProfile, 'updateProfile'],
+    ['complete', useCompleteProfile, 'completeProfile'],
+  ] as const)('does not write a late %s save into the next account cache', async (_n, hook, method) => {
+    const { client, wrapper } = setup();
+    client.setQueryData(['user', 'me'], { id: 'u1' });
+    let resolve!: (p: unknown) => void;
+    (service[method] as jest.Mock).mockReturnValue(new Promise((r) => (resolve = r)));
+    const { result } = renderHook(() => hook(), { wrapper });
+    let pending!: Promise<unknown>;
+    act(() => {
+      pending = result.current.mutateAsync({ bio: 'b' } as never);
+    });
+    await waitFor(() => expect(result.current.isPending).toBe(true));
+    // Logout, then another account signs in and loads its own profile.
+    client.clear();
+    client.setQueryData(['user', 'me'], { id: 'u2' });
+    client.setQueryData(['handyman', 'profile'], { id: 'hp2', bio: 'other', categoryIds: ['z'] });
+    await act(async () => {
+      resolve({ id: 'hp1', bio: 'mine', verificationStatus: 'PROFILE_COMPLETE', categoryIds: ['c1'] });
+      await pending.catch(() => undefined);
+    });
+    expect(client.getQueryData(['handyman', 'profile'])).toEqual({
+      id: 'hp2', bio: 'other', categoryIds: ['z'],
     });
   });
 });

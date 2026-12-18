@@ -10,6 +10,8 @@ import {
 } from '@tanstack/react-query';
 import { handymanService } from '@/lib/handyman';
 import type { ApiError } from '@/lib/api-client';
+import { userKeys } from '@/hooks/use-user';
+import type { User } from '@/types/auth';
 import type {
   ApplyPayload,
   AssignedRequestParams,
@@ -154,51 +156,80 @@ export function useBrowseRequests(
 /* Mutations                                                                   */
 /* -------------------------------------------------------------------------- */
 
+/** Id of the account whose session the cache currently belongs to. */
+function cachedUserId(queryClient: QueryClient): string | undefined {
+  return queryClient.getQueryData<User>(userKeys.me)?.id;
+}
+
 /**
  * Writes a PATCH/complete response into the cached profile before the refetch
  * lands, so an editor mounted in that window shows the saved values and the
  * next save sees the confirmed status. The responses omit `user` and
- * `documents`, so merge rather than replace; empty category lists (the
- * response did not carry them) never clobber the cached selection.
+ * `documents`, so merge rather than replace. The API returns `categories` only
+ * when the request carried `categoryIds`; when the response omits them, the
+ * accepted input's `categoryIds` are merged instead (categories derived from
+ * what is already cached), so a remounted editor never reverts to the old set.
  */
-function mergeSavedProfile(queryClient: QueryClient, saved: HandymanProfile) {
+function mergeSavedProfile(
+  queryClient: QueryClient,
+  saved: HandymanProfile,
+  input?: { categoryIds?: string[] }
+) {
   if (!saved) return;
   const { categories, categoryIds, ...rest } = saved;
   queryClient.setQueryData<HandymanProfile>(handymanKeys.profile(), (old) => {
     // No cached profile (initial GET failed): record the saved one so the
     // confirmed status survives even if the invalidation GET also fails.
     if (!old) return saved;
-    const carriesCategories = Boolean(categoryIds?.length);
-    return {
-      ...old,
-      ...rest,
-      ...(carriesCategories ? { categories, categoryIds } : {}),
-    };
+    if (categoryIds?.length) return { ...old, ...rest, categories, categoryIds };
+    const accepted = input?.categoryIds;
+    if (accepted?.length) {
+      const known = [
+        ...(old.categories ?? []),
+        ...(queryClient.getQueryData<ServiceCategory[]>(handymanKeys.categories) ?? []),
+      ];
+      return {
+        ...old,
+        ...rest,
+        categoryIds: accepted,
+        categories: accepted
+          .map((id) => known.find((category) => category.id === id))
+          .filter((category): category is ServiceCategory => Boolean(category)),
+      };
+    }
+    return { ...old, ...rest };
+  });
+}
+
+/**
+ * Profile saves can resolve after sign-out/sign-in. Capture the signed-in user
+ * when the save starts and only write to the cache if that account still owns
+ * it, so two accounts' data never mix in one browser session.
+ */
+function useProfileSave<TVars extends { categoryIds?: string[] }>(
+  mutationFn: (data: TVars) => Promise<HandymanProfile>
+) {
+  const queryClient = useQueryClient();
+  return useMutation<HandymanProfile, ApiError, TVars, { userId?: string }>({
+    mutationFn,
+    onMutate: () => ({ userId: cachedUserId(queryClient) }),
+    onSuccess: (saved, vars, context) => {
+      const owner = context?.userId;
+      if (owner && owner === cachedUserId(queryClient)) {
+        mergeSavedProfile(queryClient, saved, vars);
+      }
+      queryClient.invalidateQueries({ queryKey: handymanKeys.profile() });
+      queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
+    },
   });
 }
 
 export function useUpdateProfile() {
-  const queryClient = useQueryClient();
-  return useMutation<HandymanProfile, ApiError, UpdateProfilePayload>({
-    mutationFn: (data) => handymanService.updateProfile(data),
-    onSuccess: (saved) => {
-      mergeSavedProfile(queryClient, saved);
-      queryClient.invalidateQueries({ queryKey: handymanKeys.profile() });
-      queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
-    },
-  });
+  return useProfileSave<UpdateProfilePayload>((data) => handymanService.updateProfile(data));
 }
 
 export function useCompleteProfile() {
-  const queryClient = useQueryClient();
-  return useMutation<HandymanProfile, ApiError, CompleteProfilePayload>({
-    mutationFn: (data) => handymanService.completeProfile(data),
-    onSuccess: (saved) => {
-      mergeSavedProfile(queryClient, saved);
-      queryClient.invalidateQueries({ queryKey: handymanKeys.profile() });
-      queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
-    },
-  });
+  return useProfileSave<CompleteProfilePayload>((data) => handymanService.completeProfile(data));
 }
 
 export function useUploadDocument() {

@@ -1,6 +1,7 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { adminService, adminShopperService } from '@/lib/admin';
 import { adminShoppingConfigService } from '@/lib/admin-shopping-config';
@@ -36,6 +37,17 @@ export function usePendingHandymen(params: PendingHandymenParams = {}) {
   });
 }
 
+/** An explicit denial (expired session or lost admin role), not a transient failure. */
+export function isAccessDenied(error: unknown): boolean {
+  const status = (error as { statusCode?: number } | null)?.statusCode;
+  return status === 401 || status === 403;
+}
+
+/** Drop every cached admin read (applicant contact details, signed document links). */
+export function purgeAdminCache(queryClient: QueryClient) {
+  queryClient.removeQueries({ queryKey: adminKeys.all });
+}
+
 /**
  * Document `fileUrl`s are signed links that expire 5 minutes after the API
  * issues them, so refetch before that — otherwise an admin who reads a
@@ -44,7 +56,8 @@ export function usePendingHandymen(params: PendingHandymenParams = {}) {
 const SIGNED_URL_REFRESH_MS = 4 * 60 * 1000;
 
 export function useHandymanForReview(profileId: string) {
-  return useQuery<AdminHandymanProfile, ApiError>({
+  const queryClient = useQueryClient();
+  const query = useQuery<AdminHandymanProfile, ApiError>({
     queryKey: adminKeys.review(profileId),
     queryFn: () => adminService.getHandymanForReview(profileId),
     enabled: Boolean(profileId),
@@ -52,6 +65,12 @@ export function useHandymanForReview(profileId: string) {
     refetchInterval: SIGNED_URL_REFRESH_MS,
     refetchOnWindowFocus: true,
   });
+  const denied = isAccessDenied(query.error);
+  useEffect(() => {
+    if (denied) purgeAdminCache(queryClient);
+  }, [denied, queryClient]);
+  // After a denial never keep showing what was loaded before it.
+  return denied ? { ...query, data: undefined } : query;
 }
 
 /** Approve and reject both take the profile out of the pending queue. */

@@ -2,8 +2,13 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import AdminLayout from '../layout';
 
 const replace = jest.fn();
+const removeQueries = jest.fn();
 let query: Record<string, unknown>;
 
+jest.mock('@tanstack/react-query', () => ({
+  ...jest.requireActual('@tanstack/react-query'),
+  useQueryClient: () => ({ removeQueries }),
+}));
 jest.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
 jest.mock('@/hooks/use-user', () => ({ useCurrentUser: () => query }));
 jest.mock('@/app/components/dashboard/admin/sidebar', () => ({ AdminSidebar: () => <nav /> }));
@@ -17,6 +22,7 @@ const refetch = jest.fn();
 
 beforeEach(() => {
   replace.mockClear();
+  removeQueries.mockClear();
   refetch.mockClear();
 });
 
@@ -55,6 +61,22 @@ describe('AdminLayout guard', () => {
     query = { data: admin, fetchStatus: 'idle', isError: true, error: { statusCode }, refetch };
     render(ui());
     expect(replace).toHaveBeenCalledWith('/login');
+  });
+
+  it.each([401, 403])('hides content and purges cached admin data on %i', (statusCode) => {
+    query = { data: admin, fetchStatus: 'idle', isError: false, error: null, refetch };
+    const { rerender } = render(ui());
+    expect(screen.getByText('content')).toBeInTheDocument();
+    query = { data: admin, fetchStatus: 'idle', isError: true, error: { statusCode }, refetch };
+    rerender(ui());
+    expect(screen.queryByText('content')).not.toBeInTheDocument();
+    expect(removeQueries).toHaveBeenCalledWith({ queryKey: ['admin'] });
+  });
+
+  it('does not purge admin data on a transient 503', () => {
+    query = { data: admin, fetchStatus: 'idle', isError: true, error: { statusCode: 503 }, refetch };
+    render(ui());
+    expect(removeQueries).not.toHaveBeenCalled();
   });
 
   it('redirects to /login when there is no user and the load failed', () => {

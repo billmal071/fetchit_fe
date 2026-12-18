@@ -34,11 +34,15 @@ export function useSessionCache() {
     () => ({
       /** Drop everything from the previous session and seed the new user. */
       startSession(user?: User) {
+        void queryClient.cancelQueries();
         queryClient.clear();
         if (user) queryClient.setQueryData(userKeys.me, user);
       },
       /** Drop everything on sign-out. */
       endSession() {
+        // Stop in-flight reads and drop cached/pending mutations so a late
+        // response cannot repopulate the cache for the next account.
+        void queryClient.cancelQueries();
         queryClient.clear();
       },
     }),
@@ -48,10 +52,15 @@ export function useSessionCache() {
 
 export function useUpdateCurrentUser() {
   const queryClient = useQueryClient();
-  return useMutation<User, ApiError, UpdateMePayload>({
+  return useMutation<User, ApiError, UpdateMePayload, { userId?: string }>({
     mutationFn: (data) => userService.updateMe(data),
-    onSuccess: (user) => {
-      queryClient.setQueryData(userKeys.me, user);
+    onMutate: () => ({ userId: queryClient.getQueryData<User>(userKeys.me)?.id }),
+    onSuccess: (user, _vars, context) => {
+      // Skip when the account that started this edit is no longer signed in.
+      const current = queryClient.getQueryData<User>(userKeys.me)?.id;
+      if (context?.userId && context.userId === current) {
+        queryClient.setQueryData(userKeys.me, user);
+      }
     },
   });
 }
