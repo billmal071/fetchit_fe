@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Loader2, User, Phone, ChevronDown, Home, Camera, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -82,6 +82,11 @@ function PersonalDetailsForm() {
     () => ({ formData: omitFields(formData, ['nin']), currentStep, certFileName }),
     [formData, currentStep, certFileName]
   );
+  // A different user starts with nothing uploaded (refs are touched in effects only).
+  const draftUserId = userQuery.data?.id;
+  useEffect(() => {
+    uploadedTypesRef.current = new Set();
+  }, [draftUserId]);
   const { ready: isLoaded, clear: clearDraft } = useOnboardingDraft({
     base: DRAFT_KEY_BASE,
     userId: userQuery.data?.id,
@@ -93,7 +98,6 @@ function PersonalDetailsForm() {
       setCertFileName(null);
       setSelfieFile(null);
       setCertFile(null);
-      uploadedTypesRef.current = new Set();
     },
     restore: (saved) => {
       // The NIN is never persisted; the user re-enters it after a reload.
