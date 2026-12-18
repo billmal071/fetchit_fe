@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -35,9 +36,14 @@ import {
   StepSubmitted,
   StepVerification,
 } from '@/app/components/dashboard/shopper/onboarding/steps-late';
+import { omitFields } from '@/lib/onboarding-draft';
+import { useOnboardingDraft } from '@/hooks/use-onboarding-draft';
 import type { AvailabilitySlot, ShopperOnboardingPayload } from '@/types/shopper';
 
-const DRAFT_KEY = 'shopper_onboarding_draft';
+const DRAFT_KEY_BASE = 'shopper_onboarding_draft';
+// Never persisted: secrets, identity and payout numbers, and the photo data
+// URL. The user re-enters them after a reload.
+const SENSITIVE_FIELDS = ['password', 'confirmPassword', 'idNumber', 'accountNumber'] as const;
 
 /**
  * Personal Shopper onboarding — seven steps in the handyman form's shell.
@@ -52,7 +58,8 @@ const DRAFT_KEY = 'shopper_onboarding_draft';
  */
 export default function ShopperOnboardingPage() {
   const router = useRouter();
-  const { data: user } = useCurrentUser();
+  const userQuery = useCurrentUser();
+  const user = userQuery.data;
   const submitOnboarding = useSubmitOnboarding();
   // The form stores labels; the API takes ids, so labels are resolved against
   // the server's lookups when the application is submitted.
@@ -64,7 +71,6 @@ export default function ShopperOnboardingPage() {
   const [draft, setDraft] = useState<ShopperOnboardingDraft>(EMPTY_DRAFT);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [isVerifyingBank, setIsVerifyingBank] = useState(false);
-  const [isLoaded, setIsLoaded] = useState(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
   // Verification status is a backend decision; until submission it is local.
@@ -72,26 +78,28 @@ export default function ShopperOnboardingPage() {
 
   /* -------------------------------------------------------------- draft I/O */
 
-  useEffect(() => {
-    const saved = localStorage.getItem(DRAFT_KEY);
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed.draft) setDraft({ ...EMPTY_DRAFT, ...parsed.draft });
-        // Clamp: an older draft may have been saved on a step that no longer exists.
-        if (parsed.step) setStep(Math.min(Math.max(1, parsed.step), TOTAL_STEPS));
-        if (parsed.photoPreview) setPhotoPreview(parsed.photoPreview);
-      } catch {
-        // A corrupt draft should not block onboarding; start clean.
+  const draftSnapshot = useMemo(
+    () => ({ draft: omitFields(draft, SENSITIVE_FIELDS), step }),
+    [draft, step]
+  );
+  const { ready: isLoaded, clear: clearDraft } = useOnboardingDraft({
+    base: DRAFT_KEY_BASE,
+    userId: user?.id,
+    userPending: userQuery.isPending,
+    reset: () => {
+      setDraft(EMPTY_DRAFT);
+      setStep(1);
+    },
+    restore: (saved) => {
+      const savedDraft = saved.draft as Partial<ShopperOnboardingDraft> | undefined;
+      if (savedDraft) setDraft({ ...EMPTY_DRAFT, ...savedDraft });
+      // Clamp: an older draft may have been saved on a step that no longer exists.
+      if (typeof saved.step === 'number') {
+        setStep(Math.min(Math.max(1, saved.step), TOTAL_STEPS));
       }
-    }
-    setIsLoaded(true);
-  }, []);
-
-  useEffect(() => {
-    if (!isLoaded) return;
-    localStorage.setItem(DRAFT_KEY, JSON.stringify({ draft, step, photoPreview }));
-  }, [draft, step, photoPreview, isLoaded]);
+    },
+    snapshot: draftSnapshot,
+  });
 
   // Seed identity from the session once, without clobbering typed edits.
   useEffect(() => {
@@ -280,7 +288,7 @@ export default function ShopperOnboardingPage() {
       onSuccess: () => {
         setStatus('Submitted');
         setStep(TOTAL_STEPS);
-        localStorage.removeItem(DRAFT_KEY);
+        clearDraft();
       },
       onError: (error) => {
         if (error.statusCode === 404) {
@@ -323,7 +331,13 @@ export default function ShopperOnboardingPage() {
     router.push('/shopper');
   };
 
-  if (!isLoaded) return null;
+  if (!isLoaded) {
+    return (
+      <div role="status" aria-label="Loading" className="flex min-h-[50vh] items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin" />
+      </div>
+    );
+  }
 
   const meta = STEP_META[step - 1];
   const stepProps = { draft, set, toggle };

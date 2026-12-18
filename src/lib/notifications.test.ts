@@ -13,7 +13,7 @@ describe('lib/notifications', () => {
     body = { success: true, message: 'ok', data: null };
     global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       calls.push({ url: new URL(String(input)), init });
-      return { ok: true, status: 200, json: async () => body } as Response;
+      return { ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body) } as Response;
     }) as unknown as typeof fetch;
   });
 

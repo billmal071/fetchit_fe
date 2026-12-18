@@ -15,6 +15,7 @@ const captureFetch = (response: unknown, init: { ok?: boolean; status?: number }
       ok: init.ok ?? true,
       status: init.status ?? 200,
       json: async () => response,
+      text: async () => JSON.stringify(response),
     } as Response;
   }) as unknown as typeof fetch;
   return calls;
