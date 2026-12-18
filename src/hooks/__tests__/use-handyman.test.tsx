@@ -193,4 +193,19 @@ describe('useCompleteProfile', () => {
       verificationStatus: 'PROFILE_COMPLETE', user: { id: 'u' }, documents: [{ id: 'd' }],
     });
   });
+  it('records the confirmed status when no profile was cached (initial GET failed)', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    jest.spyOn(client, 'invalidateQueries').mockResolvedValue(undefined);
+    service.completeProfile.mockResolvedValue({ id: 'hp', verificationStatus: 'PROFILE_COMPLETE' } as never);
+    const { result } = renderHook(() => useCompleteProfile(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ bio: 'b' } as never);
+    });
+    expect(client.getQueryData(['handyman', 'profile'])).toMatchObject({
+      id: 'hp', verificationStatus: 'PROFILE_COMPLETE',
+    });
+  });
 });

@@ -46,7 +46,8 @@ beforeEach(() => {
       if (method === 'PATCH') patchBodies.push(JSON.parse(String(init?.body)));
       data = PROFILE;
     }
-    return { ok: true, status: 200, json: async () => ({ success: true, data }) } as Response;
+    const body = { success: true, data };
+    return { ok: true, status: 200, text: async () => JSON.stringify(body), json: async () => body } as Response;
   }) as unknown as typeof fetch;
 });
 

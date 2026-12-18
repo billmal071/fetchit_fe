@@ -165,7 +165,9 @@ function mergeSavedProfile(queryClient: QueryClient, saved: HandymanProfile) {
   if (!saved) return;
   const { categories, categoryIds, ...rest } = saved;
   queryClient.setQueryData<HandymanProfile>(handymanKeys.profile(), (old) => {
-    if (!old) return old;
+    // No cached profile (initial GET failed): record the saved one so the
+    // confirmed status survives even if the invalidation GET also fails.
+    if (!old) return saved;
     const carriesCategories = Boolean(categoryIds?.length);
     return {
       ...old,
