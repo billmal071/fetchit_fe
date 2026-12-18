@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { draftKey, removeDraft, saveDraft } from '@/lib/onboarding-draft';
 
 interface Options {
@@ -33,32 +33,29 @@ export function useOnboardingDraft({
   snapshot,
 }: Options) {
   const key = userId ? draftKey(base, userId) : null;
+  // While users/me is loading with no user there is nothing to decide yet.
+  const pending = userPending && !key;
   // undefined = nothing resolved yet; null = resolved with no user.
   const [loadedKey, setLoadedKey] = useState<string | null | undefined>(undefined);
-  const cbRef = useRef({ reset, restore });
-  // Effects run in order, so this is current before the load effect below.
-  useEffect(() => {
-    cbRef.current = { reset, restore };
-  });
 
-  useEffect(() => {
-    if (userPending && !key) return;
-    cbRef.current.reset();
+  // Load on key change, during render ("adjusting state when a key changes"),
+  // so no effect has to set state. Reset first so one user's values are never
+  // saved under another user's key; a corrupt draft starts clean.
+  if (!pending && loadedKey !== key) {
+    setLoadedKey(key);
+    reset();
     if (key) {
       try {
         const raw = localStorage.getItem(key);
         const parsed = raw ? JSON.parse(raw) : null;
-        if (parsed && typeof parsed === 'object') cbRef.current.restore(parsed);
+        if (parsed && typeof parsed === 'object') restore(parsed);
       } catch {
         // A corrupt draft should not block onboarding; start clean.
       }
     }
-    // Syncing with an external system (localStorage) on key change.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLoadedKey(key);
-  }, [key, userPending]);
+  }
 
-  const ready = loadedKey === key && !(userPending && !key);
+  const ready = !pending && loadedKey === key;
 
   useEffect(() => {
     if (!ready || !key) return;
