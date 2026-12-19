@@ -74,7 +74,10 @@ function useAdminGuard<T extends UseQueryResult<unknown, ApiError>>(query: T): T
   // Placeholder data reports dataUpdatedAt 0, so judge it by when the data it
   // stands in for was really loaded: the last non-placeholder result seen here.
   const [realUpdatedAt, setRealUpdatedAt] = useState(0);
-  if (!query.isPlaceholderData && realUpdatedAt !== query.dataUpdatedAt) {
+  // A data-less result (e.g. a first error after a filter change) reports
+  // dataUpdatedAt 0 and must not reset it, or a later valid placeholder would
+  // be judged as loaded at 0 and masked as pre-denial data.
+  if (!query.isPlaceholderData && query.data !== undefined && realUpdatedAt !== query.dataUpdatedAt) {
     setRealUpdatedAt(query.dataUpdatedAt);
   }
   const loadedAt = query.isPlaceholderData ? realUpdatedAt : query.dataUpdatedAt;

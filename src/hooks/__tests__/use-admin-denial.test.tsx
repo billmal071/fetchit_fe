@@ -93,6 +93,44 @@ describe('useHandymanForReview denial handling', () => {
     release({ data: ['after-2'] });
   });
 
+  it('a data-less error does not make a later valid placeholder look pre-denial', async () => {
+    const { wrapper } = setup();
+    const shoppers = adminShopperService as jest.Mocked<typeof adminShopperService>;
+    service.getHandymanForReview.mockResolvedValueOnce(profile as never);
+    shoppers.list.mockResolvedValueOnce({ data: ['before'] } as never);
+    const { result, rerender } = renderHook(
+      ({ page }: { page: number }) => ({
+        review: useHandymanForReview('p1'),
+        list: useShopperApplications({ page } as never),
+      }),
+      { wrapper, initialProps: { page: 1 } }
+    );
+    await waitFor(() => expect(result.current.list.data).toBeDefined());
+
+    service.getHandymanForReview.mockRejectedValueOnce(new ApiError('denied', 403, 'Forbidden'));
+    await result.current.review.refetch();
+    await waitFor(() => expect(result.current.list.data).toBeUndefined());
+
+    // A page loaded after the denial is legitimate data.
+    shoppers.list.mockResolvedValueOnce({ data: ['after'] } as never);
+    rerender({ page: 5 });
+    await waitFor(() => expect(result.current.list.data).toEqual({ data: ['after'] }));
+
+    // A filter that fails without data must not reset what the hook knows.
+    shoppers.list.mockRejectedValueOnce(new ApiError('down', 503, 'Unavailable'));
+    rerender({ page: 7 });
+    await waitFor(() => expect(result.current.list.isError).toBe(true));
+    expect(result.current.list.data).toBeUndefined();
+
+    // The placeholder is the post-denial page, so it must be shown.
+    let release!: (v: unknown) => void;
+    shoppers.list.mockReturnValueOnce(new Promise((r) => (release = r)) as never);
+    rerender({ page: 6 });
+    await waitFor(() => expect(result.current.list.isPlaceholderData).toBe(true));
+    expect(result.current.list.data).toEqual({ data: ['after'] });
+    release({ data: ['after-6'] });
+  });
+
   it('does not retry a denial but retries other failures', () => {
     expect(retryUnlessDenied(0, new ApiError('x', 401, 'U'))).toBe(false);
     expect(retryUnlessDenied(0, new ApiError('x', 403, 'F'))).toBe(false);

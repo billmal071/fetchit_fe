@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ConfirmAction } from '@/app/components/dashboard/customer/confirm-action';
 import { Request } from '@/types/dashboard';
-import { Trash2, ArrowRight } from 'lucide-react';
+import { MessageCircle, Trash2, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { KnownApplicationStatus } from '@/types/handyman';
 
@@ -15,6 +15,7 @@ interface RequestCardProps {
   onAccept?: () => void;
   onDecline?: () => void;
   onComplete?: () => void;
+  onChat?: () => void;
   onDelete?: () => void;
   /**
    * Renders the design's "Cancel Request" pill (Jobs page, node 3440:468):
@@ -76,6 +77,7 @@ export function RequestCard({
   onAccept,
   onDecline,
   onComplete,
+  onChat,
   onDelete,
   onCancel,
   onStart,
@@ -194,6 +196,10 @@ export function RequestCard({
 
           {!onCancel && tabType === 'ongoing' && (
             <>
+              <ActionPill variant="neutral" onClick={onChat} disabled={isBusy}>
+                <MessageCircle className="h-4 w-4" />
+                Chat
+              </ActionPill>
               {onCancelJob && (
                 <ConfirmAction
                   trigger={

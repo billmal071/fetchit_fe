@@ -2,6 +2,7 @@
 
 import { ClipboardList, PlusCircle } from 'lucide-react';
 import {
+  ChatBubblesIcon,
   HomeIcon,
   SettingsGearIcon,
   WalletIcon,
@@ -15,6 +16,7 @@ const ITEMS: RailItem[] = [
   { id: 'home', label: 'Dashboard', href: '/customer', icon: (a) => <HomeIcon className={ICON} active={a} /> },
   { id: 'requests', label: 'My requests', href: '/customer/requests', icon: () => <ClipboardList className={ICON} strokeWidth={1.5} /> },
   { id: 'new', label: 'Post a job', href: '/customer/requests/new', icon: () => <PlusCircle className={ICON} strokeWidth={1.5} />, hideOnMobile: true },
+  { id: 'chat', label: 'Chat', href: '/customer/chat', icon: () => <ChatBubblesIcon className={ICON} /> },
   { id: 'wallet', label: 'Wallet', href: '/customer/wallet', icon: () => <WalletIcon className={ICON} /> },
 ];
 

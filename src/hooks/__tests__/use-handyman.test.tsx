@@ -289,4 +289,43 @@ describe('profile saves and category / session safety', () => {
       id: 'hp2', bio: 'other', categoryIds: ['z'],
     });
   });
+
+  const jwt = (sub: string) => `h.${btoa(JSON.stringify({ sub })).replace(/=+$/, '')}.s`;
+
+  afterEach(() => localStorage.clear());
+
+  it('still merges a save when /users/me has no cached data (ownership from the token)', async () => {
+    const { client, wrapper } = setup();
+    localStorage.setItem('accessToken', jwt('u1'));
+    service.completeProfile.mockResolvedValue({
+      id: 'hp', verificationStatus: 'PROFILE_COMPLETE', bio: 'b',
+    } as never);
+    const { result } = renderHook(() => useCompleteProfile(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ bio: 'b' } as never);
+    });
+    // No /users/me, no cached profile: the confirmed status must still be recorded.
+    expect(client.getQueryData(['handyman', 'profile'])).toMatchObject({
+      verificationStatus: 'PROFILE_COMPLETE',
+    });
+  });
+
+  it('does not merge when the token switches to another account mid-save, even with no /users/me', async () => {
+    const { client, wrapper } = setup();
+    localStorage.setItem('accessToken', jwt('u1'));
+    let resolve!: (p: unknown) => void;
+    service.updateProfile.mockReturnValue(new Promise((r) => (resolve = r)) as never);
+    const { result } = renderHook(() => useUpdateProfile(), { wrapper });
+    let pending!: Promise<unknown>;
+    act(() => {
+      pending = result.current.mutateAsync({ bio: 'b' });
+    });
+    await waitFor(() => expect(service.updateProfile).toHaveBeenCalled());
+    localStorage.setItem('accessToken', jwt('u2'));
+    await act(async () => {
+      resolve({ id: 'hp1', bio: 'mine' });
+      await pending;
+    });
+    expect(client.getQueryData(['handyman', 'profile'])).toBeUndefined();
+  });
 });

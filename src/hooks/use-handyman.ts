@@ -9,7 +9,7 @@ import {
   type UseQueryOptions,
 } from '@tanstack/react-query';
 import { handymanService } from '@/lib/handyman';
-import type { ApiError } from '@/lib/api-client';
+import { getSessionUserId, type ApiError } from '@/lib/api-client';
 import { userKeys } from '@/hooks/use-user';
 import type { User } from '@/types/auth';
 import type {
@@ -156,9 +156,13 @@ export function useBrowseRequests(
 /* Mutations                                                                   */
 /* -------------------------------------------------------------------------- */
 
-/** Id of the account whose session the cache currently belongs to. */
+/**
+ * Id of the account the session belongs to. The token's user id comes first so
+ * ownership is known even while /users/me is pending or failed; the cached
+ * account is the fallback for a token that carries no readable id.
+ */
 function cachedUserId(queryClient: QueryClient): string | undefined {
-  return queryClient.getQueryData<User>(userKeys.me)?.id;
+  return getSessionUserId() ?? queryClient.getQueryData<User>(userKeys.me)?.id;
 }
 
 /**

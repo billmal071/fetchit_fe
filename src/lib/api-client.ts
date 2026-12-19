@@ -89,6 +89,26 @@ const secondsUntilExpiry = (token: string): number | null => {
 };
 
 /**
+ * Id (`sub`) of the account the stored access token belongs to, or null when
+ * there is no readable token. Read from the token, not from a cached query, so
+ * it is available while /users/me is still pending or has failed.
+ */
+export const getSessionUserId = (): string | null => {
+  const token = getAccessToken();
+  if (!token) return null;
+  try {
+    const payload = token.split('.')[1];
+    if (!payload) return null;
+    const { sub } = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as {
+      sub?: unknown;
+    };
+    return typeof sub === 'string' && sub ? sub : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
  * The proxy guards routes off an `accessToken` cookie while requests
  * authenticate from localStorage, so both have to move together — otherwise a
  * stale cookie waves you into a dashboard whose every call 401s. The cookie
