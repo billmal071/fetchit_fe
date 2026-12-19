@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
-import { adminService } from '@/lib/admin';
+import { adminService, adminShopperService } from '@/lib/admin';
 import { ApiError } from '@/lib/api-client';
-import { retryUnlessDenied, useHandymanForReview, usePendingHandymen } from '../use-admin';
+import { retryUnlessDenied, useHandymanForReview, usePendingHandymen, useShopperApplications } from '../use-admin';
 
 jest.mock('@/lib/admin', () => ({
   adminService: { getHandymanForReview: jest.fn(), getPendingHandymen: jest.fn() },
-  adminShopperService: {},
+  adminShopperService: { list: jest.fn() },
 }));
 jest.mock('@/lib/admin-shopping-config', () => ({ adminShoppingConfigService: {} }));
 
@@ -59,6 +59,38 @@ describe('useHandymanForReview denial handling', () => {
     await result.current.review.refetch();
     await waitFor(() => expect(result.current.pending.data).toBeUndefined());
     expect(result.current.review.data).toBeUndefined();
+  });
+
+  it('keeps placeholder data that was loaded after the denial', async () => {
+    const { wrapper } = setup();
+    const shoppers = adminShopperService as jest.Mocked<typeof adminShopperService>;
+    service.getHandymanForReview.mockResolvedValueOnce(profile as never);
+    shoppers.list.mockResolvedValueOnce({ data: ['before'] } as never);
+    const { result, rerender } = renderHook(
+      ({ page }: { page: number }) => ({
+        review: useHandymanForReview('p1'),
+        list: useShopperApplications({ page } as never),
+      }),
+      { wrapper, initialProps: { page: 1 } }
+    );
+    await waitFor(() => expect(result.current.list.data).toBeDefined());
+
+    service.getHandymanForReview.mockRejectedValueOnce(new ApiError('denied', 403, 'Forbidden'));
+    await result.current.review.refetch();
+    await waitFor(() => expect(result.current.list.data).toBeUndefined());
+
+    shoppers.list.mockResolvedValueOnce({ data: ['after-1'] } as never);
+    rerender({ page: 5 });
+    // still the pre-denial page as placeholder: must stay hidden
+    expect(result.current.list.data).toBeUndefined();
+    await waitFor(() => expect(result.current.list.data).toEqual({ data: ['after-1'] }));
+
+    let release!: (v: unknown) => void;
+    shoppers.list.mockReturnValueOnce(new Promise((r) => (release = r)) as never);
+    rerender({ page: 6 });
+    await waitFor(() => expect(result.current.list.isPlaceholderData).toBe(true));
+    expect(result.current.list.data).toEqual({ data: ['after-1'] });
+    release({ data: ['after-2'] });
   });
 
   it('does not retry a denial but retries other failures', () => {
