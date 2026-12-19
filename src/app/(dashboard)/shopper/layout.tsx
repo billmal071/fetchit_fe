@@ -34,7 +34,7 @@ export default function ShopperLayout({ children }: { children: React.ReactNode 
       <ShopperSidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopNav
-          profileHref="/shopper/profile"
+          profileHref="/shopper/settings"
           searchPlaceholder="Search shopping requests..."
         />
         <main className="flex-1 pb-24 md:pb-8">

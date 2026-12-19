@@ -158,8 +158,10 @@ export function useUpdateProfile() {
   const queryClient = useQueryClient();
   return useMutation<HandymanProfile, ApiError, UpdateProfilePayload>({
     mutationFn: (data) => handymanService.updateProfile(data),
-    onSuccess: (profile) => {
-      queryClient.setQueryData(handymanKeys.profile(), profile);
+    onSuccess: () => {
+      // The PATCH/complete responses omit `user`/`documents`; refetch instead of
+      // overwriting the cached profile with the partial response.
+      queryClient.invalidateQueries({ queryKey: handymanKeys.profile() });
       queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
     },
   });
@@ -169,8 +171,10 @@ export function useCompleteProfile() {
   const queryClient = useQueryClient();
   return useMutation<HandymanProfile, ApiError, CompleteProfilePayload>({
     mutationFn: (data) => handymanService.completeProfile(data),
-    onSuccess: (profile) => {
-      queryClient.setQueryData(handymanKeys.profile(), profile);
+    onSuccess: () => {
+      // The PATCH/complete responses omit `user`/`documents`; refetch instead of
+      // overwriting the cached profile with the partial response.
+      queryClient.invalidateQueries({ queryKey: handymanKeys.profile() });
       queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
     },
   });
@@ -200,8 +204,8 @@ export function useSubmitDocuments() {
   const queryClient = useQueryClient();
   return useMutation<HandymanProfile, ApiError, void>({
     mutationFn: () => handymanService.submitDocuments(),
-    onSuccess: (profile) => {
-      queryClient.setQueryData(handymanKeys.profile(), profile);
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: handymanKeys.profile() });
       // Verification status gates the whole dashboard, so refresh it too.
       queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
       queryClient.invalidateQueries({ queryKey: handymanKeys.documents() });

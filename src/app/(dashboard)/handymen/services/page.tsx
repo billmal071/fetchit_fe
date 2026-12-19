@@ -1,7 +1,6 @@
 'use client';
 
 import { Suspense, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { parseAsStringLiteral, useQueryState } from 'nuqs';
 import { toast } from 'sonner';
 import { RequestCard } from '@/app/components/dashboard/handymen/request-card';
@@ -43,8 +42,6 @@ const PAGE_SIZE = 20;
 const NEEDS_START = new Set(['ASSIGNED', 'ACCEPTED']);
 
 function JobsPageContent() {
-  const router = useRouter();
-
   const [tab, setTab] = useQueryState(
     'tab',
     parseAsStringLiteral(TABS).withDefault('new')
@@ -282,7 +279,6 @@ function JobsPageContent() {
                   }
                   awaitingConfirmation={rawStatus === 'AWAITING_CONFIRMATION'}
                   onComplete={() => handleComplete(request)}
-                  onChat={() => router.push('/handymen/chat')}
                   onDelete={() => hide(request, 'Removed from your list')}
                   onCancel={
                     pendingApplicationId ? () => handleWithdraw(pendingApplicationId) : undefined
