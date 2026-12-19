@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
-import { Field, FIELD } from '@/app/components/dashboard/customer/form-field';
+import { Field, FIELD } from '@/app/components/dashboard/shell/form-field';
 import { ConfirmAction } from '@/app/components/dashboard/customer/confirm-action';
 import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
 import { MoneyBreakdown } from '@/app/components/dashboard/shopper/money-breakdown';
@@ -16,7 +16,8 @@ import {
   useSubmitOffer,
   useWithdrawOffer,
 } from '@/hooks/use-shopper';
-import { breakdownRows, formatDeadline, formatNaira, parseOffer } from '@/lib/shopper-adapters';
+import { breakdownRows, formatDeadline, formatNaira } from '@/lib/shopper-adapters';
+import { parseOffer } from '@/lib/validations/shopping';
 import { describeItem } from '@/lib/shopping-adapters';
 import type { ShopperOffer, ShoppingRequest, SubmitOfferPayload } from '@/types/shopper';
 
@@ -209,7 +210,7 @@ function OfferForm({ request, closed }: { request: ShoppingRequest; closed: bool
         </Field>
       </div>
 
-      <Field label="Note to customer (optional)" htmlFor="offer-note">
+      <Field label="Note to customer (optional)" htmlFor="offer-note" error={shown.note}>
         <textarea
           id="offer-note"
           rows={3}

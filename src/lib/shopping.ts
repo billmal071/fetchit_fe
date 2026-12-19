@@ -1,4 +1,4 @@
-import { apiClient } from './api-client';
+import { apiClient, ApiError } from './api-client';
 import type { ApiSuccessResponse } from '@/types/auth';
 import type { PaginatedResponse } from '@/types/api';
 import type {
@@ -9,8 +9,17 @@ import type {
   ShoppingRequestParams,
 } from '@/types/shopping';
 
-/** The API's page-size ceiling is 100; one customer won't have more live orders than this. */
-const ORDER_LOOKUP_LIMIT = 50;
+/** The API's page-size ceiling. */
+const ORDER_LOOKUP_LIMIT = 100;
+
+/**
+ * Ids can come from the address bar, and `new URL` resolves dots and slashes, so
+ * an unescaped one could reach another endpoint. Encoding leaves dots alone.
+ */
+function pathId(id: string): string {
+  if (/^\.*$/.test(id)) throw new ApiError('Not found', 404);
+  return encodeURIComponent(id);
+}
 
 /**
  * `/shopping-requests` and `/shopping-orders`: CUSTOMER only. Behind the
@@ -34,7 +43,7 @@ export const shoppingService = {
   /** GET /shopping-requests/:id, with its offers. */
   async get(id: string): Promise<CustomerShoppingRequestDetail> {
     const response = await apiClient.get<ApiSuccessResponse<CustomerShoppingRequestDetail>>(
-      `/shopping-requests/${id}`,
+      `/shopping-requests/${pathId(id)}`,
       { auth: true }
     );
     return response.data;
@@ -53,7 +62,7 @@ export const shoppingService = {
   /** DELETE /shopping-requests/:id: only while OPEN (409 otherwise). */
   async cancel(id: string): Promise<CustomerShoppingRequest> {
     const response = await apiClient.delete<ApiSuccessResponse<CustomerShoppingRequest>>(
-      `/shopping-requests/${id}`,
+      `/shopping-requests/${pathId(id)}`,
       { auth: true }
     );
     return response.data;
@@ -62,7 +71,7 @@ export const shoppingService = {
   /** POST /shopping-requests/:id/offers/:offerId/accept: creates an unpaid order. */
   async acceptOffer(requestId: string, offerId: string): Promise<CustomerShoppingOrder> {
     const response = await apiClient.post<ApiSuccessResponse<CustomerShoppingOrder>>(
-      `/shopping-requests/${requestId}/offers/${offerId}/accept`,
+      `/shopping-requests/${pathId(requestId)}/offers/${pathId(offerId)}/accept`,
       undefined,
       { auth: true }
     );
@@ -71,16 +80,22 @@ export const shoppingService = {
 
   /**
    * The order made from a request, or null. The request carries no order id yet,
-   * so this looks through the active orders, then the completed ones.
+   * so this looks through every page of the active orders, then the completed ones.
    */
   async getOrderForRequest(requestId: string): Promise<CustomerShoppingOrder | null> {
     for (const filter of ['active', 'completed']) {
-      const response = await apiClient.get<PaginatedResponse<CustomerShoppingOrder>>(
-        '/shopping-orders',
-        { auth: true, params: { filter, limit: String(ORDER_LOOKUP_LIMIT) } }
-      );
-      const order = (response.data ?? []).find((item) => item.requestId === requestId);
-      if (order) return order;
+      let page = 1;
+      let totalPages = 1;
+      do {
+        const response = await apiClient.get<PaginatedResponse<CustomerShoppingOrder>>(
+          '/shopping-orders',
+          { auth: true, params: { filter, limit: String(ORDER_LOOKUP_LIMIT), page: String(page) } }
+        );
+        const order = (response.data ?? []).find((item) => item.requestId === requestId);
+        if (order) return order;
+        totalPages = response.meta?.totalPages ?? 1;
+        page += 1;
+      } while (page <= totalPages);
     }
     return null;
   },
@@ -88,7 +103,7 @@ export const shoppingService = {
   /** POST /shopping-orders/:id/cancel: only before the shopper accepts; the request reopens. */
   async cancelOrder(id: string): Promise<CustomerShoppingOrder> {
     const response = await apiClient.post<ApiSuccessResponse<CustomerShoppingOrder>>(
-      `/shopping-orders/${id}/cancel`,
+      `/shopping-orders/${pathId(id)}/cancel`,
       {},
       { auth: true }
     );

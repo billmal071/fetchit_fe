@@ -249,7 +249,7 @@ function JobsPageContent() {
         </div>
 
         <div className="flex flex-col gap-4 p-4 sm:gap-5 sm:p-5">
-          <SearchNotice term={term} />
+          <SearchNotice term={term} total={activeQuery.data?.meta?.total} />
           {activeQuery.isLoading || (tab === 'new' && applicationsQuery.isLoading) ? (
             Array.from({ length: 3 }).map((_, index) => (
               <div

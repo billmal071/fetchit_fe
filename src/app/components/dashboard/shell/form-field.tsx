@@ -1,7 +1,7 @@
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 
-/** Shared look for native selects and textareas in the customer forms. */
+/** Shared look for native selects and textareas in the dashboard forms. */
 export const FIELD =
   'h-11 w-full rounded-lg border border-hairline bg-surface px-3 text-sm text-strong focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none';
 

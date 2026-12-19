@@ -78,7 +78,7 @@ function RequestsContent() {
           />
         </div>
 
-        <SearchNotice term={term} />
+        <SearchNotice term={term} total={requestsQuery.data?.meta?.total} />
 
         <QueryState
           isLoading={requestsQuery.isLoading}

@@ -2,7 +2,6 @@
 
 import { PlusCircle, ShoppingBasket, Wrench } from 'lucide-react';
 import {
-  ChatBubblesIcon,
   HomeIcon,
   SettingsGearIcon,
   WalletIcon,
@@ -18,8 +17,7 @@ const ITEMS: RailItem[] = [
   { id: 'shopping', label: 'Shopping lists', href: '/customer/shopping-requests', flag: FEATURE_FLAG_KEYS.SHOPPER_MARKETPLACE, icon: () => <ShoppingBasket className={ICON} strokeWidth={1.5} /> },
   { id: 'requests', label: 'Handyman jobs', href: '/customer/requests', icon: () => <Wrench className={ICON} strokeWidth={1.5} /> },
   { id: 'new', label: 'New request', href: '/customer/requests/new', icon: () => <PlusCircle className={ICON} strokeWidth={1.5} />, hideOnMobile: true },
-  { id: 'chat', label: 'Chat', href: '/customer/chat', icon: () => <ChatBubblesIcon className={ICON} /> },
-  { id: 'wallet', label: 'Wallet', href: '/customer/wallet', icon: () => <WalletIcon className={ICON} />, hideOnMobile: true },
+  { id: 'wallet', label: 'Wallet', href: '/customer/wallet', icon: () => <WalletIcon className={ICON} /> },
 ];
 
 const BOTTOM_ITEMS: RailItem[] = [

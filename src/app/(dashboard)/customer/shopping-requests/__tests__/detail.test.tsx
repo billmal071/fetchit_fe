@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Page from '../[requestId]/page';
 import { shoppingService } from '@/lib/shopping';
@@ -51,7 +51,7 @@ const request = (over: Partial<CustomerShoppingRequestDetail> = {}) =>
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  return render(
     <QueryClientProvider client={client}>
       <Page />
     </QueryClientProvider>
@@ -85,6 +85,35 @@ describe('customer shopping request page', () => {
 
     await waitFor(() => expect(service.acceptOffer).toHaveBeenCalledWith('r1', 'o1'));
     expect(await screen.findByText('Waiting for the shopper to confirm')).toBeInTheDocument();
+  });
+
+  it('cancels an open list, and an order the shopper has not confirmed', async () => {
+    service.get.mockResolvedValue(request());
+    service.cancel.mockResolvedValue(request({ status: 'CANCELLED' }));
+    const { unmount } = renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel list' }));
+    expect(service.cancel).not.toHaveBeenCalled();
+    const listDialog = within(await screen.findByRole('alertdialog'));
+    fireEvent.click(listDialog.getByRole('button', { name: 'Cancel list' }));
+    await waitFor(() => expect(service.cancel).toHaveBeenCalledWith('r1'));
+    unmount();
+
+    const order = {
+      id: 'ord1',
+      reference: 'SO-1',
+      requestId: 'r1',
+      state: 'ASSIGNED',
+      financials: { customerTotal: 12709 },
+      shopper: { displayName: 'Ada' },
+    } as CustomerShoppingOrder;
+    service.get.mockResolvedValue(request({ status: 'ASSIGNED' }));
+    service.getOrderForRequest.mockResolvedValue(order);
+    service.cancelOrder.mockResolvedValue({ ...order, state: 'CANCELLED' });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel order' }));
+    const orderDialog = within(await screen.findByRole('alertdialog'));
+    fireEvent.click(orderDialog.getByRole('button', { name: 'Cancel order' }));
+    await waitFor(() => expect(service.cancelOrder).toHaveBeenCalledWith('ord1'));
   });
 
   it('hides choosing while orders are switched off', async () => {
