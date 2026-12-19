@@ -34,11 +34,9 @@ import type {
 /**
  * Personal Shopper service layer.
  *
- * ⚠ None of these endpoints exist on the API yet. Every call here will 404
- * until the backend ships — see `docs/personal-shopper-backend.md` for the
- * specification each one is written against. The paths follow the same
- * `/api/v1` base and bearer-auth convention as the handyman routes, so no
- * client changes are needed once they land.
+ * Profile, reference data, requests, offers, and accepting and starting an order
+ * are live. The rest still answer 404: see
+ * `docs/backend-requirements-shopping-v1.md`.
  */
 
 /** Drops undefined entries and stringifies the rest for `URLSearchParams`. */

@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { GreetingBanner } from '@/app/components/dashboard/handymen/greeting-banner';
 import { StatCard, StatGrid } from '@/app/components/dashboard/handymen/stat-card';
 import { RequestRow } from '@/app/components/dashboard/handymen/request-row';
+import { ApplyDialog } from '@/app/components/dashboard/handymen/apply-dialog';
 import { RequestDetailModal } from '@/app/components/dashboard/handymen/request-modal.detail';
 import { EmptyState } from '@/app/components/dashboard/handymen/empty-state';
 import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
@@ -33,7 +34,7 @@ import {
   wasAcceptanceNoticeSeen,
 } from '@/lib/handyman-adapters';
 import type { Request } from '@/types/dashboard';
-import type { ServiceRequest } from '@/types/handyman';
+import type { ApplyPayload, ServiceRequest } from '@/types/handyman';
 
 const PREVIEW_LIMIT = 5;
 
@@ -41,6 +42,8 @@ export default function DashboardPage() {
   const router = useRouter();
 
   const [selectedRequest, setSelectedRequest] = useState<Request | null>(null);
+  /** The job whose apply dialog is open. */
+  const [applyingTo, setApplyingTo] = useState<Request | null>(null);
   /**
    * "Decline" has no counterpart in the API — a handyman applies to jobs, they
    * are not offered one they must reject. Until such an endpoint exists a
@@ -129,15 +132,20 @@ export default function DashboardPage() {
     (isVerified && (isBrowseLoading || applicationsQuery.isLoading));
   const ongoingApplicationsCount = ongoingApplicationCount(applications);
 
-  const handleAccept = (request: Request) => {
+  const openApply = (request: Request) => {
+    setSelectedRequest(null);
+    setApplyingTo(request);
+  };
+
+  const handleApply = (request: Request, data: ApplyPayload) => {
     applyMutation.mutate(
-      { id: request.id },
+      { id: request.id, data },
       {
         onSuccess: () => {
           toast.success('Application sent', {
-            description: `${request.user.name} will be notified. You’ll start once they accept.`,
+            description: `You’ll see the job in Ongoing once ${request.user.name} accepts.`,
           });
-          setSelectedRequest(null);
+          setApplyingTo(null);
         },
         onError: (error) => {
           toast.error(error.message || 'Could not apply to this request');
@@ -252,7 +260,7 @@ export default function DashboardPage() {
                   applicationStatus={applicationStatusForRequest(request.id)}
                   isBusy={applyMutation.isPending}
                   onViewDetails={() => setSelectedRequest(request)}
-                  onAccept={() => handleAccept(request)}
+                  onAccept={() => openApply(request)}
                   onDecline={() => handleDecline(request)}
                 />
               ))}
@@ -261,11 +269,18 @@ export default function DashboardPage() {
         </SurfaceCard>
       </div>
 
+      <ApplyDialog
+        request={applyingTo}
+        isPending={applyMutation.isPending}
+        onClose={() => setApplyingTo(null)}
+        onSubmit={handleApply}
+      />
+
       {selectedRequest && (
         <RequestDetailModal
           request={selectedRequest}
           onBack={() => setSelectedRequest(null)}
-          onAccept={() => handleAccept(selectedRequest)}
+          onAccept={() => openApply(selectedRequest)}
           onDecline={() => handleDecline(selectedRequest)}
           applicationStatus={applicationStatusForRequest(selectedRequest.id)}
         />

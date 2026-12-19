@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { LocateFixed } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Field, FIELD } from '@/app/components/dashboard/shell/form-field';
 import { cn } from '@/lib/utils';
 import { useServiceCategories } from '@/hooks/use-handyman';
 import type { CreateServiceRequestPayload, CustomerServiceRequest } from '@/types/customer';
@@ -56,8 +56,6 @@ interface RequestFormProps {
   onSubmit: (payload: CreateServiceRequestPayload) => void;
   onCancel?: () => void;
 }
-
-const FIELD = 'h-11 w-full rounded-lg border border-hairline bg-surface px-3 text-sm text-strong focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none';
 
 export function RequestForm({ initial, submitLabel, isSubmitting, onSubmit, onCancel }: RequestFormProps) {
   const isEdit = Boolean(initial);
@@ -302,36 +300,5 @@ export function RequestForm({ initial, submitLabel, isSubmitting, onSubmit, onCa
         </button>
       </div>
     </form>
-  );
-}
-
-function Field({
-  label,
-  htmlFor,
-  error,
-  compact,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  error?: string;
-  compact?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-2">
-      <Label
-        htmlFor={htmlFor}
-        className={cn('font-ui text-strong', compact ? 'text-xs text-subtle' : 'text-sm')}
-      >
-        {label}
-      </Label>
-      {children}
-      {error && (
-        <p id={`${htmlFor}-error`} role="alert" className="font-ui text-xs text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
   );
 }

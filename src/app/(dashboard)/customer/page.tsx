@@ -2,23 +2,21 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { toast } from 'sonner';
+import { SITE_LINKS } from '@/lib/site';
 import {
   ArrowRight,
   CircleCheck,
-  Crown,
   Handshake,
   Lock,
-  MessageCircle,
   MessageCircleQuestion,
+  ReceiptText,
 } from 'lucide-react';
 
-const POPULAR_REQUESTS = ['Market runs', 'Generator repair', 'House cleaning', 'Errand pickups'];
+const IDEAS = ['Weekly market run', 'Foodstuff for the month', 'Plumbing repair', 'House cleaning'];
 
 const TRUST_POINTS = [
-  { icon: Crown, label: 'Trusted by 2,000+ users', className: 'text-accent-yellow' },
-  { icon: Lock, label: 'Verified shoppers & handymen', className: 'text-amber-500' },
-  { icon: MessageCircle, label: '24/7 in-app support', className: 'text-subtle' },
+  { icon: Lock, label: 'Shoppers & handymen reviewed before they can take work', className: 'text-amber-500' },
+  { icon: ReceiptText, label: 'See the full total before you choose a shopper', className: 'text-subtle' },
 ];
 
 const STEPS = [
@@ -72,17 +70,12 @@ export default function CustomerDashboardPage() {
         <div className="grid gap-6 sm:grid-cols-2">
           <ServiceCard
             image="/personalshopper.png"
-            points={['Grocery shopping', 'Market runs', 'Errands & pickups']}
+            points={['Market runs', 'Foodstuff & groceries', 'Household items']}
             action={
-              // No customer-side shopper request flow exists yet.
-              <button
-                type="button"
-                className={pillClass}
-                onClick={() => toast.info('Personal shopper requests are coming soon.')}
-              >
+              <Link href="/customer/requests/new?service=shopper" className={pillClass}>
                 Request a Shopper
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-              </button>
+              </Link>
             }
           />
           <ServiceCard
@@ -118,9 +111,9 @@ export default function CustomerDashboardPage() {
       </div>
 
       <aside className="bg-surface-raised border-hairline h-fit rounded-2xl border p-5 shadow-md lg:sticky lg:top-24 lg:mt-14">
-        <h2 className="font-heading text-strong text-base font-semibold">Popular Requests Today</h2>
+        <h2 className="font-heading text-strong text-base font-semibold">Ideas to get started</h2>
         <ul className="font-ui text-body mt-3 list-disc space-y-2 pl-8 text-xs">
-          {POPULAR_REQUESTS.map((item) => (
+          {IDEAS.map((item) => (
             <li key={item}>{item}</li>
           ))}
         </ul>
@@ -136,11 +129,19 @@ export default function CustomerDashboardPage() {
           ))}
         </ul>
 
-        {/* No About / Privacy / Terms pages exist yet, so these are labels, not links. */}
         <div className="font-ui text-subtle mt-8 flex justify-center gap-5 text-[11px]">
-          <span>About</span>
-          <span>Privacy</span>
-          <span>Terms</span>
+          <Link href={SITE_LINKS.about} className="hover:text-brand">
+            About
+          </Link>
+          <Link href={SITE_LINKS.privacy} className="hover:text-brand">
+            Privacy
+          </Link>
+          <Link href={SITE_LINKS.terms} className="hover:text-brand">
+            Terms
+          </Link>
+          <Link href={SITE_LINKS.help} className="hover:text-brand">
+            Help
+          </Link>
         </div>
       </aside>
     </div>

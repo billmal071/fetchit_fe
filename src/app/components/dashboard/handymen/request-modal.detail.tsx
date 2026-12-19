@@ -13,6 +13,8 @@ interface RequestDetailModalProps {
   onAccept?: () => void;
   onDecline?: () => void;
   applicationStatus?: KnownApplicationStatus;
+  /** Hides Apply and Decline for a job that is already under way or finished. */
+  readOnly?: boolean;
 }
 
 export function RequestDetailModal({
@@ -21,6 +23,7 @@ export function RequestDetailModal({
   onAccept,
   onDecline,
   applicationStatus,
+  readOnly,
 }: RequestDetailModalProps) {
   const { user, jobDescription, estimatedBudget, images } = request;
   const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(null);
@@ -73,7 +76,7 @@ export function RequestDetailModal({
             </div>
 
             <div className="flex gap-3">
-              {applicationStatus === 'PENDING' ? (
+              {readOnly ? null : applicationStatus === 'PENDING' ? (
                 <span role="status" className="font-ui text-sm font-semibold text-accent-yellow-foreground">
                   Waiting for customer approval
                 </span>
@@ -120,7 +123,9 @@ export function RequestDetailModal({
             <h3 className="font-semibold text-sm text-strong mb-3">Estimated Budget</h3>
             <div className="bg-brand/10 rounded-xl p-4">
               <p className="text-body text-sm font-semibold">
-                ₦{estimatedBudget.min.toLocaleString()} - ₦{estimatedBudget.max.toLocaleString()}
+                {estimatedBudget.min || estimatedBudget.max
+                  ? `₦${estimatedBudget.min.toLocaleString()} - ₦${estimatedBudget.max.toLocaleString()}`
+                  : 'The customer didn’t give a budget.'}
               </p>
             </div>
           </div>
@@ -129,6 +134,7 @@ export function RequestDetailModal({
           <div>
             <h3 className="font-semibold text-sm text-strong mb-3">Images</h3>
             <div className="bg-brand/10 rounded-xl p-4 flex gap-3">
+              {images.length === 0 && <p className="text-body text-sm">No images added.</p>}
               {images.map((image, index) => (
                 <button
                   key={index}

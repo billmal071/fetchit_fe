@@ -28,7 +28,7 @@ export function ShopperRequestCard({ request }: ShopperRequestCardProps) {
               {request.reference ?? `Request ${request.id.slice(0, 8)}`}
             </p>
             {deadline && (
-              <span className="font-ui inline-flex items-center gap-1 text-[11px] font-medium text-accent-yellow-foreground">
+              <span className="font-ui inline-flex items-center gap-1 text-[11px] font-medium text-body">
                 <Clock className="h-3 w-3" aria-hidden />
                 {deadline}
               </span>
