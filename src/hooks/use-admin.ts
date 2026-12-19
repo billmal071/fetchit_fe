@@ -23,7 +23,8 @@ export const adminKeys = {
   pending: () => [...adminKeys.all, 'pending-handymen'] as const,
   pendingList: (params: PendingHandymenParams) => [...adminKeys.pending(), params] as const,
   shoppers: () => [...adminKeys.all, 'shopper-applications'] as const,
-  shopperList: (params: ShopperApplicationsParams) => [...adminKeys.shoppers(), 'list', params] as const,
+  shopperList: (params: ShopperApplicationsParams) =>
+    [...adminKeys.shoppers(), 'list', params] as const,
   shopperReview: (id: string) => [...adminKeys.shoppers(), 'review', id] as const,
   shoppingConfig: () => [...adminKeys.all, 'shopping-config'] as const,
   review: (profileId: string) => [...adminKeys.all, 'handyman-review', profileId] as const,
@@ -33,6 +34,7 @@ export function usePendingHandymen(params: PendingHandymenParams = {}) {
   return useQuery<PaginatedResponse<AdminHandymanProfile>, ApiError>({
     queryKey: adminKeys.pendingList(params),
     queryFn: () => adminService.getPendingHandymen(params),
+    placeholderData: (previous) => previous,
   });
 }
 
@@ -74,7 +76,9 @@ export function useApproveHandyman(profileId: string) {
 }
 
 export function useRejectHandyman(profileId: string) {
-  return useDecision<string>(profileId, (reason) => adminService.rejectHandyman(profileId, { reason }));
+  return useDecision<string>(profileId, (reason) =>
+    adminService.rejectHandyman(profileId, { reason })
+  );
 }
 
 export function useReviewDocument(profileId: string) {
@@ -109,9 +113,7 @@ export function useShopperApplication(id: string) {
 }
 
 /** A decision moves the application out of its current state, so every list is stale. */
-function useShopperDecision<TVars>(
-  mutationFn: (vars: TVars) => Promise<AdminShopperApplication>
-) {
+function useShopperDecision<TVars>(mutationFn: (vars: TVars) => Promise<AdminShopperApplication>) {
   const queryClient = useQueryClient();
   return useMutation<AdminShopperApplication, ApiError, TVars>({
     mutationFn,
@@ -122,15 +124,11 @@ function useShopperDecision<TVars>(
 }
 
 export function useApproveShopper(id: string) {
-  return useShopperDecision<ApproveShopperPayload>((vars) =>
-    adminShopperService.approve(id, vars)
-  );
+  return useShopperDecision<ApproveShopperPayload>((vars) => adminShopperService.approve(id, vars));
 }
 
 export function useRejectShopper(id: string) {
-  return useShopperDecision<RejectShopperPayload>((vars) =>
-    adminShopperService.reject(id, vars)
-  );
+  return useShopperDecision<RejectShopperPayload>((vars) => adminShopperService.reject(id, vars));
 }
 
 export function useShoppingConfig() {

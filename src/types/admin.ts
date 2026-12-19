@@ -12,6 +12,7 @@ import type {
   HandymanProfile,
   PaginationParams,
   ServiceCategory,
+  VerificationStatus,
 } from './handyman';
 import type { AvailabilitySlot, ShopperAccountState, ShopperProfile } from './shopper';
 
@@ -25,7 +26,10 @@ export interface AdminHandymanProfile extends Omit<HandymanProfile, 'categories'
   documents?: AdminHandymanDocument[];
 }
 
-export type PendingHandymenParams = Pick<PaginationParams, 'page' | 'limit'>;
+export interface PendingHandymenParams extends Pick<PaginationParams, 'page' | 'limit'> {
+  /** Omitted = the API default, DOCUMENTS_SUBMITTED. */
+  status?: VerificationStatus;
+}
 
 /** PATCH /admin/handyman-verification/:id/reject */
 export interface RejectHandymanPayload {

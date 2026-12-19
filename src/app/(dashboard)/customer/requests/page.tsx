@@ -2,13 +2,16 @@
 
 import { Suspense } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { parseAsInteger, parseAsString, useQueryState } from 'nuqs';
 import { Plus } from 'lucide-react';
 import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
 import { QueryState } from '@/app/components/dashboard/shopper/query-state';
 import { CustomerRequestCard } from '@/app/components/dashboard/customer/request-card';
+import { SearchNotice } from '@/app/components/dashboard/shell/search-notice';
 import { useCustomerRequests } from '@/hooks/use-customer';
 import { REQUEST_TABS } from '@/lib/customer-adapters';
+import { matchesSearch, SEARCH_LIMIT } from '@/lib/search';
 import { cn } from '@/lib/utils';
 
 const PAGE_SIZE = 10;
@@ -17,12 +20,20 @@ function RequestsContent() {
   const [tabId, setTabId] = useQueryState('status', parseAsString.withDefault('all'));
   const [page, setPage] = useQueryState('page', parseAsInteger.withDefault(1));
 
-  const tab = REQUEST_TABS.find((candidate) => candidate.id === tabId) ?? REQUEST_TABS[0];
-  const requestsQuery = useCustomerRequests({ status: tab.status, page, limit: PAGE_SIZE });
+  const term = useSearchParams().get('q')?.trim() ?? '';
 
-  const requests = requestsQuery.data?.data ?? [];
+  const tab = REQUEST_TABS.find((candidate) => candidate.id === tabId) ?? REQUEST_TABS[0];
+  const requestsQuery = useCustomerRequests({
+    status: tab.status,
+    page: term ? 1 : page,
+    limit: term ? SEARCH_LIMIT : PAGE_SIZE,
+  });
+
+  const requests = (requestsQuery.data?.data ?? []).filter((request) =>
+    matchesSearch(term, request.title, request.description, request.location, request.category?.name)
+  );
   const meta = requestsQuery.data?.meta;
-  const totalPages = meta?.totalPages ?? 1;
+  const totalPages = term ? 1 : (meta?.totalPages ?? 1);
 
   const selectTab = (id: string) => {
     void setTabId(id === 'all' ? null : id);
@@ -32,7 +43,7 @@ function RequestsContent() {
   return (
     <div className="w-full">
       <SurfaceCard
-        title="My requests"
+        title="My handyman jobs"
         action={
           <Link
             href="/customer/requests/new"
@@ -70,13 +81,22 @@ function RequestsContent() {
           })}
         </div>
 
+        <SearchNotice
+          term={term}
+          other={{ href: '/customer/shopping-requests', label: 'Search shopping lists instead' }}
+        />
+
         <QueryState
           isLoading={requestsQuery.isLoading}
           isError={requestsQuery.isError}
           error={requestsQuery.error}
           isEmpty={requests.length === 0}
           emptyMessage={
-            tab.status ? 'No requests with this status.' : 'You haven’t posted a job yet.'
+            term
+              ? 'No jobs match your search.'
+              : tab.status
+                ? 'No requests with this status.'
+                : 'You haven’t posted a job yet.'
           }
           onRetry={() => requestsQuery.refetch()}
         >

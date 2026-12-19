@@ -48,7 +48,7 @@ export default function OrderShoppingPage() {
 
   const fail = (fallback: string) => (error: { statusCode?: number; message?: string }) =>
     toast.error(
-      error.statusCode === 404 ? 'This endpoint isn’t available on the API yet' : error.message || fallback
+      error.statusCode === 404 ? 'This step isn’t available yet' : error.message || fallback
     );
 
   return (
@@ -97,7 +97,7 @@ export default function OrderShoppingPage() {
             <div className="flex flex-col gap-3 p-4 sm:p-5">
               {items.length === 0 && (
                 <p className="font-ui text-xs text-subtle">
-                  The API returned no items for this order.
+                  This order has no items.
                 </p>
               )}
 

@@ -23,8 +23,6 @@ interface QueryStateProps {
 /**
  * Loading / error / empty gate shared by every shopper screen.
  *
- * The shopper endpoints do not exist yet, so in practice this currently renders
- * the error branch everywhere — which is the honest state of the integration.
  * A 404 gets its own copy so it reads as "not built yet" rather than a fault.
  */
 export function QueryState({
@@ -61,15 +59,9 @@ export function QueryState({
       <div className="flex min-h-[30vh] flex-col items-center justify-center gap-3 px-4 text-center">
         <p className="font-ui text-destructive text-sm">
           {notBuilt
-            ? 'This endpoint isn’t available on the API yet.'
+            ? 'This isn’t available yet.'
             : (error?.message ?? 'Something went wrong loading this.')}
         </p>
-        {notBuilt && (
-          <p className="font-ui text-subtle max-w-md text-xs">
-            The screen is wired and typed — see docs/personal-shopper-backend.md for the contract it
-            expects.
-          </p>
-        )}
         {onRetry && !notBuilt && (
           <button
             type="button"

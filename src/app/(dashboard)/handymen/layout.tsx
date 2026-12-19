@@ -1,6 +1,3 @@
-'use client';
-
-import { usePathname } from 'next/navigation';
 import { Sidebar } from '@/app/components/dashboard/handymen/sidebar';
 import { TopNav } from '@/app/components/dashboard/handymen/top-nav';
 
@@ -9,20 +6,6 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const pathname = usePathname();
-  const isChatPage = pathname?.startsWith('/handymen/chat');
-
-  // Chat keeps the fixed shell on purpose: the thread list and the message pane
-  // scroll independently, which only works against a viewport-height container.
-  if (isChatPage) {
-    return (
-      <div className="flex h-screen overflow-hidden bg-surface">
-        <Sidebar />
-        <div className="min-w-0 flex-1 overflow-hidden">{children}</div>
-      </div>
-    );
-  }
-
   return (
     // The document scrolls, so the scrollbar sits at the window's right edge
     // rather than inside a nested pane. The rail and top nav are sticky, so

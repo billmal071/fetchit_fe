@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useQueryState, parseAsStringLiteral } from 'nuqs';
@@ -10,6 +11,7 @@ import { clearOnboardingDrafts } from '@/lib/onboarding-draft';
 import { clearOnboardedMarker } from '@/lib/onboarding';
 import { teardownPushSubscription } from '@/lib/push';
 import { useSessionCache } from '@/hooks/use-user';
+import { SITE_LINKS } from '@/lib/site';
 import { cn } from '@/lib/utils';
 import { GeneralTab } from './general-tab';
 import { PreferenceTab } from './preference-tab';
@@ -29,7 +31,12 @@ const TABS: Array<{ id: TabId; label: string; crumbs: [string, string] }> = [
   },
 ];
 
-const FOOTER_LINKS = ['Legal', 'Contact Support', 'FAQ', 'Feedback'];
+const FOOTER_LINKS = [
+  { label: 'Terms', href: SITE_LINKS.terms },
+  { label: 'Privacy', href: SITE_LINKS.privacy },
+  { label: 'FAQ', href: SITE_LINKS.faq },
+  { label: 'Help', href: SITE_LINKS.help },
+];
 
 export function SettingsShell() {
   const [tab, setTab] = useQueryState(
@@ -115,10 +122,18 @@ export function SettingsShell() {
           {activeTab.id === 'general' && <GeneralTab />}
           {activeTab.id === 'preference' && <PreferenceTab />}
           {activeTab.id === 'privacy' && (
-            <PlaceholderTab title="Privacy settings" />
+            <InfoTab
+              title="Privacy settings"
+              text="A customer sees your phone number only after they hire you. There are no privacy options to change yet."
+              link={{ href: SITE_LINKS.privacy, label: 'Read the Privacy Policy' }}
+            />
           )}
           {activeTab.id === 'earnings' && (
-            <PlaceholderTab title="Earning & Payment Settings" />
+            <InfoTab
+              title="Earning & Payment Settings"
+              text="Customers pay you directly, so there are no payment settings to change."
+              link={{ href: '/handymen/wallet', label: 'See your earnings' }}
+            />
           )}
         </div>
       </div>
@@ -156,20 +171,20 @@ function SettingsFooter({ className }: { className?: string }) {
   return (
     <div className={cn('w-full flex-col gap-4', className)}>
       <ul className="flex flex-wrap items-start gap-x-3 gap-y-1">
-        {FOOTER_LINKS.map((link) => (
+        {FOOTER_LINKS.map(({ label, href }) => (
           <li
-            key={link}
+            key={label}
             className="font-ui flex items-center gap-1.5 text-sm leading-[1.6] text-subtle"
           >
             <span aria-hidden className="text-subtle">
               &bull;
             </span>
-            <button
-              type="button"
+            <Link
+              href={href}
               className="transition-colors hover:text-body focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"
             >
-              {link}
-            </button>
+              {label}
+            </Link>
           </li>
         ))}
       </ul>
@@ -185,13 +200,25 @@ function SettingsFooter({ className }: { className?: string }) {
   );
 }
 
-/** These two tabs exist in the nav but have no design yet. */
-function PlaceholderTab({ title }: { title: string }) {
+/** A tab with nothing to configure yet: explains how it works today. */
+function InfoTab({
+  title,
+  text,
+  link,
+}: {
+  title: string;
+  text: string;
+  link: { href: string; label: string };
+}) {
   return (
     <SettingsCard title={title} radius="lg">
-      <p className="font-label text-[13px] leading-[1.6] text-subtle">
-        This section is coming soon.
-      </p>
+      <p className="font-label text-[13px] leading-[1.6] text-body">{text}</p>
+      <Link
+        href={link.href}
+        className="font-label text-[13px] font-medium text-brand underline underline-offset-4"
+      >
+        {link.label}
+      </Link>
     </SettingsCard>
   );
 }

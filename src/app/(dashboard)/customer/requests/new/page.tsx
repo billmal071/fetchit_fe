@@ -2,11 +2,13 @@
 
 import { Suspense } from 'react';
 import { useRouter } from 'next/navigation';
-import { parseAsStringLiteral, useQueryState } from 'nuqs';
+import { parseAsString, parseAsStringLiteral, useQueryState } from 'nuqs';
 import { ShoppingBasket, Wrench } from 'lucide-react';
 import { toast } from 'sonner';
 import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
+import { NewShoppingRequest } from '@/app/components/dashboard/customer/new-shopping-request';
 import { RequestForm } from '@/app/components/dashboard/customer/request-form';
+import { FeatureGate, FeatureUnavailable } from '@/components/feature-gate';
 import { useCreateRequest } from '@/hooks/use-customer';
 import { cn } from '@/lib/utils';
 
@@ -19,6 +21,8 @@ function NewRequestContent() {
     'service',
     parseAsStringLiteral(SERVICES).withDefault('handyman')
   );
+  // An earlier shopping request to copy the list from.
+  const [copyFromId] = useQueryState('from', parseAsString.withDefault(''));
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 sm:gap-6">
@@ -37,7 +41,6 @@ function NewRequestContent() {
             icon={<ShoppingBasket className="h-6 w-6" aria-hidden />}
             title="Get a personal shopper"
             description="Someone buys your list from the market and delivers it."
-            badge="Coming soon"
           />
         </div>
       </SurfaceCard>
@@ -67,25 +70,9 @@ function NewRequestContent() {
       )}
 
       {service === 'shopper' && (
-        <SurfaceCard title="Personal shopper">
-          <div className="flex flex-col gap-3">
-            <p className="font-ui text-sm text-body">
-              Personal shopping isn’t available yet. When it launches you’ll be able to list exactly
-              what you want — brand, size and quantity — add preparation like cutting or boiling,
-              and choose from shoppers near your market who bid to do it.
-            </p>
-            <p className="font-ui text-sm text-body">
-              For now you can hire a handyman for work at your home.
-            </p>
-            <button
-              type="button"
-              onClick={() => setService(null)}
-              className="font-ui h-11 self-start rounded-full bg-brand px-6 text-sm font-semibold text-white transition-colors hover:bg-brand-hover focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:outline-none"
-            >
-              Hire a handyman instead
-            </button>
-          </div>
-        </SurfaceCard>
+        <FeatureGate flag="shopper_marketplace" fallback={<FeatureUnavailable />}>
+          <NewShoppingRequest copyFromId={copyFromId} />
+        </FeatureGate>
       )}
     </div>
   );
@@ -97,14 +84,12 @@ function ServiceOption({
   icon,
   title,
   description,
-  badge,
 }: {
   selected: boolean;
   onSelect: () => void;
   icon: React.ReactNode;
   title: string;
   description: string;
-  badge?: string;
 }) {
   return (
     <button
@@ -126,14 +111,7 @@ function ServiceOption({
         {icon}
       </span>
       <span className="min-w-0">
-        <span className="flex flex-wrap items-center gap-2">
-          <span className="font-heading-sans text-sm font-semibold text-strong sm:text-base">{title}</span>
-          {badge && (
-            <span className="font-ui rounded-full bg-accent-yellow-soft px-2 py-0.5 text-[10px] font-medium text-accent-yellow-foreground">
-              {badge}
-            </span>
-          )}
-        </span>
+        <span className="font-heading-sans text-sm font-semibold text-strong sm:text-base">{title}</span>
         <span className="font-ui mt-1 block text-xs text-body">{description}</span>
       </span>
     </button>
