@@ -1,5 +1,6 @@
 'use client';
 
+import { retryUnlessDenied } from '@/hooks/use-admin';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
@@ -24,6 +25,7 @@ export function QueryProvider({ children }: ProvidersProps) {
         defaultOptions: {
           queries: {
             staleTime: 60 * 1000,
+            retry: retryUnlessDenied,
             refetchOnWindowFocus: false,
           },
         },

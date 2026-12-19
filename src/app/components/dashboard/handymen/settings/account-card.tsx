@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCurrentUser, useUpdateCurrentUser } from '@/hooks/use-user';
 import { ACCEPTED_UPLOAD_TYPES, uploadFile, validateUpload } from '@/lib/uploads';
+import { toApiPhone } from '@/lib/utils/phone';
 import { ProfileHeader } from '../profile-header';
 import { SettingsCard, EditPillButton } from './settings-card';
 
@@ -28,6 +29,10 @@ export function AccountCard() {
   const [isEditing, setIsEditing] = useState(false);
   const [username, setUsername] = useState('');
   const [phone, setPhone] = useState('');
+  // The phone the draft was seeded from, and whether the user has edited it.
+  // A clear (null) is only sent for a number the user deliberately emptied.
+  const [seededPhone, setSeededPhone] = useState('');
+  const [phoneTouched, setPhoneTouched] = useState(false);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
@@ -36,6 +41,8 @@ export function AccountCard() {
   const startEditing = () => {
     setUsername(user?.username ?? '');
     setPhone(user?.phone ?? '');
+    setSeededPhone(user?.phone ?? '');
+    setPhoneTouched(false);
     setIsEditing(true);
   };
 
@@ -51,8 +58,25 @@ export function AccountCard() {
       return;
     }
 
+    // Empty phone is never sent as '' (the API rejects it). An untouched phone
+    // field is omitted entirely; null (the column is nullable) clears a number
+    // only when the user emptied a phone that was there when editing began.
+    // Local 080… becomes +234….
+    const apiPhone = phoneTouched ? toApiPhone(phone) : undefined;
+    if (apiPhone === null) {
+      toast.error('Enter a valid phone number, e.g. 08012345678 or +2348012345678');
+      return;
+    }
+
     try {
-      await updateUser.mutateAsync({ username: trimmed, phone: phone.trim() });
+      await updateUser.mutateAsync({
+        username: trimmed,
+        ...(apiPhone
+          ? { phone: apiPhone }
+          : phoneTouched && seededPhone && !phone.trim()
+            ? { phone: null }
+            : {}),
+      });
       toast.success('Profile updated');
       setIsEditing(false);
     } catch (error) {
@@ -168,7 +192,10 @@ export function AccountCard() {
                 id="account-phone"
                 type="tel"
                 value={phone}
-                onChange={(event) => setPhone(event.target.value)}
+                onChange={(event) => {
+                  setPhone(event.target.value);
+                  setPhoneTouched(true);
+                }}
                 placeholder="+2348012345678"
               />
             </div>
