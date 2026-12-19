@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import {
   useMutation,
   useQuery,
@@ -73,9 +73,11 @@ function useAdminGuard<T extends UseQueryResult<unknown, ApiError>>(query: T): T
   }, [denied, queryClient]);
   // Placeholder data reports dataUpdatedAt 0, so judge it by when the data it
   // stands in for was really loaded: the last non-placeholder result seen here.
-  const realUpdatedAt = useRef(0);
-  if (!query.isPlaceholderData) realUpdatedAt.current = query.dataUpdatedAt;
-  const loadedAt = query.isPlaceholderData ? realUpdatedAt.current : query.dataUpdatedAt;
+  const [realUpdatedAt, setRealUpdatedAt] = useState(0);
+  if (!query.isPlaceholderData && realUpdatedAt !== query.dataUpdatedAt) {
+    setRealUpdatedAt(query.dataUpdatedAt);
+  }
+  const loadedAt = query.isPlaceholderData ? realUpdatedAt : query.dataUpdatedAt;
   const masked = denied || (deniedAt > 0 && loadedAt <= deniedAt);
   return masked ? { ...query, data: undefined } : query;
 }
