@@ -10,7 +10,7 @@ import { StatCard, StatGrid } from '@/app/components/dashboard/handymen/stat-car
 import { QueryState } from '@/app/components/dashboard/shopper/query-state';
 import { StateChip } from '@/app/components/dashboard/shopper/state-chip';
 import { ConfirmAction } from '@/app/components/dashboard/customer/confirm-action';
-import { FIELD } from '@/app/components/dashboard/customer/form-field';
+import { FIELD } from '@/app/components/dashboard/shell/form-field';
 import { AuditList } from '@/app/components/dashboard/admin/audit-list';
 import { Detail, DetailGrid } from '@/app/components/dashboard/admin/list-controls';
 import { ADMIN_LINK, BackLink } from '@/app/components/dashboard/admin/person-card';

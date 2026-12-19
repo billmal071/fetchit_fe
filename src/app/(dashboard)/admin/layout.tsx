@@ -2,10 +2,12 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { AdminSidebar } from '@/app/components/dashboard/admin/sidebar';
 import { TopNav } from '@/app/components/dashboard/handymen/top-nav';
 import { NoticePage } from '@/app/components/dashboard/shell/notice-page';
+import { purgeAdminCache } from '@/hooks/use-admin';
 import { useAdminAccess } from '@/hooks/use-admin-console';
 import { useCurrentUser } from '@/hooks/use-user';
 import { permissionForPath } from '@/lib/admin-console';
@@ -20,22 +22,17 @@ import { UserRole } from '@/types/auth';
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname() ?? '';
+  const queryClient = useQueryClient();
   // Always re-read the account: a role changed in the database must not be
   // overruled by a `users/me` cached before the change.
-  const {
-    data: user,
-    isFetching,
-    isError,
-    error,
-    refetch,
-  } = useCurrentUser({ refetchOnMount: 'always' });
+  const { data: user, fetchStatus, isError, error, refetch } = useCurrentUser({ refetchOnMount: 'always' });
   // Gate on the first fresh read only. Later background refetches (focus,
   // reconnect, invalidation) must not blank the page the admin is working on.
   // A failed first read does not count: a cached admin shell must not render then.
   const status = (error as { statusCode?: number } | null)?.statusCode;
   const isRejected = isError && (status === 401 || status === 403);
   const [confirmed, setConfirmed] = useState(false);
-  if (!confirmed && user && !isFetching && !isError) setConfirmed(true);
+  if (!confirmed && user && fetchStatus === 'idle' && !isError) setConfirmed(true);
   const isChecking = !user || !confirmed || isRejected;
   const isAdmin = user?.role?.toUpperCase() === UserRole.ADMIN;
   const {
@@ -47,6 +44,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   // A role changed by a super admin shows on the next page opened, not after a reload.
   useEffect(() => refreshAccess(), [pathname, refreshAccess]);
+
+  useEffect(() => {
+    // An explicit denial: drop cached applicant details and signed document links.
+    if (isRejected) purgeAdminCache(queryClient);
+  }, [isRejected, queryClient]);
 
   useEffect(() => {
     // Sign in again when there is no account to check, or the session is

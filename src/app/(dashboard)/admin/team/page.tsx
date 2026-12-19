@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
 import { QueryState } from '@/app/components/dashboard/shopper/query-state';
 import { ConfirmAction } from '@/app/components/dashboard/customer/confirm-action';
-import { Field, FIELD } from '@/app/components/dashboard/customer/form-field';
+import { Field, FIELD } from '@/app/components/dashboard/shell/form-field';
 import {
   useAddTeamMember,
   useAdminAccess,
@@ -17,7 +17,7 @@ import {
 } from '@/hooks/use-admin-console';
 import { PERMISSION_LABELS, adminRoleLabel, formatDateTime } from '@/lib/admin-console';
 import { cn } from '@/lib/utils';
-import { loginSchema } from '@/lib/validations/auth';
+import { teamMemberSchema } from '@/lib/validations/admin';
 import type {
   AdminPermission,
   AdminRole,
@@ -26,7 +26,6 @@ import type {
 } from '@/types/admin-console';
 
 const AVATAR_FALLBACK = '/images/settings/avatar-default.png';
-const emailSchema = loginSchema.shape.email;
 
 function MemberRow({
   member,
@@ -126,13 +125,10 @@ function AddMember({ roles }: { roles: AdminRoleInfo[] }) {
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    const trimmed = email.trim();
-    if (!emailSchema.safeParse(trimmed).success) {
-      setError('Enter the email of their Fetchit account');
-      return;
-    }
-    setError(undefined);
-    add.mutate({ email: trimmed, adminRole: role }, { onSuccess: () => setEmail('') });
+    const result = teamMemberSchema.safeParse({ email, adminRole: role });
+    setError(result.error?.issues[0].message);
+    if (!result.success) return;
+    add.mutate(result.data, { onSuccess: () => setEmail('') });
   };
 
   return (

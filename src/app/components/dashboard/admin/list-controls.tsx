@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ChevronRight, Search } from 'lucide-react';
-import { FIELD } from '@/app/components/dashboard/customer/form-field';
+import { FIELD } from '@/app/components/dashboard/shell/form-field';
 import { StateChip } from '@/app/components/dashboard/shopper/state-chip';
 import type { Chip, FilterOption } from '@/lib/admin-console';
 import { cn } from '@/lib/utils';

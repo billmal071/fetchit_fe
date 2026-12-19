@@ -12,6 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import { reasonSchema } from '@/lib/validations/admin';
 
 interface ReasonDialogProps {
   trigger: ReactNode;
@@ -41,13 +42,13 @@ export function ReasonDialog({
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const trimmed = reason.trim();
+  const { data: valid } = reasonSchema(maxLength).safeParse(reason);
 
   const handleConfirm = async () => {
-    if (!trimmed) return;
+    if (!valid) return;
     setIsSubmitting(true);
     try {
-      await onConfirm(trimmed);
+      await onConfirm(valid);
       setOpen(false);
       setReason('');
     } catch {
@@ -78,7 +79,7 @@ export function ReasonDialog({
           <Button variant="outline" onClick={() => setOpen(false)} disabled={isSubmitting}>
             Cancel
           </Button>
-          <Button variant="destructive" onClick={handleConfirm} disabled={!trimmed || isSubmitting}>
+          <Button variant="destructive" onClick={handleConfirm} disabled={!valid || isSubmitting}>
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {confirmLabel}
           </Button>

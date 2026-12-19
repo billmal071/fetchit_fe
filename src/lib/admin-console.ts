@@ -1,4 +1,5 @@
 import { apiClient } from './api-client';
+import { requireUuid } from './uuid';
 import type { ApiSuccessResponse } from '@/types/auth';
 import type { PaginatedResponse } from '@/types/handyman';
 import type {
@@ -58,15 +59,16 @@ export const adminConsoleService = {
   overview: (days: OverviewDays) => getOne<AdminOverview>(`overview?days=${days}`),
 
   users: (params: AdminListParams) => getList<AdminUser>('users', params),
-  user: (id: string) => getOne<AdminUserDetail>(`users/${id}`),
-  suspendUser: (id: string, reason: string) =>
-    patch<AdminUserDetail>(`users/${id}/suspend`, { reason }),
-  reactivateUser: (id: string) => patch<AdminUserDetail>(`users/${id}/reactivate`),
-  changeUserRole: (id: string, role: AccountRole) =>
-    patch<AdminUserDetail>(`users/${id}/role`, { role }),
-  closeUser: (id: string, reason: string) =>
-    patch<AdminUserDetail>(`users/${id}/close`, { reason }),
-  restoreUser: (id: string) => patch<AdminUserDetail>(`users/${id}/restore`),
+  user: async (id: string) => getOne<AdminUserDetail>(`users/${requireUuid(id)}`),
+  suspendUser: async (id: string, reason: string) =>
+    patch<AdminUserDetail>(`users/${requireUuid(id)}/suspend`, { reason }),
+  reactivateUser: async (id: string) =>
+    patch<AdminUserDetail>(`users/${requireUuid(id)}/reactivate`),
+  changeUserRole: async (id: string, role: AccountRole) =>
+    patch<AdminUserDetail>(`users/${requireUuid(id)}/role`, { role }),
+  closeUser: async (id: string, reason: string) =>
+    patch<AdminUserDetail>(`users/${requireUuid(id)}/close`, { reason }),
+  restoreUser: async (id: string) => patch<AdminUserDetail>(`users/${requireUuid(id)}/restore`),
 
   team: () => getOne<{ members: AdminTeamMember[]; roles: AdminRoleInfo[] }>('team'),
   addTeamMember: async (email: string, adminRole: AdminRole): Promise<AdminTeamMember> =>
@@ -77,26 +79,30 @@ export const adminConsoleService = {
         auth
       )
     ).data,
-  changeTeamRole: (id: string, adminRole: AdminRole) =>
-    patch<AdminTeamMember>(`team/${id}/role`, { adminRole }),
-  removeTeamMember: (id: string) => apiClient.delete<unknown>(`/admin/team/${id}`, auth),
+  changeTeamRole: async (id: string, adminRole: AdminRole) =>
+    patch<AdminTeamMember>(`team/${requireUuid(id)}/role`, { adminRole }),
+  removeTeamMember: async (id: string) =>
+    apiClient.delete<unknown>(`/admin/team/${requireUuid(id)}`, auth),
 
   jobs: (params: AdminListParams) => getList<AdminJob>('jobs', params),
-  job: (id: string) => getOne<AdminJobDetail>(`jobs/${id}`),
-  cancelJob: (id: string, reason: string) => patch<AdminJobDetail>(`jobs/${id}/cancel`, { reason }),
+  job: async (id: string) => getOne<AdminJobDetail>(`jobs/${requireUuid(id)}`),
+  cancelJob: async (id: string, reason: string) =>
+    patch<AdminJobDetail>(`jobs/${requireUuid(id)}/cancel`, { reason }),
 
   shoppingRequests: (params: AdminListParams) =>
     getList<AdminShoppingRequest>('shopping-requests', params),
-  shoppingRequest: (id: string) => getOne<AdminShoppingRequestDetail>(`shopping-requests/${id}`),
+  shoppingRequest: async (id: string) =>
+    getOne<AdminShoppingRequestDetail>(`shopping-requests/${requireUuid(id)}`),
   shoppingOrders: (params: AdminListParams) =>
     getList<AdminShoppingOrder>('shopping-orders', params),
-  shoppingOrder: (id: string) => getOne<AdminShoppingOrderDetail>(`shopping-orders/${id}`),
+  shoppingOrder: async (id: string) =>
+    getOne<AdminShoppingOrderDetail>(`shopping-orders/${requireUuid(id)}`),
 
   catalogue: (kind: CatalogueKind) => getOne<CatalogueItem[]>(`catalogue/${kind}`),
   createCatalogueItem: (kind: CatalogueKind, payload: CataloguePayload) =>
     apiClient.post<unknown>(`/admin/catalogue/${kind}`, payload, auth),
-  updateCatalogueItem: (kind: CatalogueKind, id: string, payload: CataloguePayload) =>
-    patch<unknown>(`catalogue/${kind}/${id}`, payload),
+  updateCatalogueItem: async (kind: CatalogueKind, id: string, payload: CataloguePayload) =>
+    patch<unknown>(`catalogue/${kind}/${requireUuid(id)}`, payload),
 
   waitlist: (params: AdminListParams) => getList<WaitlistEntry>('waitlist', params),
   auditLogs: (params: AdminListParams) => getList<AuditEntry>('audit-logs', params),

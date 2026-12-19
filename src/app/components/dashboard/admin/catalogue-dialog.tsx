@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
+import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -12,10 +13,11 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { Field, FIELD } from '@/app/components/dashboard/customer/form-field';
+import { Field, FIELD } from '@/app/components/dashboard/shell/form-field';
 import { useSaveCatalogueItem } from '@/hooks/use-admin-console';
 import type { CATALOGUE_KINDS } from '@/lib/admin-console';
 import { cn } from '@/lib/utils';
+import { catalogueItemSchema } from '@/lib/validations/admin';
 import type { CatalogueItem, CataloguePayload } from '@/types/admin-console';
 
 type Kind = (typeof CATALOGUE_KINDS)[number];
@@ -30,7 +32,6 @@ const LABELS: Record<FieldName, string> = {
   fee: 'Fee in naira',
 };
 const MAX_LENGTH: Partial<Record<FieldName, number>> = { description: 1000 };
-const MAX_FEE = 1_000_000;
 
 const textOf = (item: CatalogueItem | undefined, field: FieldName): string =>
   item?.[field] == null ? '' : String(item[field]);
@@ -57,13 +58,14 @@ export function cataloguePayload(
 export function catalogueErrors(
   values: Partial<Record<FieldName, string>>
 ): Partial<Record<FieldName, string>> {
-  const errors: Partial<Record<FieldName, string>> = {};
-  if (!/[a-z0-9]/i.test(values.name ?? '')) errors.name = 'Enter a name';
-  const fee = (values.fee ?? '').trim();
-  if (fee && (!/^\d+$/.test(fee) || Number(fee) > MAX_FEE)) {
-    errors.fee = `Enter a whole number up to ${MAX_FEE.toLocaleString('en-NG')}`;
-  }
-  return errors;
+  const result = catalogueItemSchema.safeParse({ name: '', ...values });
+  if (result.success) return {};
+  return Object.fromEntries(
+    Object.entries(z.flattenError(result.error).fieldErrors).map(([field, messages]) => [
+      field,
+      messages?.[0],
+    ])
+  );
 }
 
 /** Adds an item to one of the catalogue lists, or edits one. */

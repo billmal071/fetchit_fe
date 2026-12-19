@@ -19,6 +19,10 @@ import type {
 
 const key = (...parts: unknown[]) => [...adminKeys.all, 'console', ...parts] as const;
 
+// Lives outside adminKeys.all: a refused page purges those, and losing this answer too would
+// take the whole console back to its loading screen.
+const ACCESS_KEY = ['access', 'admin-permissions'] as const;
+
 /** An HTTP error won't fix itself and every page has its own Try again; retry the network only. */
 const retry = (count: number, error: ApiError) => !error?.statusCode && count < 2;
 
@@ -34,7 +38,7 @@ const retry = (count: number, error: ApiError) => !error?.statusCode && count < 
 export function useAdminAccess(enabled = true) {
   const queryClient = useQueryClient();
   const query = useQuery({
-    queryKey: key('access'),
+    queryKey: ACCESS_KEY,
     queryFn: adminConsoleService.access,
     staleTime: 60 * 1000,
     refetchOnWindowFocus: true,
@@ -48,7 +52,7 @@ export function useAdminAccess(enabled = true) {
   );
   /** Re-checks an answer already given; the first load is left to the query itself. */
   const refresh = useCallback(() => {
-    if (queryClient.getQueryData(key('access'))) void refetch({ cancelRefetch: false });
+    if (queryClient.getQueryData(ACCESS_KEY)) void refetch({ cancelRefetch: false });
   }, [queryClient, refetch]);
   return { access, can, isLoading: query.isLoading, refresh };
 }

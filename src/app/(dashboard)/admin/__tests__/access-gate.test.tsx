@@ -31,7 +31,7 @@ function Page() {
 }
 
 const admin = { id: 'a1', role: 'ADMIN' };
-const loaded = { data: admin, isFetching: false, isError: false, error: null, refetch };
+const loaded = { data: admin, fetchStatus: 'idle', isError: false, error: null, refetch };
 const support: AdminAccess = {
   id: 'a1',
   adminRole: 'SUPPORT',
@@ -49,7 +49,7 @@ function renderLayout() {
     </QueryClientProvider>
   );
   const view = render(ui());
-  return () => view.rerender(ui());
+  return Object.assign(() => view.rerender(ui()), { client });
 }
 
 beforeEach(() => {
@@ -91,8 +91,9 @@ describe('admin access gate', () => {
     expect(await screen.findByLabelText('Reason')).toBeInTheDocument();
   });
 
-  it('does not ask for access before the account is confirmed', () => {
-    userQuery = { ...loaded, isFetching: true };
+  // Paused is offline with an account in the cache: it has not been checked either.
+  it.each(['fetching', 'paused'])('does not trust a cached account while %s', (fetchStatus) => {
+    userQuery = { ...loaded, fetchStatus };
     renderLayout();
     expect(accessSpy).not.toHaveBeenCalled();
     expect(mounted).not.toHaveBeenCalled();
@@ -132,7 +133,7 @@ describe('account guard', () => {
   it('keeps typed text through a background refetch and a passing failure', async () => {
     const rerender = renderLayout();
     fireEvent.change(await screen.findByLabelText('Reason'), { target: { value: 'No-show' } });
-    userQuery = { ...loaded, isFetching: true };
+    userQuery = { ...loaded, fetchStatus: 'fetching' };
     rerender();
     expect(screen.getByLabelText('Reason')).toHaveValue('No-show');
     userQuery = { ...loaded, isError: true, error: { statusCode: 503 } };
@@ -146,6 +147,18 @@ describe('account guard', () => {
     renderLayout();
     expect(replace).toHaveBeenCalledWith('/login');
     expect(mounted).not.toHaveBeenCalled();
+  });
+
+  it.each([401, 403])('hides the page and drops cached admin data on a later %i', async (code) => {
+    const rerender = renderLayout();
+    await screen.findByLabelText('Reason');
+    const cached = ['admin', 'handyman-review', 'p1'];
+    rerender.client.setQueryData(cached, { documents: ['signed link'] });
+    userQuery = { ...loaded, isError: true, error: { statusCode: code } };
+    rerender();
+    expect(screen.queryByLabelText('Reason')).not.toBeInTheDocument();
+    expect(replace).toHaveBeenCalledWith('/login');
+    expect(rerender.client.getQueryData(cached)).toBeUndefined();
   });
 
   it('offers a retry when the first read fails', () => {

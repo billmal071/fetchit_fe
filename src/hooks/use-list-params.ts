@@ -2,10 +2,10 @@
 
 import { parseAsInteger, parseAsString, useQueryStates } from 'nuqs';
 import type { FilterOption } from '@/lib/admin-console';
+import { isUuid } from '@/lib/uuid';
 
 /** The API's limit for a search term. */
 const MAX_SEARCH = 100;
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 const oneOf = (value: string, options?: ReadonlyArray<FilterOption>): string =>
   !options || options.some((option) => option.value === value) ? value : '';
@@ -34,7 +34,7 @@ export function useListParams(
     q: params.q.slice(0, MAX_SEARCH),
     status: oneOf(params.status, options.status),
     role: oneOf(params.role, options.role),
-    user: UUID.test(params.user) ? params.user : '',
+    user: isUuid(params.user) ? params.user : '',
     page: Math.max(params.page, 1),
     setFilter,
     setPage,
