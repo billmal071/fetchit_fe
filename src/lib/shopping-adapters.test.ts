@@ -1,13 +1,15 @@
-import { parseOffer } from './shopper-adapters';
+import {
+  parseOffer,
+  shoppingRequestSchema,
+  type ShoppingRequestFormValues,
+} from './validations/shopping';
 import {
   describeItem,
   emptyItem,
   listSubtotal,
-  shoppingRequestSchema,
   timeLeft,
   toCreatePayload,
   toFormValues,
-  type ShoppingRequestFormValues,
 } from './shopping-adapters';
 import type { CustomerShoppingRequest } from '@/types/shopping';
 
@@ -115,6 +117,10 @@ describe('parseOffer', () => {
   it('rejects a fee outside the range and a missing start time', () => {
     const { payload, errors } = parseOffer({ fee: '499', eta: '', note: '' }, range);
     expect(payload).toBeNull();
-    expect(Object.keys(errors)).toEqual(['fee', 'eta']);
+
+    expect(errors).toEqual({
+      fee: expect.stringContaining('must be between'),
+      eta: 'Enter a number of minutes from 1 to 1440',
+    });
   });
 });

@@ -4,6 +4,7 @@ import { Clock, Star } from 'lucide-react';
 import { ConfirmAction } from '@/app/components/dashboard/customer/confirm-action';
 import { MoneyBreakdown } from '@/app/components/dashboard/shopper/money-breakdown';
 import { StateChip } from '@/app/components/dashboard/shopper/state-chip';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { formatNaira } from '@/lib/shopper-adapters';
 import { offerRows, timeLeft } from '@/lib/shopping-adapters';
 import type { CustomerShoppingOffer } from '@/types/shopping';
@@ -33,21 +34,19 @@ export function ShoppingOfferCard({ offer, canAccept, isBusy, onAccept }: Shoppi
   return (
     <article className="border-hairline bg-surface-subtle flex flex-col gap-4 rounded-xl border p-4 sm:p-5">
       <div className="flex items-start gap-3">
-        {shopper.avatarUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- avatars come from arbitrary storage hosts
-          <img
+        <Avatar className="h-11 w-11">
+          <AvatarImage
             src={shopper.avatarUrl}
             alt={`${name}’s profile photo`}
-            className="h-11 w-11 shrink-0 rounded-full object-cover"
+            className="object-cover"
           />
-        ) : (
-          <span
+          <AvatarFallback
             aria-hidden
-            className="font-heading bg-brand/10 text-brand flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-base font-bold"
+            className="font-heading bg-brand/10 text-brand text-base font-bold"
           >
             {name.charAt(0).toUpperCase()}
-          </span>
-        )}
+          </AvatarFallback>
+        </Avatar>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <p className="font-heading-sans text-strong truncate text-sm font-semibold sm:text-base">

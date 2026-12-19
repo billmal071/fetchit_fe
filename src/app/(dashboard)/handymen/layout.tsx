@@ -13,7 +13,12 @@ export default function DashboardLayout({
     <div className="flex min-h-screen bg-brand-tint md:bg-surface-subtle">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopNav />
+        <TopNav
+          profileHref="/handymen/profile"
+          searchPlaceholder="Search job requests..."
+          searchHref="/handymen/services"
+          quickAction={{ href: '/handymen/profile', label: 'Edit profile' }}
+        />
         <main className="flex-1 pb-24 md:pb-8">
           {/* One container for every handyman page, so the gutters and content
               width match across dashboard, job requests, profile and settings

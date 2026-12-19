@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Field, FIELD } from '@/app/components/dashboard/customer/form-field';
+import { Field, FIELD } from '@/app/components/dashboard/shell/form-field';
 import {
   Dialog,
   DialogContent,

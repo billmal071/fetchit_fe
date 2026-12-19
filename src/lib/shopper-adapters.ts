@@ -5,7 +5,6 @@ import type {
   ShopperDashboard,
   ShopperDashboardView,
   ShoppingRequest,
-  SubmitOfferPayload,
 } from '@/types/shopper';
 
 const NGN = new Intl.NumberFormat('en-NG', {
@@ -44,8 +43,7 @@ export function selectShopperDashboard(
     activeOrders: firstNumber(stats.activeOrders),
     rating: firstNumber(stats.rating),
     isOnline: dashboard?.isOnline ?? dashboard?.profile?.isOnline ?? false,
-    accountState:
-      dashboard?.accountState ?? dashboard?.profile?.accountState ?? 'REGISTERED',
+    accountState: dashboard?.accountState ?? dashboard?.profile?.accountState ?? 'REGISTERED',
     activeOrder: dashboard?.activeOrder ?? null,
     matchingRequests: dashboard?.matchingRequests ?? [],
   };
@@ -59,7 +57,8 @@ export function canAcceptWork(state: ShopperDashboardView['accountState']): bool
 const ACCOUNT_STATE_COPY: Record<string, string> = {
   REGISTERED: 'Finish setting up your shopper profile to start receiving requests.',
   ONBOARDING: 'Complete your onboarding to start receiving requests.',
-  VERIFICATION_PENDING: 'Your documents are under review. We’ll let you know as soon as they’re approved.',
+  VERIFICATION_PENDING:
+    'Your documents are under review. We’ll let you know as soon as they’re approved.',
   VERIFICATION_REQUIRES_UPDATE: 'We need updated documents before your account can be approved.',
   APPROVED: 'Stay online to keep receiving matching shopping requests.',
   SUSPENDED: 'Your account is suspended. Contact support to resolve this.',
@@ -178,10 +177,10 @@ export function breakdownRows(
     { label: 'Customer total', value: financials.customerTotal, emphasis: true },
   ];
 
-  return candidates
-    .filter((row): row is { label: string; value: number; emphasis?: boolean } =>
+  return candidates.filter(
+    (row): row is { label: string; value: number; emphasis?: boolean } =>
       typeof row.value === 'number'
-    );
+  );
 }
 
 /** The shopper-facing half of the same breakdown. */
@@ -196,10 +195,10 @@ export function earningsRows(
     { label: 'Net earnings', value: financials.shopperNetEarnings, emphasis: true },
   ];
 
-  return candidates
-    .filter((row): row is { label: string; value: number; emphasis?: boolean } =>
+  return candidates.filter(
+    (row): row is { label: string; value: number; emphasis?: boolean } =>
       typeof row.value === 'number'
-    );
+  );
 }
 
 /** Minutes until an offer window closes, or null when there is no deadline. */
@@ -217,36 +216,4 @@ export function formatDeadline(request: ShoppingRequest): string | null {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h left`;
   return `${Math.floor(hours / 24)}d left`;
-}
-
-interface OfferFields {
-  fee: string;
-  eta: string;
-  note: string;
-}
-
-/** Checks a bid against the API's rules. `payload` is null until both numbers are valid. */
-export function parseOffer(
-  { fee, eta, note }: OfferFields,
-  range?: { min: number; max: number }
-): { payload: SubmitOfferPayload | null; errors: { fee?: string; eta?: string } } {
-  const errors: { fee?: string; eta?: string } = {};
-  const whole = (value: string) => (/^\d+$/.test(value.trim()) ? Number(value) : NaN);
-  const shopperFee = whole(fee);
-  const etaMinutes = whole(eta);
-
-  if (Number.isNaN(shopperFee)) {
-    errors.fee = 'Enter your fee in naira, numbers only';
-  } else if (range && (shopperFee < range.min || shopperFee > range.max)) {
-    errors.fee = `Your fee must be between ${formatNaira(range.min)} and ${formatNaira(range.max)}`;
-  }
-  if (!(etaMinutes >= 1 && etaMinutes <= 1440)) {
-    errors.eta = 'Enter a number of minutes from 1 to 1440';
-  }
-
-  const valid = !errors.fee && !errors.eta;
-  return {
-    payload: valid ? { shopperFee, etaMinutes, note: note.trim() || undefined } : null,
-    errors,
-  };
 }

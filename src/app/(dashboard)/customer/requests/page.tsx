@@ -83,6 +83,7 @@ function RequestsContent() {
 
         <SearchNotice
           term={term}
+          total={requestsQuery.data?.meta?.total}
           other={{ href: '/customer/shopping-requests', label: 'Search shopping lists instead' }}
         />
 

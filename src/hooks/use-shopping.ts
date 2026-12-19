@@ -46,7 +46,10 @@ export function useShoppingOrderForRequest(requestId: string) {
   return useQuery<CustomerShoppingOrder | null, ApiError>({
     queryKey: shoppingKeys.order(requestId),
     queryFn: () => shoppingService.getOrderForRequest(requestId),
-    refetchInterval: LIVE_REFRESH_MS,
+    refetchInterval: (query) => {
+      const state = query.state.data?.state;
+      return state === 'COMPLETED' || state === 'CANCELLED' ? false : LIVE_REFRESH_MS;
+    },
   });
 }
 

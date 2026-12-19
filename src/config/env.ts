@@ -13,6 +13,8 @@ export const env = {
   // Static access: Next only inlines `process.env.NEXT_PUBLIC_*` written out in
   // full, so a lookup through getEnvVar is undefined in the browser bundle.
   NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000',
+  /** Shown on Help. Null until there is a real inbox. */
+  NEXT_PUBLIC_SUPPORT_EMAIL: process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || null,
 } as const;
 
 export type Env = typeof env;

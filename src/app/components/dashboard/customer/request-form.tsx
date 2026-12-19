@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { LocateFixed } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
-import { Field, FIELD } from '@/app/components/dashboard/customer/form-field';
+import { Field, FIELD } from '@/app/components/dashboard/shell/form-field';
 import { cn } from '@/lib/utils';
 import { useServiceCategories } from '@/hooks/use-handyman';
 import type { CreateServiceRequestPayload, CustomerServiceRequest } from '@/types/customer';

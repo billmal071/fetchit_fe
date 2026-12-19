@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import PageWrapper from '@/app/components/page_wrapper';
-import { SITE_LINKS, SUPPORT_EMAIL } from '@/lib/site';
+import { env } from '@/config/env';
+import { SITE_LINKS } from '@/lib/site';
 
 export const metadata: Metadata = { title: 'Help | Fetchit' };
 
@@ -40,13 +41,13 @@ export default function HelpPage() {
             <p className="mt-2">{answer}</p>
           </section>
         ))}
-        {SUPPORT_EMAIL && (
+        {env.NEXT_PUBLIC_SUPPORT_EMAIL && (
           <section>
             <h2 className="font-heading text-strong text-lg font-semibold">Contact us</h2>
             <p className="mt-2">
               Email{' '}
-              <a href={`mailto:${SUPPORT_EMAIL}`} className={LINK}>
-                {SUPPORT_EMAIL}
+              <a href={`mailto:${env.NEXT_PUBLIC_SUPPORT_EMAIL}`} className={LINK}>
+                {env.NEXT_PUBLIC_SUPPORT_EMAIL}
               </a>
             </p>
           </section>

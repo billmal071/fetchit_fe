@@ -4,17 +4,14 @@ import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus, Trash2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
-import { Field, FIELD } from '@/app/components/dashboard/customer/form-field';
+import { Field, FIELD } from '@/app/components/dashboard/shell/form-field';
 import { formatNaira } from '@/lib/shopper-adapters';
+import { emptyItem, listSubtotal, toCreatePayload, UNITS } from '@/lib/shopping-adapters';
 import {
-  emptyItem,
-  listSubtotal,
   MAX_ITEMS,
   shoppingRequestSchema,
-  toCreatePayload,
-  UNITS,
   type ShoppingRequestFormValues,
-} from '@/lib/shopping-adapters';
+} from '@/lib/validations/shopping';
 import { cn } from '@/lib/utils';
 import type { ShoppingCategory, ShoppingLocation } from '@/types/shopper';
 import type { CreateShoppingRequestPayload } from '@/types/shopping';

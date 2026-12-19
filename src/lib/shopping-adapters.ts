@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import type { ShoppingItemFormValues, ShoppingRequestFormValues } from '@/lib/validations/shopping';
 import type { OrderState } from '@/types/shopper';
 import type {
   CreateShoppingRequestPayload,
@@ -12,8 +12,6 @@ import type {
 /* -------------------------------------------------------------------------- */
 /* The form                                                                    */
 /* -------------------------------------------------------------------------- */
-
-export const MAX_ITEMS = 50;
 
 /**
  * The API requires a brand and a size, but tomatoes have neither. A blank field
@@ -36,66 +34,6 @@ export const UNITS = [
   'tin',
   'bottle',
 ] as const;
-
-const wholeNumber = (message: string, max: number) =>
-  z
-    .string()
-    .trim()
-    .refine((value) => /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= max, {
-      message,
-    });
-
-const MAX_PRICE = 100_000_000;
-const PRICE_MESSAGE = 'Enter a price in naira, numbers only';
-
-export const shoppingItemSchema = z
-  .object({
-    name: z.string().trim().min(1, 'Name the item').max(150, 'Keep this under 150 characters'),
-    quantity: wholeNumber('Enter a whole number, 1 or more', 10_000),
-    unit: z.string().trim().min(1, 'Choose a unit').max(30, 'Keep this under 30 characters'),
-    estimatedUnitPrice: wholeNumber(PRICE_MESSAGE, MAX_PRICE),
-    brand: z.string().trim().max(100, 'Keep this under 100 characters'),
-    size: z.string().trim().max(50, 'Keep this under 50 characters'),
-    categoryId: z.string(),
-    notes: z.string().trim().max(500, 'Keep this under 500 characters'),
-    substitutionPreference: z.enum(['REFUND', 'SIMILAR_UP_TO']),
-    maxSubstitutePrice: z.string().trim(),
-  })
-  .superRefine((item, ctx) => {
-    if (item.substitutionPreference !== 'SIMILAR_UP_TO') return;
-    const max = item.maxSubstitutePrice;
-    if (!/^\d+$/.test(max) || Number(max) < 1 || Number(max) > MAX_PRICE) {
-      ctx.addIssue({ code: 'custom', path: ['maxSubstitutePrice'], message: PRICE_MESSAGE });
-    } else if (Number(max) < Number(item.estimatedUnitPrice)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['maxSubstitutePrice'],
-        message: 'This can’t be lower than your price for the item',
-      });
-    }
-  });
-
-export const shoppingRequestSchema = z.object({
-  locationId: z.string().min(1, 'Choose a market'),
-  items: z
-    .array(shoppingItemSchema)
-    .min(1, 'Add at least one item')
-    .max(MAX_ITEMS, `A list can have up to ${MAX_ITEMS} items`),
-  address: z
-    .string()
-    .trim()
-    .min(5, 'Enter the address to deliver to')
-    .max(500, 'Keep the address under 500 characters'),
-  handoffArea: z
-    .string()
-    .trim()
-    .min(2, 'Enter your area so shoppers know how far it is')
-    .max(100, 'Keep the area under 100 characters'),
-  note: z.string().trim().max(1000, 'Keep the note under 1,000 characters'),
-});
-
-export type ShoppingRequestFormValues = z.infer<typeof shoppingRequestSchema>;
-export type ShoppingItemFormValues = ShoppingRequestFormValues['items'][number];
 
 export const emptyItem = (): ShoppingItemFormValues => ({
   name: '',
