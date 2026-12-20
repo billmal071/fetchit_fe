@@ -4,6 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { HandymanApplication } from '@/types/handyman';
 import { handymanService } from '@/lib/handyman';
 import {
+  useCompleteProfile,
   useUpdateProfile,
   useApplyToRequest,
   useBrowseRequests,
@@ -18,6 +19,7 @@ jest.mock('@/lib/handyman', () => ({
     applyToRequest: jest.fn(),
     withdrawApplication: jest.fn(),
     updateProfile: jest.fn(),
+    completeProfile: jest.fn(),
   },
 }));
 
@@ -148,6 +150,38 @@ describe('useUpdateProfile', () => {
     });
 
     expect(client.getQueryData(['handyman', 'profile'])).toEqual(full);
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['handyman', 'profile'] });
+  });
+});
+
+describe('useCompleteProfile', () => {
+  it('keeps the cached profile but applies the returned status before the refetch lands', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const cached = {
+      id: 'hp',
+      verificationStatus: 'UNVERIFIED',
+      user: { id: 'u' },
+      documents: [{ id: 'd' }],
+    };
+    client.setQueryData(['handyman', 'profile'], cached);
+    const spy = jest.spyOn(client, 'invalidateQueries');
+    service.completeProfile.mockResolvedValue({
+      id: 'hp',
+      verificationStatus: 'PROFILE_COMPLETE',
+    } as never);
+
+    const { result } = renderHook(() => useCompleteProfile(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({} as never);
+    });
+
+    expect(client.getQueryData(['handyman', 'profile'])).toEqual({
+      ...cached,
+      verificationStatus: 'PROFILE_COMPLETE',
+    });
     expect(spy).toHaveBeenCalledWith({ queryKey: ['handyman', 'profile'] });
   });
 });

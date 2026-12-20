@@ -171,9 +171,13 @@ export function useCompleteProfile() {
   const queryClient = useQueryClient();
   return useMutation<HandymanProfile, ApiError, CompleteProfilePayload>({
     mutationFn: (data) => handymanService.completeProfile(data),
-    onSuccess: () => {
-      // The PATCH/complete responses omit `user`/`documents`; refetch instead of
-      // overwriting the cached profile with the partial response.
+    onSuccess: (completed) => {
+      // The complete response omits `user`/`documents`, so don't replace the cached profile with
+      // it. But keep the new status in the cache right away: the page picks POST vs PATCH from it,
+      // and a slow or failed refetch must not leave UNVERIFIED behind (a repeat POST is rejected).
+      queryClient.setQueryData<HandymanProfile>(handymanKeys.profile(), (cached) =>
+        cached ? { ...cached, verificationStatus: completed.verificationStatus } : cached
+      );
       queryClient.invalidateQueries({ queryKey: handymanKeys.profile() });
       queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
     },
