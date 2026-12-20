@@ -166,6 +166,18 @@ function cachedUserId(queryClient: QueryClient): string | undefined {
 }
 
 /**
+ * True while the session still belongs to `owner`. The token alone is not
+ * enough: a refresh started by the outgoing account can reinstall its token
+ * after a successor signed in, so a cached account that names someone else
+ * also vetoes the write.
+ */
+function ownsProfileCache(queryClient: QueryClient, owner?: string): boolean {
+  if (!owner || cachedUserId(queryClient) !== owner) return false;
+  const cached = queryClient.getQueryData<User>(userKeys.me)?.id;
+  return cached === undefined || cached === owner;
+}
+
+/**
  * Writes a PATCH/complete response into the cached profile before the refetch
  * lands, so an editor mounted in that window shows the saved values and the
  * next save sees the confirmed status. The responses omit `user` and
@@ -218,8 +230,7 @@ function useProfileSave<TVars extends { categoryIds?: string[] }>(
     mutationFn,
     onMutate: () => ({ userId: cachedUserId(queryClient) }),
     onSuccess: (saved, vars, context) => {
-      const owner = context?.userId;
-      if (owner && owner === cachedUserId(queryClient)) {
+      if (ownsProfileCache(queryClient, context?.userId)) {
         mergeSavedProfile(queryClient, saved, vars);
       }
       queryClient.invalidateQueries({ queryKey: handymanKeys.profile() });

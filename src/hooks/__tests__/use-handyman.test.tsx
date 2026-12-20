@@ -328,4 +328,24 @@ describe('profile saves and category / session safety', () => {
     });
     expect(client.getQueryData(['handyman', 'profile'])).toBeUndefined();
   });
+  it('does not merge when the token names the owner again but the cached account is another user', async () => {
+    const { client, wrapper } = setup();
+    localStorage.setItem('accessToken', jwt('u1'));
+    let resolve!: (p: unknown) => void;
+    service.updateProfile.mockReturnValue(new Promise((r) => (resolve = r)) as never);
+    const { result } = renderHook(() => useUpdateProfile(), { wrapper });
+    let pending!: Promise<unknown>;
+    act(() => {
+      pending = result.current.mutateAsync({ bio: 'b' });
+    });
+    await waitFor(() => expect(service.updateProfile).toHaveBeenCalled());
+    // B signed in and loaded; A's late refresh then reinstalled A's token.
+    client.setQueryData(['user', 'me'], { id: 'u2' });
+    client.setQueryData(['handyman', 'profile'], { id: 'hp2', bio: 'other' });
+    await act(async () => {
+      resolve({ id: 'hp1', bio: 'mine' });
+      await pending;
+    });
+    expect(client.getQueryData(['handyman', 'profile'])).toEqual({ id: 'hp2', bio: 'other' });
+  });
 });
