@@ -1,5 +1,6 @@
 'use client';
 
+import { useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -51,10 +52,19 @@ interface DocumentRowProps {
   canReview: boolean;
   isBusy: boolean;
   onApprove: () => void;
+  /** Called when the reject dialog opens, so the decision binds to the version on screen. */
+  onOpenReject: () => void;
   onReject: (reason: string) => Promise<unknown>;
 }
 
-function DocumentRow({ document, canReview, isBusy, onApprove, onReject }: DocumentRowProps) {
+function DocumentRow({
+  document,
+  canReview,
+  isBusy,
+  onApprove,
+  onOpenReject,
+  onReject,
+}: DocumentRowProps) {
   const label = DOCUMENT_LABELS[document.type] ?? document.type;
   const isImage = IMAGE_FILE.test(document.fileUrl) || IMAGE_FILE.test(document.fileName ?? '');
 
@@ -106,7 +116,12 @@ function DocumentRow({ document, canReview, isBusy, onApprove, onReject }: Docum
           </Button>
           <ReasonDialog
             trigger={
-              <Button size="sm" variant="outline" disabled={isBusy || document.status === 'REJECTED'}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={onOpenReject}
+                disabled={isBusy || document.status === 'REJECTED'}
+              >
                 <X className="mr-1 h-4 w-4" />
                 Reject
               </Button>
@@ -138,6 +153,13 @@ export default function AdminHandymanReviewPage() {
   const isDeciding = approve.isPending || reject.isPending;
   // The version the reviewer loaded; the API rejects a decision if the profile changed since.
   const reviewedUpdatedAt = profile?.updatedAt;
+  // A background refetch can advance `reviewedUpdatedAt` while a confirm dialog is open. Bind the
+  // decision to the version on screen when the dialog opened, so the API's stale check (409) still
+  // fires if the submission changed in between.
+  const decisionVersion = useRef<string | undefined>(undefined);
+  const captureVersion = () => {
+    decisionVersion.current = reviewedUpdatedAt;
+  };
 
   /** Changed since it was loaded (or already decided): tell the admin and load the current version. */
   const handleStale = async () => {
@@ -146,9 +168,10 @@ export default function AdminHandymanReviewPage() {
   };
 
   const handleApprove = async () => {
-    if (!reviewedUpdatedAt) return;
+    const version = decisionVersion.current;
+    if (!version) return;
     try {
-      await approve.mutateAsync({ reviewedUpdatedAt });
+      await approve.mutateAsync({ reviewedUpdatedAt: version });
       toast.success('Handyman approved. They have been notified by email.');
       router.push('/admin/verifications');
     } catch (error) {
@@ -158,9 +181,10 @@ export default function AdminHandymanReviewPage() {
   };
 
   const handleReject = async (reason: string) => {
-    if (!reviewedUpdatedAt) return;
+    const version = decisionVersion.current;
+    if (!version) return;
     try {
-      await reject.mutateAsync({ reason, reviewedUpdatedAt });
+      await reject.mutateAsync({ reason, reviewedUpdatedAt: version });
       toast.success('Handyman rejected. They can fix the issues and resubmit.');
       router.push('/admin/verifications');
     } catch (error) {
@@ -179,9 +203,15 @@ export default function AdminHandymanReviewPage() {
     status: 'APPROVED' | 'REJECTED',
     rejectionReason?: string
   ) => {
-    if (!reviewedUpdatedAt) return;
+    const version = decisionVersion.current;
+    if (!version) return;
     try {
-      await reviewDocument.mutateAsync({ documentId, status, rejectionReason, reviewedUpdatedAt });
+      await reviewDocument.mutateAsync({
+        documentId,
+        status,
+        rejectionReason,
+        reviewedUpdatedAt: version,
+      });
       toast.success(status === 'APPROVED' ? 'Document approved.' : 'Document rejected.');
     } catch (error) {
       if (isApplicationChangedError(error)) {
@@ -280,9 +310,13 @@ export default function AdminHandymanReviewPage() {
                     <DocumentRow
                       key={document.id}
                       document={document}
-                      canReview={canDecide}
+                      canReview={canDecide && Boolean(reviewedUpdatedAt)}
                       isBusy={reviewDocument.isPending || isDeciding}
-                      onApprove={() => void handleDocument(document.id, 'APPROVED').catch(() => {})}
+                      onApprove={() => {
+                        captureVersion();
+                        void handleDocument(document.id, 'APPROVED').catch(() => {});
+                      }}
+                      onOpenReject={captureVersion}
                       onReject={(reason) => handleDocument(document.id, 'REJECTED', reason)}
                     />
                   ))}
@@ -299,7 +333,11 @@ export default function AdminHandymanReviewPage() {
                   <div className="flex shrink-0 gap-3">
                     <ReasonDialog
                       trigger={
-                        <Button variant="outline" disabled={isDeciding || !reviewedUpdatedAt}>
+                        <Button
+                          variant="outline"
+                          onClick={captureVersion}
+                          disabled={isDeciding || !reviewedUpdatedAt}
+                        >
                           Reject
                         </Button>
                       }
@@ -311,7 +349,11 @@ export default function AdminHandymanReviewPage() {
                     />
                     <ConfirmAction
                       trigger={
-                        <Button className="bg-brand hover:bg-brand-hover text-white" disabled={isDeciding || !reviewedUpdatedAt}>
+                        <Button
+                          className="bg-brand hover:bg-brand-hover text-white"
+                          onClick={captureVersion}
+                          disabled={isDeciding || !reviewedUpdatedAt}
+                        >
                           {approve.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                           Approve handyman
                         </Button>

@@ -45,6 +45,7 @@ function renderPage() {
       <AdminHandymanReviewPage />
     </QueryClientProvider>
   );
+  return client;
 }
 
 describe('admin handyman review page', () => {
@@ -86,5 +87,21 @@ describe('admin handyman review page', () => {
       expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/changed since you opened it/i))
     );
     await waitFor(() => expect(service.getHandymanForReview.mock.calls.length).toBeGreaterThan(1));
+  });
+
+  it('sends the version from when the reject dialog opened, not a newer refetched one', async () => {
+    service.rejectHandyman.mockRejectedValue(new ApiError('Conflict', 409));
+    const client = renderPage();
+    await screen.findByRole('button', { name: 'Approve handyman' });
+    // The last "Reject" is the decision card's; earlier ones belong to document rows.
+    const rejectButtons = screen.getAllByRole('button', { name: 'Reject' });
+    await userEvent.click(rejectButtons[rejectButtons.length - 1]);
+    await userEvent.type(await screen.findByLabelText('Reason'), 'blurry');
+    service.getHandymanForReview.mockResolvedValue(profile(V2));
+    await client.invalidateQueries();
+    await userEvent.click(await screen.findByRole('button', { name: 'Reject handyman' }));
+    await waitFor(() =>
+      expect(service.rejectHandyman).toHaveBeenCalledWith('p1', { reason: 'blurry', reviewedUpdatedAt: V1 })
+    );
   });
 });
