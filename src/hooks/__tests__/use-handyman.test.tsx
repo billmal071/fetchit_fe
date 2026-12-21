@@ -5,6 +5,7 @@ import type { HandymanApplication } from '@/types/handyman';
 import { handymanService } from '@/lib/handyman';
 import {
   useCompleteProfile,
+  useHandymanProfile,
   useUpdateProfile,
   useApplyToRequest,
   useBrowseRequests,
@@ -20,6 +21,7 @@ jest.mock('@/lib/handyman', () => ({
     withdrawApplication: jest.fn(),
     updateProfile: jest.fn(),
     completeProfile: jest.fn(),
+    getProfile: jest.fn(),
   },
 }));
 
@@ -132,56 +134,147 @@ describe('handyman query wiring', () => {
   });
 });
 
+const KEY = ['handyman', 'profile'];
+const profileSetup = () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  return { client, wrapper };
+};
+const never = () => new Promise<never>(() => {});
+
 describe('useUpdateProfile', () => {
-  it('invalidates the profile instead of overwriting it with the PATCH response', async () => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    );
-    const full = { id: 'hp', user: { id: 'u' }, documents: [{ id: 'd' }] };
-    client.setQueryData(['handyman', 'profile'], full);
+  beforeEach(() => jest.resetAllMocks());
+
+  it('writes the returned editable values immediately, keeping user/documents, then invalidates', async () => {
+    const { client, wrapper } = profileSetup();
+    const full = { id: 'hp', hourlyRate: '100', bio: 'old bio', user: { id: 'u' }, documents: [{ id: 'd' }] };
+    client.setQueryData(KEY, full);
     const spy = jest.spyOn(client, 'invalidateQueries');
     // PATCH returns the bare row, without user/documents.
-    service.updateProfile.mockResolvedValue({ id: 'hp' } as never);
+    service.updateProfile.mockResolvedValue({ id: 'hp', hourlyRate: '250' } as never);
 
     const { result } = renderHook(() => useUpdateProfile(), { wrapper });
     await act(async () => {
-      await result.current.mutateAsync({ bio: 'x' });
+      await result.current.mutateAsync({ hourlyRate: 250 });
     });
 
-    expect(client.getQueryData(['handyman', 'profile'])).toEqual(full);
-    expect(spy).toHaveBeenCalledWith({ queryKey: ['handyman', 'profile'] });
+    expect(client.getQueryData(KEY)).toEqual({ ...full, hourlyRate: '250' });
+    expect(spy).toHaveBeenCalledWith({ queryKey: KEY });
+  });
+
+  it('does not let a stale remount seed the old rate after a save while the GET is slow', async () => {
+    const { client, wrapper } = profileSetup();
+    client.setQueryData(KEY, { id: 'hp', hourlyRate: '100', bio: 'old bio', user: { id: 'u' } });
+    service.updateProfile.mockResolvedValue({ id: 'hp', hourlyRate: '250' } as never);
+    service.getProfile.mockImplementation(never);
+
+    const { result, unmount } = renderHook(() => useUpdateProfile(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ hourlyRate: 250 });
+    });
+    unmount();
+
+    // Return to the page: a fresh editor reads the cache while the GET is still pending.
+    const { result: reread } = renderHook(() => useHandymanProfile(), { wrapper });
+    expect(reread.current.data?.hourlyRate).toBe('250');
+    expect(reread.current.data?.bio).toBe('old bio');
+  });
+
+  it('wins over a GET that was already in flight when the save returned', async () => {
+    const { client, wrapper } = profileSetup();
+    client.setQueryData(KEY, { id: 'hp', hourlyRate: '100', user: { id: 'u' } });
+    let resolveStale!: (v: unknown) => void;
+    service.getProfile.mockImplementationOnce(() => new Promise((r) => (resolveStale = r)) as never);
+    service.updateProfile.mockResolvedValue({ id: 'hp', hourlyRate: '250' } as never);
+    service.getProfile.mockResolvedValue({ id: 'hp', hourlyRate: '250', user: { id: 'u' } } as never);
+
+    const { result } = renderHook(() => ({ q: useHandymanProfile(), u: useUpdateProfile() }), { wrapper });
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: KEY, refetchType: 'none' });
+      void client.refetchQueries({ queryKey: KEY });
+    });
+    await act(async () => {
+      await result.current.u.mutateAsync({ hourlyRate: 250 });
+    });
+    await act(async () => {
+      resolveStale({ id: 'hp', hourlyRate: '100', user: { id: 'u' } });
+    });
+    await waitFor(() => expect(result.current.q.data?.hourlyRate).toBe('250'));
   });
 });
 
 describe('useCompleteProfile', () => {
-  it('keeps the cached profile but applies the returned status before the refetch lands', async () => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    );
-    const cached = {
-      id: 'hp',
-      verificationStatus: 'UNVERIFIED',
-      user: { id: 'u' },
-      documents: [{ id: 'd' }],
-    };
-    client.setQueryData(['handyman', 'profile'], cached);
+  beforeEach(() => jest.resetAllMocks());
+
+  it('applies the returned status and values to the cached profile while the GET is slow', async () => {
+    const { client, wrapper } = profileSetup();
+    const cached = { id: 'hp', verificationStatus: 'UNVERIFIED', bio: 'old', user: { id: 'u' }, documents: [{ id: 'd' }] };
+    client.setQueryData(KEY, cached);
     const spy = jest.spyOn(client, 'invalidateQueries');
     service.completeProfile.mockResolvedValue({
       id: 'hp',
       verificationStatus: 'PROFILE_COMPLETE',
+      bio: 'new bio here',
+      hourlyRate: '300',
     } as never);
+    service.getProfile.mockImplementation(never);
 
     const { result } = renderHook(() => useCompleteProfile(), { wrapper });
     await act(async () => {
       await result.current.mutateAsync({} as never);
     });
 
-    expect(client.getQueryData(['handyman', 'profile'])).toEqual({
+    expect(client.getQueryData(KEY)).toEqual({
       ...cached,
       verificationStatus: 'PROFILE_COMPLETE',
+      bio: 'new bio here',
+      hourlyRate: '300',
     });
-    expect(spy).toHaveBeenCalledWith({ queryKey: ['handyman', 'profile'] });
+    expect(spy).toHaveBeenCalledWith({ queryKey: KEY });
+  });
+
+  it('keeps the completed status when the follow-up GET fails', async () => {
+    const { client, wrapper } = profileSetup();
+    client.setQueryData(KEY, { id: 'hp', verificationStatus: 'UNVERIFIED', user: { id: 'u' } });
+    service.completeProfile.mockResolvedValue({ id: 'hp', verificationStatus: 'PROFILE_COMPLETE' } as never);
+    service.getProfile.mockRejectedValue(new Error('boom'));
+
+    const { result } = renderHook(() => ({ q: useHandymanProfile(), c: useCompleteProfile() }), { wrapper });
+    await waitFor(() => expect(result.current.q.isFetching).toBe(false));
+    await act(async () => {
+      await result.current.c.mutateAsync({} as never);
+    });
+    await waitFor(() => expect(service.getProfile).toHaveBeenCalled());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    expect((client.getQueryData(KEY) as { verificationStatus: string }).verificationStatus).toBe('PROFILE_COMPLETE');
+  });
+
+  it('creates the cache entry from the response when no profile is cached', async () => {
+    const { client, wrapper } = profileSetup();
+    service.completeProfile.mockResolvedValue({
+      id: 'hp',
+      verificationStatus: 'PROFILE_COMPLETE',
+      hourlyRate: '300',
+    } as never);
+    service.getProfile.mockRejectedValue(new Error('boom'));
+
+    const { result } = renderHook(() => useCompleteProfile(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({} as never);
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    expect(client.getQueryData(KEY)).toEqual({
+      id: 'hp',
+      verificationStatus: 'PROFILE_COMPLETE',
+      hourlyRate: '300',
+    });
   });
 });

@@ -154,16 +154,48 @@ export function useBrowseRequests(
 /* Mutations                                                                   */
 /* -------------------------------------------------------------------------- */
 
+/** Fields the PATCH/complete responses carry that the profile editor and page gate read. */
+const PROFILE_RESPONSE_FIELDS = [
+  'verificationStatus',
+  'rejectionReason',
+  'bio',
+  'location',
+  'latitude',
+  'longitude',
+  'hourlyRate',
+  'yearsOfExperience',
+  'categoryIds',
+  'categories',
+  'updatedAt',
+] as const satisfies readonly (keyof HandymanProfile)[];
+
+/**
+ * Write a PATCH/complete response into the profile cache right away. The response omits
+ * `user`/`documents`, so it is merged over the cached profile (never replaces it), and only
+ * fields the response actually carries are applied. With nothing cached, the returned row
+ * becomes the entry. This keeps the editor's seed and the POST-vs-PATCH gate current even if the
+ * follow-up GET is slow or fails; the invalidation then fills in the rest.
+ */
+async function applyProfileResponse(queryClient: QueryClient, returned: HandymanProfile) {
+  // A GET already in flight predates this write and would overwrite it with old values.
+  await queryClient.cancelQueries({ queryKey: handymanKeys.profile() });
+  queryClient.setQueryData<HandymanProfile>(handymanKeys.profile(), (cached) => {
+    if (!cached) return returned;
+    const patch: Partial<HandymanProfile> = {};
+    for (const key of PROFILE_RESPONSE_FIELDS) {
+      if (returned[key] !== undefined) Object.assign(patch, { [key]: returned[key] });
+    }
+    return { ...cached, ...patch };
+  });
+  queryClient.invalidateQueries({ queryKey: handymanKeys.profile() });
+  queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
+}
+
 export function useUpdateProfile() {
   const queryClient = useQueryClient();
   return useMutation<HandymanProfile, ApiError, UpdateProfilePayload>({
     mutationFn: (data) => handymanService.updateProfile(data),
-    onSuccess: () => {
-      // The PATCH/complete responses omit `user`/`documents`; refetch instead of
-      // overwriting the cached profile with the partial response.
-      queryClient.invalidateQueries({ queryKey: handymanKeys.profile() });
-      queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
-    },
+    onSuccess: (profile) => applyProfileResponse(queryClient, profile),
   });
 }
 
@@ -171,16 +203,7 @@ export function useCompleteProfile() {
   const queryClient = useQueryClient();
   return useMutation<HandymanProfile, ApiError, CompleteProfilePayload>({
     mutationFn: (data) => handymanService.completeProfile(data),
-    onSuccess: (completed) => {
-      // The complete response omits `user`/`documents`, so don't replace the cached profile with
-      // it. But keep the new status in the cache right away: the page picks POST vs PATCH from it,
-      // and a slow or failed refetch must not leave UNVERIFIED behind (a repeat POST is rejected).
-      queryClient.setQueryData<HandymanProfile>(handymanKeys.profile(), (cached) =>
-        cached ? { ...cached, verificationStatus: completed.verificationStatus } : cached
-      );
-      queryClient.invalidateQueries({ queryKey: handymanKeys.profile() });
-      queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
-    },
+    onSuccess: (profile) => applyProfileResponse(queryClient, profile),
   });
 }
 
