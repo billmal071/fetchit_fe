@@ -154,23 +154,14 @@ export function useBrowseRequests(
 /* Mutations                                                                   */
 /* -------------------------------------------------------------------------- */
 
-/**
- * The PATCH/complete responses omit `user`/`documents`, so refetch instead of caching them.
- * Returning the awaited invalidation keeps the mutation pending until the refetch settles, so
- * the page cannot re-submit against the pre-save profile in the meantime.
- */
-function refetchProfile(queryClient: QueryClient) {
-  return Promise.all([
-    queryClient.invalidateQueries({ queryKey: handymanKeys.profile() }),
-    queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() }),
-  ]);
-}
-
 export function useUpdateProfile() {
   const queryClient = useQueryClient();
   return useMutation<HandymanProfile, ApiError, UpdateProfilePayload>({
     mutationFn: (data) => handymanService.updateProfile(data),
-    onSuccess: () => refetchProfile(queryClient),
+    onSuccess: (profile) => {
+      queryClient.setQueryData(handymanKeys.profile(), profile);
+      queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
+    },
   });
 }
 
@@ -178,7 +169,10 @@ export function useCompleteProfile() {
   const queryClient = useQueryClient();
   return useMutation<HandymanProfile, ApiError, CompleteProfilePayload>({
     mutationFn: (data) => handymanService.completeProfile(data),
-    onSuccess: () => refetchProfile(queryClient),
+    onSuccess: (profile) => {
+      queryClient.setQueryData(handymanKeys.profile(), profile);
+      queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
+    },
   });
 }
 
@@ -206,8 +200,8 @@ export function useSubmitDocuments() {
   const queryClient = useQueryClient();
   return useMutation<HandymanProfile, ApiError, void>({
     mutationFn: () => handymanService.submitDocuments(),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: handymanKeys.profile() });
+    onSuccess: (profile) => {
+      queryClient.setQueryData(handymanKeys.profile(), profile);
       // Verification status gates the whole dashboard, so refresh it too.
       queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
       queryClient.invalidateQueries({ queryKey: handymanKeys.documents() });

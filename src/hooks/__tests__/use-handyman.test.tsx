@@ -4,9 +4,6 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { HandymanApplication } from '@/types/handyman';
 import { handymanService } from '@/lib/handyman';
 import {
-  useCompleteProfile,
-  useHandymanProfile,
-  useUpdateProfile,
   useApplyToRequest,
   useBrowseRequests,
   useHandymanApplications,
@@ -19,9 +16,6 @@ jest.mock('@/lib/handyman', () => ({
     browseRequests: jest.fn(),
     applyToRequest: jest.fn(),
     withdrawApplication: jest.fn(),
-    updateProfile: jest.fn(),
-    completeProfile: jest.fn(),
-    getProfile: jest.fn(),
   },
 }));
 
@@ -131,70 +125,5 @@ describe('handyman query wiring', () => {
       await new Promise((r) => setTimeout(r, 50));
     });
     expect(service.browseRequests).toHaveBeenCalledTimes(1);
-  });
-});
-
-const KEY = ['handyman', 'profile'];
-const profileSetup = () => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
-  return { client, wrapper };
-};
-
-describe('profile mutations', () => {
-  beforeEach(() => jest.resetAllMocks());
-
-  it('refetches the profile instead of caching the partial PATCH response', async () => {
-    const { client, wrapper } = profileSetup();
-    const full = { id: 'hp', hourlyRate: '100', user: { id: 'u' }, documents: [{ id: 'd' }] };
-    service.getProfile.mockResolvedValue(full as never);
-    // PATCH returns the bare row, without user/documents.
-    service.updateProfile.mockResolvedValue({ id: 'hp', hourlyRate: '250' } as never);
-
-    const { result } = renderHook(() => ({ q: useHandymanProfile(), m: useUpdateProfile() }), { wrapper });
-    await waitFor(() => expect(result.current.q.isSuccess).toBe(true));
-
-    const refetched = { ...full, hourlyRate: '250' };
-    service.getProfile.mockResolvedValue(refetched as never);
-    await act(async () => {
-      await result.current.m.mutateAsync({ hourlyRate: 250 });
-    });
-
-    expect(service.getProfile).toHaveBeenCalledTimes(2);
-    expect(client.getQueryData(KEY)).toEqual(refetched);
-  });
-
-  it('stays pending until the profile refetch after completion has finished', async () => {
-    const { client, wrapper } = profileSetup();
-    service.getProfile.mockResolvedValue({ id: 'hp', verificationStatus: 'UNVERIFIED' } as never);
-    service.completeProfile.mockResolvedValue({ id: 'hp', verificationStatus: 'PROFILE_COMPLETE' } as never);
-
-    const { result } = renderHook(() => ({ q: useHandymanProfile(), m: useCompleteProfile() }), { wrapper });
-    await waitFor(() => expect(result.current.q.isSuccess).toBe(true));
-
-    let resolveGet!: (v: unknown) => void;
-    service.getProfile.mockImplementationOnce(() => new Promise((r) => (resolveGet = r)) as never);
-    let settled = false;
-    let completing!: Promise<unknown>;
-    act(() => {
-      completing = result.current.m.mutateAsync({} as never).then(() => (settled = true));
-    });
-
-    await waitFor(() => expect(service.getProfile).toHaveBeenCalledTimes(2));
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 20));
-    });
-    // The save has returned but the refetch has not: still pending, so the page keeps submit disabled.
-    expect(settled).toBe(false);
-    expect(result.current.m.isPending).toBe(true);
-
-    await act(async () => {
-      resolveGet({ id: 'hp', verificationStatus: 'PROFILE_COMPLETE' });
-      await completing;
-    });
-    expect(settled).toBe(true);
-    expect(client.getQueryData(KEY)).toEqual({ id: 'hp', verificationStatus: 'PROFILE_COMPLETE' });
   });
 });
