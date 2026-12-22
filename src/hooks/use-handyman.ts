@@ -9,6 +9,7 @@ import {
   type UseQueryOptions,
 } from '@tanstack/react-query';
 import { handymanService } from '@/lib/handyman';
+import { readSessionIdentity } from '@/lib/session-identity';
 import type { ApiError } from '@/lib/api-client';
 import type {
   ApplyPayload,
@@ -179,8 +180,18 @@ const PROFILE_RESPONSE_FIELDS = [
 async function applyProfileResponse(
   queryClient: QueryClient,
   returned: HandymanProfile,
-  startedWithProfileId: string | undefined
+  started: ProfileMutationContext | undefined
 ) {
+  const startedWithProfileId = started?.profileId;
+  // First layer: the signed-in identity. Cached ids can be absent right after an account
+  // switch (empty cache), so they cannot tell whose response this is; the token subject can.
+  // A different session means this response is not ours to write: only refetch.
+  if (started && started.sessionId !== readSessionIdentity()) {
+    queryClient.invalidateQueries({ queryKey: handymanKeys.profile() });
+    queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
+    return;
+  }
+
   const cachedId = () => queryClient.getQueryData<HandymanProfile>(handymanKeys.profile())?.id;
   // The mutation belongs to the account it started under. If the cache now holds (or the
   // response carries) another handyman's profile, the user switched accounts mid-flight: leave
@@ -197,7 +208,7 @@ async function applyProfileResponse(
     // A GET already in flight predates this write and would overwrite it with old values.
     await queryClient.cancelQueries({ queryKey: handymanKeys.profile() });
     // Re-check after the await: the account may have switched while cancelling.
-    if (belongsToCurrentCache()) {
+    if (belongsToCurrentCache() && started?.sessionId === readSessionIdentity()) {
       queryClient.setQueryData<HandymanProfile>(handymanKeys.profile(), (cached) => {
         if (!cached) return returned;
         const patch: Partial<HandymanProfile> = {};
@@ -212,17 +223,19 @@ async function applyProfileResponse(
   queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
 }
 
-type ProfileMutationContext = { startedWithProfileId: string | undefined };
+type ProfileMutationContext = { sessionId: string | null; profileId: string | undefined };
+
+const captureProfileContext = (queryClient: QueryClient): ProfileMutationContext => ({
+  sessionId: readSessionIdentity(),
+  profileId: queryClient.getQueryData<HandymanProfile>(handymanKeys.profile())?.id,
+});
 
 export function useUpdateProfile() {
   const queryClient = useQueryClient();
   return useMutation<HandymanProfile, ApiError, UpdateProfilePayload, ProfileMutationContext>({
     mutationFn: (data) => handymanService.updateProfile(data),
-    onMutate: () => ({
-      startedWithProfileId: queryClient.getQueryData<HandymanProfile>(handymanKeys.profile())?.id,
-    }),
-    onSuccess: (profile, _vars, context) =>
-      applyProfileResponse(queryClient, profile, context?.startedWithProfileId),
+    onMutate: () => captureProfileContext(queryClient),
+    onSuccess: (profile, _vars, context) => applyProfileResponse(queryClient, profile, context),
   });
 }
 
@@ -230,11 +243,8 @@ export function useCompleteProfile() {
   const queryClient = useQueryClient();
   return useMutation<HandymanProfile, ApiError, CompleteProfilePayload, ProfileMutationContext>({
     mutationFn: (data) => handymanService.completeProfile(data),
-    onMutate: () => ({
-      startedWithProfileId: queryClient.getQueryData<HandymanProfile>(handymanKeys.profile())?.id,
-    }),
-    onSuccess: (profile, _vars, context) =>
-      applyProfileResponse(queryClient, profile, context?.startedWithProfileId),
+    onMutate: () => captureProfileContext(queryClient),
+    onSuccess: (profile, _vars, context) => applyProfileResponse(queryClient, profile, context),
   });
 }
 

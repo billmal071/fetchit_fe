@@ -245,6 +245,64 @@ describe('useUpdateProfile', () => {
   });
 });
 
+const jwt = (sub: string) => `h.${btoa(JSON.stringify({ sub }))}.s`;
+const signInAs = (sub: string) => localStorage.setItem('accessToken', jwt(sub));
+
+describe('useUpdateProfile session identity (empty cache)', () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+    localStorage.clear();
+  });
+  afterAll(() => localStorage.clear());
+
+  it('ignores a late predecessor response after an account switch with an empty cache', async () => {
+    const { client, wrapper } = profileSetup();
+    signInAs('user-a');
+    let resolveSave!: (v: unknown) => void;
+    service.updateProfile.mockImplementation(() => new Promise((r) => (resolveSave = r)) as never);
+
+    const { result } = renderHook(() => useUpdateProfile(), { wrapper });
+    let saving!: Promise<unknown>;
+    act(() => {
+      saving = result.current.mutateAsync({ hourlyRate: 250 });
+    });
+    await waitFor(() => expect(service.updateProfile).toHaveBeenCalled());
+
+    // B signs in; cache is empty and B's GET is in flight.
+    client.clear();
+    signInAs('user-b');
+    let resolveB!: (v: unknown) => void;
+    service.getProfile.mockImplementationOnce(() => new Promise((r) => (resolveB = r)) as never);
+    const readB = client.fetchQuery({ queryKey: KEY, queryFn: () => service.getProfile(), staleTime: 0 });
+
+    await act(async () => {
+      resolveSave({ id: 'hp-a', hourlyRate: '250' });
+      await saving;
+    });
+
+    expect(client.isFetching({ queryKey: KEY })).toBe(1); // B's read not cancelled
+    expect(client.getQueryData(KEY)).toBeUndefined(); // A's row not installed
+    await act(async () => {
+      resolveB({ id: 'hp-b', hourlyRate: '900' });
+      await readB;
+    });
+    expect(client.getQueryData(KEY)).toMatchObject({ id: 'hp-b', hourlyRate: '900' });
+  });
+
+  it("lets the successor's own save write its row", async () => {
+    const { client, wrapper } = profileSetup();
+    signInAs('user-b');
+    service.updateProfile.mockResolvedValue({ id: 'hp-b', hourlyRate: '700' } as never);
+    service.getProfile.mockImplementation(never);
+
+    const { result } = renderHook(() => useUpdateProfile(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ hourlyRate: 700 });
+    });
+    expect(client.getQueryData(KEY)).toEqual({ id: 'hp-b', hourlyRate: '700' });
+  });
+});
+
 describe('useCompleteProfile', () => {
   beforeEach(() => jest.resetAllMocks());
 
