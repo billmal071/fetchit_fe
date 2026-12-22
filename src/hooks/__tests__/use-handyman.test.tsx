@@ -4,7 +4,13 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { HandymanApplication } from '@/types/handyman';
 import { handymanService } from '@/lib/handyman';
 import {
+  handymanKeys,
   useApplyToRequest,
+  useCompleteProfile,
+  useHandymanDashboard,
+  useHandymanProfile,
+  useSubmitDocuments,
+  useUpdateProfile,
   useBrowseRequests,
   useHandymanApplications,
   useWithdrawApplication,
@@ -16,6 +22,11 @@ jest.mock('@/lib/handyman', () => ({
     browseRequests: jest.fn(),
     applyToRequest: jest.fn(),
     withdrawApplication: jest.fn(),
+    getProfile: jest.fn(),
+    getDashboard: jest.fn(),
+    updateProfile: jest.fn(),
+    completeProfile: jest.fn(),
+    submitDocuments: jest.fn(),
   },
 }));
 
@@ -125,5 +136,144 @@ describe('handyman query wiring', () => {
       await new Promise((r) => setTimeout(r, 50));
     });
     expect(service.browseRequests).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('profile mutations', () => {
+  beforeEach(() => jest.resetAllMocks());
+
+  // GET /handyman/profile includes the user and documents relations.
+  const FULL = {
+    id: 'hp-1',
+    verificationStatus: 'UNVERIFIED',
+    hourlyRate: 100,
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    user: { id: 'u-1', username: 'Bola' },
+    documents: [{ id: 'doc-1' }],
+  };
+  const never = () => new Promise<never>(() => {});
+
+  function setup() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    return { client, wrapper };
+  }
+
+  async function withCachedProfile<T>(useMutationHook: () => T) {
+    const { client, wrapper } = setup();
+    service.getProfile.mockResolvedValueOnce(FULL as never);
+    const view = renderHook(() => ({ q: useHandymanProfile(), m: useMutationHook() }), { wrapper });
+    await waitFor(() => expect(view.result.current.q.isSuccess).toBe(true));
+    return { client, view };
+  }
+
+  it('merges a partial PATCH response into the cached profile, keeping user and documents', async () => {
+    const { client, view } = await withCachedProfile(useUpdateProfile);
+    // The PATCH response is the bare row, without user/documents.
+    service.updateProfile.mockResolvedValue({
+      id: 'hp-1',
+      hourlyRate: 250,
+      updatedAt: '2026-01-02T00:00:00.000Z',
+    } as never);
+    service.getProfile.mockImplementation(never);
+
+    await act(async () => {
+      await view.result.current.m.mutateAsync({ hourlyRate: 250 });
+    });
+
+    // Installed before the background refetch returns.
+    expect(client.getQueryData(handymanKeys.profile())).toEqual({
+      ...FULL,
+      hourlyRate: 250,
+      updatedAt: '2026-01-02T00:00:00.000Z',
+    });
+    expect(service.getProfile).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the returned values and completed status when the refetch fails', async () => {
+    const { client, view } = await withCachedProfile(useCompleteProfile);
+    service.completeProfile.mockResolvedValue({
+      id: 'hp-1',
+      verificationStatus: 'PROFILE_COMPLETE',
+      hourlyRate: 300,
+    } as never);
+    service.getProfile.mockRejectedValue(new Error('offline'));
+
+    await act(async () => {
+      await view.result.current.m.mutateAsync({} as never);
+    });
+    await waitFor(() => expect(view.result.current.q.isError).toBe(true));
+
+    expect(client.getQueryData(handymanKeys.profile())).toEqual({
+      ...FULL,
+      verificationStatus: 'PROFILE_COMPLETE',
+      hourlyRate: 300,
+    });
+  });
+
+  it('leaves the cache alone when the response belongs to a different profile', async () => {
+    const { client, view } = await withCachedProfile(useUpdateProfile);
+    service.updateProfile.mockResolvedValue({ id: 'other', hourlyRate: 999 } as never);
+    service.getProfile.mockImplementation(never);
+
+    await act(async () => {
+      await view.result.current.m.mutateAsync({ hourlyRate: 999 });
+    });
+
+    expect(client.getQueryData(handymanKeys.profile())).toEqual(FULL);
+  });
+
+  it('installs the response when nothing is cached yet', async () => {
+    const { client, wrapper } = setup();
+    const returned = { id: 'hp-1', verificationStatus: 'PROFILE_COMPLETE' };
+    service.completeProfile.mockResolvedValue(returned as never);
+    const { result } = renderHook(() => useCompleteProfile(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({} as never);
+    });
+
+    expect(client.getQueryData(handymanKeys.profile())).toEqual(returned);
+  });
+
+  it('keeps user and documents when documents are submitted', async () => {
+    const { client, view } = await withCachedProfile(useSubmitDocuments);
+    service.submitDocuments.mockResolvedValue({
+      id: 'hp-1',
+      verificationStatus: 'DOCUMENTS_SUBMITTED',
+    } as never);
+    service.getProfile.mockImplementation(never);
+
+    await act(async () => {
+      await view.result.current.m.mutateAsync();
+    });
+
+    expect(client.getQueryData(handymanKeys.profile())).toEqual({
+      ...FULL,
+      verificationStatus: 'DOCUMENTS_SUBMITTED',
+    });
+  });
+
+  it('settles the save while the dashboard refetch is still in flight', async () => {
+    const { client, wrapper } = setup();
+    service.getProfile.mockResolvedValue(FULL as never);
+    service.getDashboard.mockResolvedValueOnce({} as never);
+    const { result } = renderHook(
+      () => ({ p: useHandymanProfile(), d: useHandymanDashboard(), m: useUpdateProfile() }),
+      { wrapper }
+    );
+    await waitFor(() => expect(result.current.d.isSuccess).toBe(true));
+    service.getDashboard.mockImplementation(never);
+    service.updateProfile.mockResolvedValue({ id: 'hp-1', hourlyRate: 250 } as never);
+
+    await act(async () => {
+      await result.current.m.mutateAsync({ hourlyRate: 250 });
+    });
+
+    expect(service.getDashboard).toHaveBeenCalledTimes(2);
+    expect(client.getQueryState(handymanKeys.dashboard())?.fetchStatus).toBe('fetching');
+    expect(result.current.m.isPending).toBe(false);
   });
 });

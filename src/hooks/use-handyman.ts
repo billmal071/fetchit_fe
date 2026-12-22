@@ -154,14 +154,27 @@ export function useBrowseRequests(
 /* Mutations                                                                   */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * PATCH /profile, POST /profile/complete and POST /documents/submit return the bare profile row, without the
+ * `user`/`documents` relations GET /profile includes. Merge the returned fields into the
+ * cached profile (same id only) so the saved values and status show at once without
+ * dropping those relations, then refetch in the background for the full record. Neither
+ * refetch is awaited: a slow or failed one must not hold the form's Save button.
+ */
+function installProfileResponse(queryClient: QueryClient, response: HandymanProfile) {
+  queryClient.setQueryData<HandymanProfile>(handymanKeys.profile(), (cached) => {
+    if (!cached) return response;
+    return cached.id === response.id ? { ...cached, ...response } : cached;
+  });
+  queryClient.invalidateQueries({ queryKey: handymanKeys.profile() });
+  queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
+}
+
 export function useUpdateProfile() {
   const queryClient = useQueryClient();
   return useMutation<HandymanProfile, ApiError, UpdateProfilePayload>({
     mutationFn: (data) => handymanService.updateProfile(data),
-    onSuccess: (profile) => {
-      queryClient.setQueryData(handymanKeys.profile(), profile);
-      queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
-    },
+    onSuccess: (profile) => installProfileResponse(queryClient, profile),
   });
 }
 
@@ -169,10 +182,7 @@ export function useCompleteProfile() {
   const queryClient = useQueryClient();
   return useMutation<HandymanProfile, ApiError, CompleteProfilePayload>({
     mutationFn: (data) => handymanService.completeProfile(data),
-    onSuccess: (profile) => {
-      queryClient.setQueryData(handymanKeys.profile(), profile);
-      queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
-    },
+    onSuccess: (profile) => installProfileResponse(queryClient, profile),
   });
 }
 
@@ -201,9 +211,8 @@ export function useSubmitDocuments() {
   return useMutation<HandymanProfile, ApiError, void>({
     mutationFn: () => handymanService.submitDocuments(),
     onSuccess: (profile) => {
-      queryClient.setQueryData(handymanKeys.profile(), profile);
-      // Verification status gates the whole dashboard, so refresh it too.
-      queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
+      // Verification status gates the whole dashboard, so it is refreshed too.
+      installProfileResponse(queryClient, profile);
       queryClient.invalidateQueries({ queryKey: handymanKeys.documents() });
     },
   });

@@ -67,8 +67,9 @@ export default function HandymanProfilePage() {
     },
   });
 
-  // Seed the form once the profile lands. Keyed on the record's id so a
-  // refetch of the same profile doesn't stomp edits in progress.
+  // Seed the form when the profile lands and whenever the stored record changes
+  // (a save or a refetch that brings a newer updatedAt), so the draft never
+  // carries values older than the server's.
   useEffect(() => {
     if (!profile) return;
     form.reset({
@@ -81,7 +82,7 @@ export default function HandymanProfilePage() {
       categoryIds: profile.categoryIds ?? profile.categories?.map((c) => c.id) ?? [],
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.id]);
+  }, [profile?.id, profile?.updatedAt]);
 
   useEffect(() => {
     if (profileQuery.isError) toast.error('Failed to load your profile');
