@@ -182,26 +182,66 @@ describe('useUpdateProfile', () => {
     expect(reread.current.data?.bio).toBe('old bio');
   });
 
+  // No observer is mounted on purpose: with one, the follow-up invalidateQueries would itself
+  // cancel and refetch, hiding whether applyProfileResponse's own cancelQueries did anything.
   it('wins over a GET that was already in flight when the save returned', async () => {
     const { client, wrapper } = profileSetup();
     client.setQueryData(KEY, { id: 'hp', hourlyRate: '100', user: { id: 'u' } });
     let resolveStale!: (v: unknown) => void;
     service.getProfile.mockImplementationOnce(() => new Promise((r) => (resolveStale = r)) as never);
     service.updateProfile.mockResolvedValue({ id: 'hp', hourlyRate: '250' } as never);
-    service.getProfile.mockResolvedValue({ id: 'hp', hourlyRate: '250', user: { id: 'u' } } as never);
 
-    const { result } = renderHook(() => ({ q: useHandymanProfile(), u: useUpdateProfile() }), { wrapper });
+    const inFlight = client
+      .fetchQuery({ queryKey: KEY, queryFn: () => service.getProfile(), staleTime: 0 })
+      .catch(() => undefined);
+    expect(client.isFetching({ queryKey: KEY })).toBe(1);
+
+    const { result } = renderHook(() => useUpdateProfile(), { wrapper });
     await act(async () => {
-      await client.invalidateQueries({ queryKey: KEY, refetchType: 'none' });
-      void client.refetchQueries({ queryKey: KEY });
+      await result.current.mutateAsync({ hourlyRate: 250 });
     });
-    await act(async () => {
-      await result.current.u.mutateAsync({ hourlyRate: 250 });
-    });
+    expect(client.isFetching({ queryKey: KEY })).toBe(0);
+
     await act(async () => {
       resolveStale({ id: 'hp', hourlyRate: '100', user: { id: 'u' } });
+      await inFlight;
     });
-    await waitFor(() => expect(result.current.q.data?.hourlyRate).toBe('250'));
+    expect((client.getQueryData(KEY) as { hourlyRate: string }).hourlyRate).toBe('250');
+  });
+
+  it('after an account switch, neither cancels the successor read nor merges into its profile', async () => {
+    const { client, wrapper } = profileSetup();
+    client.setQueryData(KEY, { id: 'hp-a', hourlyRate: '100', user: { id: 'ua' } });
+    let resolveSave!: (v: unknown) => void;
+    service.updateProfile.mockImplementation(() => new Promise((r) => (resolveSave = r)) as never);
+
+    const { result } = renderHook(() => useUpdateProfile(), { wrapper });
+    let saving!: Promise<unknown>;
+    act(() => {
+      saving = result.current.mutateAsync({ hourlyRate: 250 });
+    });
+
+    await waitFor(() => expect(service.updateProfile).toHaveBeenCalled());
+
+    // Account B signs in while A's save is in flight; B's profile read is pending.
+    client.setQueryData(KEY, { id: 'hp-b', hourlyRate: '900', user: { id: 'ub' } });
+    let resolveB!: (v: unknown) => void;
+    service.getProfile.mockImplementationOnce(() => new Promise((r) => (resolveB = r)) as never);
+    const readB = client.fetchQuery({ queryKey: KEY, queryFn: () => service.getProfile(), staleTime: 0 });
+
+    await act(async () => {
+      resolveSave({ id: 'hp-a', hourlyRate: '250' });
+      await saving;
+    });
+
+    // B's read survived and A's edit was not written under B's profile.
+    expect(client.isFetching({ queryKey: KEY })).toBe(1);
+    expect(client.getQueryData(KEY)).toEqual({ id: 'hp-b', hourlyRate: '900', user: { id: 'ub' } });
+    await act(async () => {
+      resolveB({ id: 'hp-b', hourlyRate: '900', user: { id: 'ub' }, bio: 'b' });
+      await readB;
+    });
+    expect(client.getQueryData(KEY)).toMatchObject({ id: 'hp-b', hourlyRate: '900', bio: 'b' });
   });
 });
 
