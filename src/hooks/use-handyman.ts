@@ -9,7 +9,6 @@ import {
   type UseQueryOptions,
 } from '@tanstack/react-query';
 import { handymanService } from '@/lib/handyman';
-import { readSessionIdentity } from '@/lib/session-identity';
 import type { ApiError } from '@/lib/api-client';
 import type {
   ApplyPayload,
@@ -155,96 +154,31 @@ export function useBrowseRequests(
 /* Mutations                                                                   */
 /* -------------------------------------------------------------------------- */
 
-/** Fields the PATCH/complete responses carry that the profile editor and page gate read. */
-const PROFILE_RESPONSE_FIELDS = [
-  'verificationStatus',
-  'rejectionReason',
-  'bio',
-  'location',
-  'latitude',
-  'longitude',
-  'hourlyRate',
-  'yearsOfExperience',
-  'categoryIds',
-  'categories',
-  'updatedAt',
-] as const satisfies readonly (keyof HandymanProfile)[];
-
 /**
- * Write a PATCH/complete response into the profile cache right away. The response omits
- * `user`/`documents`, so it is merged over the cached profile (never replaces it), and only
- * fields the response actually carries are applied. With nothing cached, the returned row
- * becomes the entry. This keeps the editor's seed and the POST-vs-PATCH gate current even if the
- * follow-up GET is slow or fails; the invalidation then fills in the rest.
+ * The PATCH/complete responses omit `user`/`documents`, so refetch instead of caching them.
+ * Returning the awaited invalidation keeps the mutation pending until the refetch settles, so
+ * the page cannot re-submit against the pre-save profile in the meantime.
  */
-async function applyProfileResponse(
-  queryClient: QueryClient,
-  returned: HandymanProfile,
-  started: ProfileMutationContext | undefined
-) {
-  const startedWithProfileId = started?.profileId;
-  // First layer: the signed-in identity. Cached ids can be absent right after an account
-  // switch (empty cache), so they cannot tell whose response this is; the token subject can.
-  // A different session means this response is not ours to write: only refetch.
-  if (started && started.sessionId !== readSessionIdentity()) {
-    queryClient.invalidateQueries({ queryKey: handymanKeys.profile() });
-    queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
-    return;
-  }
-
-  const cachedId = () => queryClient.getQueryData<HandymanProfile>(handymanKeys.profile())?.id;
-  // The mutation belongs to the account it started under. If the cache now holds (or the
-  // response carries) another handyman's profile, the user switched accounts mid-flight: leave
-  // the successor's read and cache alone and let the refetch below sort it out.
-  const belongsToCurrentCache = () => {
-    const current = cachedId();
-    if (startedWithProfileId && returned.id && returned.id !== startedWithProfileId) return false;
-    if (current && returned.id && current !== returned.id) return false;
-    if (startedWithProfileId && current && current !== startedWithProfileId) return false;
-    return true;
-  };
-
-  if (belongsToCurrentCache()) {
-    // A GET already in flight predates this write and would overwrite it with old values.
-    await queryClient.cancelQueries({ queryKey: handymanKeys.profile() });
-    // Re-check after the await: the account may have switched while cancelling.
-    if (belongsToCurrentCache() && started?.sessionId === readSessionIdentity()) {
-      queryClient.setQueryData<HandymanProfile>(handymanKeys.profile(), (cached) => {
-        if (!cached) return returned;
-        const patch: Partial<HandymanProfile> = {};
-        for (const key of PROFILE_RESPONSE_FIELDS) {
-          if (returned[key] !== undefined) Object.assign(patch, { [key]: returned[key] });
-        }
-        return { ...cached, ...patch };
-      });
-    }
-  }
-  queryClient.invalidateQueries({ queryKey: handymanKeys.profile() });
-  queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
+function refetchProfile(queryClient: QueryClient) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: handymanKeys.profile() }),
+    queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() }),
+  ]);
 }
-
-type ProfileMutationContext = { sessionId: string | null; profileId: string | undefined };
-
-const captureProfileContext = (queryClient: QueryClient): ProfileMutationContext => ({
-  sessionId: readSessionIdentity(),
-  profileId: queryClient.getQueryData<HandymanProfile>(handymanKeys.profile())?.id,
-});
 
 export function useUpdateProfile() {
   const queryClient = useQueryClient();
-  return useMutation<HandymanProfile, ApiError, UpdateProfilePayload, ProfileMutationContext>({
+  return useMutation<HandymanProfile, ApiError, UpdateProfilePayload>({
     mutationFn: (data) => handymanService.updateProfile(data),
-    onMutate: () => captureProfileContext(queryClient),
-    onSuccess: (profile, _vars, context) => applyProfileResponse(queryClient, profile, context),
+    onSuccess: () => refetchProfile(queryClient),
   });
 }
 
 export function useCompleteProfile() {
   const queryClient = useQueryClient();
-  return useMutation<HandymanProfile, ApiError, CompleteProfilePayload, ProfileMutationContext>({
+  return useMutation<HandymanProfile, ApiError, CompleteProfilePayload>({
     mutationFn: (data) => handymanService.completeProfile(data),
-    onMutate: () => captureProfileContext(queryClient),
-    onSuccess: (profile, _vars, context) => applyProfileResponse(queryClient, profile, context),
+    onSuccess: () => refetchProfile(queryClient),
   });
 }
 
