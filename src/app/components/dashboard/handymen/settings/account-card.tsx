@@ -29,6 +29,7 @@ export function AccountCard() {
   const [isEditing, setIsEditing] = useState(false);
   const [username, setUsername] = useState('');
   const [phone, setPhone] = useState('');
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
@@ -37,6 +38,7 @@ export function AccountCard() {
   const startEditing = () => {
     setUsername(user?.username ?? '');
     setPhone(user?.phone ?? '');
+    setPhoneError(null);
     setIsEditing(true);
   };
 
@@ -58,6 +60,13 @@ export function AccountCard() {
       toast.error('Enter a valid phone number, e.g. 08012345678 or +2348012345678');
       return;
     }
+    // The API has no way to clear a phone, so omitting it would leave the saved
+    // number in place while we report success. Block instead.
+    if (apiPhone === undefined && user?.phone) {
+      setPhoneError("Phone number can't be removed; enter a valid number");
+      return;
+    }
+    setPhoneError(null);
 
     try {
       await updateUser.mutateAsync({ username: trimmed, ...(apiPhone ? { phone: apiPhone } : {}) });
@@ -176,9 +185,20 @@ export function AccountCard() {
                 id="account-phone"
                 type="tel"
                 value={phone}
-                onChange={(event) => setPhone(event.target.value)}
+                onChange={(event) => {
+                  setPhone(event.target.value);
+                  setPhoneError(null);
+                }}
                 placeholder="+2348012345678"
+                aria-invalid={phoneError ? true : undefined}
+                aria-describedby={phoneError ? 'account-phone-error' : undefined}
+                aria-errormessage={phoneError ? 'account-phone-error' : undefined}
               />
+              {phoneError && (
+                <p id="account-phone-error" role="alert" className="text-xs text-destructive">
+                  {phoneError}
+                </p>
+              )}
             </div>
           </div>
 

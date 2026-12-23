@@ -69,6 +69,9 @@ describe('handyman profile page with real API shape', () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(await screen.findByRole('button', { name: /edit profile/i }));
+    const group = screen.getByRole('group', { name: 'Service Categories' });
+    expect(group).not.toHaveAttribute('aria-invalid');
+    expect(group).not.toHaveAttribute('aria-describedby');
     await user.click(screen.getByRole('button', { name: /complete profile/i }));
 
     await waitFor(() => expect(patchBodies).toHaveLength(1));
@@ -94,7 +97,12 @@ describe('handyman profile page with real API shape', () => {
     await user.click(await screen.findByRole('button', { name: /edit profile/i }));
     await user.click(screen.getByRole('button', { name: /complete profile/i }));
 
-    expect(await screen.findByText('Select at least one valid category')).toBeInTheDocument();
+    const error = await screen.findByText('Select at least one valid category');
+    const group = screen.getByRole('group', { name: 'Service Categories' });
+    expect(group).toHaveAttribute('aria-invalid', 'true');
+    expect(group).toHaveAttribute('aria-describedby', error.id);
+    expect(group).toHaveAttribute('aria-errormessage', error.id);
+    expect(group).toHaveAccessibleDescription('Select at least one valid category');
     expect(toast.error).toHaveBeenCalledWith('Please fix the highlighted fields');
     expect(patchBodies).toHaveLength(0);
   });
