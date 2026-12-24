@@ -46,10 +46,33 @@ describe('AccountCard phone handling', () => {
     );
   });
 
-  it('blocks an invalid number client-side', async () => {
+  it.each(['abc', '0801234'])(
+    'blocks a malformed number (%p) with an associated field error',
+    async (value) => {
+      await save(value);
+      const error = await screen.findByText(
+        'Enter a valid phone number, e.g. 08012345678 or +2348012345678'
+      );
+      const input = screen.getByLabelText('Phone');
+      expect(error).toHaveAttribute('id', 'account-phone-error');
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      expect(input).toHaveAttribute('aria-describedby', error.id);
+      expect(input).toHaveAttribute('aria-errormessage', error.id);
+      expect(mutateAsync).not.toHaveBeenCalled();
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+    }
+  );
+
+  it('clears the malformed-number error when the user types', async () => {
     await save('abc');
-    expect(mutateAsync).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/valid phone/i));
+    await screen.findByText(/enter a valid phone number/i);
+    const input = screen.getByLabelText('Phone');
+    await userEvent.setup().type(input, '1');
+    expect(screen.queryByText(/enter a valid phone number/i)).not.toBeInTheDocument();
+    expect(input).not.toHaveAttribute('aria-invalid');
+    expect(input).not.toHaveAttribute('aria-describedby');
+    expect(input).not.toHaveAttribute('aria-errormessage');
   });
 
   it.each(['', ' - ( ) '])(

@@ -57,7 +57,7 @@ export function AccountCard() {
     // Empty phone is omitted (the API rejects ''); local 080… becomes +234….
     const apiPhone = toApiPhone(phone);
     if (apiPhone === null) {
-      toast.error('Enter a valid phone number, e.g. 08012345678 or +2348012345678');
+      setPhoneError('Enter a valid phone number, e.g. 08012345678 or +2348012345678');
       return;
     }
     // The API has no way to clear a phone, so omitting it would leave the saved
