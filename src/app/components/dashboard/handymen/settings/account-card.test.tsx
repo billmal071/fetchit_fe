@@ -52,10 +52,12 @@ describe('AccountCard phone handling', () => {
     expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/valid phone/i));
   });
 
-  it('clears an existing phone with null, not a silent no-op', async () => {
+  it('refuses to remove a saved phone instead of silently keeping or clearing it', async () => {
     mockPhone = '+2348012345678';
     await save('');
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ username: 'bola', phone: null }));
+    expect(mutateAsync).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/can’t be removed/));
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it('never sends a phone change when the field was not touched', async () => {
