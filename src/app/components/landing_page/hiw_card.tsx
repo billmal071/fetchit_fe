@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 
 interface FeatureCardProps {
   tagLine: string;
@@ -9,6 +10,7 @@ interface FeatureCardProps {
   title: string;
   description: string;
   buttonText: string;
+  href: string;
   position?: number;
 }
 
@@ -18,6 +20,7 @@ const HiwCard = ({
   title,
   description,
   buttonText,
+  href,
   position,
 }: FeatureCardProps) => {
   const [isRevealed, setIsRevealed] = useState(false);
@@ -32,9 +35,11 @@ const HiwCard = ({
 
   return (
     <section
-      className={`border-hairline bg-brand/10 relative mx-auto h-[323px] w-full cursor-pointer overflow-hidden rounded-3xl lg:h-auto lg:min-h-[450px]`}
+      className={`border-hairline bg-brand/10 relative mx-auto h-[323px] w-full overflow-hidden rounded-3xl lg:h-auto lg:min-h-[450px]`}
       onMouseEnter={handleInteraction}
       onMouseLeave={handleMouseLeave}
+      onFocus={handleInteraction}
+      onBlur={handleMouseLeave}
       onTouchStart={handleInteraction}
     >
       {/* Full-size image overlay - visible by default */}
@@ -99,9 +104,11 @@ const HiwCard = ({
             className="relative aspect-video w-full object-cover"
           />
         </div>
-        <button className="bg-brand hover:bg-brand-hover absolute bottom-3 !right-[30px] z-20 rounded-full px-3 py-1.5 text-[11.55px] leading-[140%] font-semibold text-white transition-colors sm:right-4 sm:bottom-4 sm:px-4 sm:py-2 sm:text-base lg:bottom-6 lg:font-medium">
+        <Link
+          href={href}
+          className="bg-brand hover:bg-brand-hover absolute bottom-3 !right-[30px] z-20 rounded-full px-3 py-1.5 text-[11.55px] leading-[140%] font-semibold text-white transition-colors sm:right-4 sm:bottom-4 sm:px-4 sm:py-2 sm:text-base lg:bottom-6 lg:font-medium">
           {buttonText}
-        </button>
+        </Link>
       </div>
     </section>
   );

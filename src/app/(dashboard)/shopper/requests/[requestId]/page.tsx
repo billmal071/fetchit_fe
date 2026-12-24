@@ -1,11 +1,12 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, Loader2, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Field, FIELD } from '@/app/components/dashboard/shell/form-field';
+import { ConfirmAction } from '@/app/components/dashboard/customer/confirm-action';
 import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
 import { MoneyBreakdown } from '@/app/components/dashboard/shopper/money-breakdown';
 import { QueryState } from '@/app/components/dashboard/shopper/query-state';
@@ -13,107 +14,29 @@ import {
   usePreviewOffer,
   useShoppingRequest,
   useSubmitOffer,
+  useWithdrawOffer,
 } from '@/hooks/use-shopper';
-import {
-  breakdownRows,
-  earningsRows,
-  formatDeadline,
-  formatNaira,
-} from '@/lib/shopper-adapters';
-import type { SubmitOfferPayload } from '@/types/shopper';
+import { breakdownRows, formatDeadline, formatNaira } from '@/lib/shopper-adapters';
+import { parseOffer } from '@/lib/validations/shopping';
+import { describeItem } from '@/lib/shopping-adapters';
+import type { ShopperOffer, ShoppingRequest, SubmitOfferPayload } from '@/types/shopper';
 
-/**
- * Request detail and bidding (PRD §8).
- *
- * The shopper prices individual lines only. Totals come back from
- * `POST /shopper/requests/:id/offers/preview` — the frontend never adds up its
- * own authoritative figures.
- */
+/** A shopper reads the customer's list here and offers a fee to shop it. */
 export default function RequestDetailPage() {
   const params = useParams<{ requestId: string }>();
-  const requestId = params?.requestId ?? '';
   const router = useRouter();
-
-  const requestQuery = useShoppingRequest(requestId);
-  const previewOffer = usePreviewOffer();
-  const submitOffer = useSubmitOffer();
-
-  /** itemId -> shopper's proposed price, as typed. */
-  const [prices, setPrices] = useState<Record<string, string>>({});
-  const [selectedServices, setSelectedServices] = useState<Set<string>>(new Set());
-  const [note, setNote] = useState('');
-
+  const requestQuery = useShoppingRequest(params?.requestId ?? '');
   const request = requestQuery.data;
-  const items = useMemo(() => request?.items ?? [], [request?.items]);
   const deadline = request ? formatDeadline(request) : null;
-  const closed = deadline === 'Closed';
-
-  const payload: SubmitOfferPayload = useMemo(
-    () => ({
-      items: items
-        .map((item) => ({
-          requestItemId: item.id,
-          proposedPrice: Number(prices[item.id]),
-        }))
-        .filter((line) => Number.isFinite(line.proposedPrice) && line.proposedPrice > 0),
-      services: Array.from(selectedServices).map((serviceId) => ({ serviceId })),
-      note: note.trim() || undefined,
-    }),
-    [items, prices, selectedServices, note]
-  );
-
-  const allPriced = items.length > 0 && payload.items.length === items.length;
-  const preview = previewOffer.data;
-
-  const handlePreview = () => {
-    if (!allPriced) {
-      toast.error('Give every item a price first');
-      return;
-    }
-    previewOffer.mutate(
-      { requestId, data: payload },
-      {
-        onError: (error) =>
-          toast.error(
-            error.statusCode === 404
-              ? 'The offer-preview endpoint isn’t available yet'
-              : error.message || 'Could not calculate totals'
-          ),
-      }
-    );
-  };
-
-  const handleSubmit = () => {
-    if (!allPriced) {
-      toast.error('Give every item a price first');
-      return;
-    }
-    submitOffer.mutate(
-      { requestId, data: payload },
-      {
-        onSuccess: () => {
-          toast.success('Offer submitted', {
-            description: 'You’ll be notified if the customer accepts.',
-          });
-          router.push('/shopper/requests');
-        },
-        onError: (error) =>
-          toast.error(
-            error.statusCode === 404
-              ? 'The submit-offer endpoint isn’t available yet'
-              : error.message || 'Could not submit your offer'
-          ),
-      }
-    );
-  };
 
   return (
     <div className="w-full">
       <button
+        type="button"
         onClick={() => router.back()}
-        className="mb-4 flex items-center text-sm font-medium text-subtle transition-colors hover:text-brand"
+        className="text-subtle hover:text-brand mb-4 flex items-center text-sm font-medium transition-colors"
       >
-        <ArrowLeft className="mr-1.5 h-4 w-4" />
+        <ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden />
         Back
       </button>
 
@@ -125,204 +48,239 @@ export default function RequestDetailPage() {
         skeletonRows={2}
         skeletonHeight="h-40"
       >
-        <div className="flex flex-col gap-5 sm:gap-6">
-          <SurfaceCard
-            title={request?.reference ?? 'Shopping Request'}
-            action={
-              deadline ? (
-                <span className="font-ui shrink-0 text-xs font-medium text-accent-yellow-foreground">
-                  {deadline}
-                </span>
-              ) : undefined
-            }
-          >
-            <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <Fact label="Market" value={request?.shoppingLocation?.name} />
-              <Fact label="Handoff area" value={request?.handoffArea} />
-              <Fact label="Items" value={request?.itemCount?.toString()} />
-              <Fact
-                label="Customer budget"
-                value={formatNaira(request?.estimatedGoodsBudget)}
-              />
-            </dl>
-          </SurfaceCard>
-
-          <SurfaceCard title="Shopping list">
-            <p className="font-ui text-xs text-body">
-              Price each line. The customer&apos;s estimate is shown for reference — your
-              price is what the offer is built from.
-            </p>
-
-            <div className="flex flex-col gap-3">
-              {items.length === 0 && (
-                <p className="font-ui text-xs text-subtle">
-                  The API returned no items for this request.
-                </p>
-              )}
-
-              {items.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex flex-col gap-3 rounded-xl border border-hairline bg-surface-subtle p-4 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="font-heading-sans truncate text-sm font-semibold text-strong">
-                      {item.name}
-                    </p>
-                    <p className="font-ui mt-1 text-[11px] text-body">
-                      {item.quantity}
-                      {item.unit ? ` ${item.unit}` : ''}
-                      {typeof item.customerEstimatedPrice === 'number' &&
-                        ` · customer estimate ${formatNaira(item.customerEstimatedPrice)}`}
-                    </p>
-                    {item.notes && (
-                      <p className="font-ui mt-1 text-[11px] text-subtle italic">{item.notes}</p>
-                    )}
-                  </div>
-
-                  <label className="flex shrink-0 items-center gap-2">
-                    <span className="font-ui text-[11px] font-medium text-subtle">
-                      Your price
-                    </span>
-                    <Input
-                      type="number"
-                      min={0}
-                      inputMode="numeric"
-                      value={prices[item.id] ?? ''}
-                      onChange={(event) =>
-                        setPrices((prev) => ({ ...prev, [item.id]: event.target.value }))
-                      }
-                      className="h-10 w-28"
-                      placeholder="0"
-                    />
-                  </label>
-                </div>
-              ))}
-            </div>
-          </SurfaceCard>
-
-          {request?.requestedServices && request.requestedServices.length > 0 && (
-            <SurfaceCard title="Requested extra services">
-              <p className="font-ui text-xs text-body">
-                These are billed separately and must never be folded into an item price.
-              </p>
-              <div className="flex flex-col gap-2">
-                {request.requestedServices.map((service) => {
-                  const checked = selectedServices.has(service.id);
-                  return (
-                    <label
-                      key={service.id}
-                      className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-hairline bg-surface-subtle p-3"
-                    >
-                      <span className="flex min-w-0 items-center gap-3">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() =>
-                            setSelectedServices((prev) => {
-                              const next = new Set(prev);
-                              if (next.has(service.id)) next.delete(service.id);
-                              else next.add(service.id);
-                              return next;
-                            })
-                          }
-                          className="h-4 w-4 accent-[var(--color-brand)]"
-                        />
-                        <span className="min-w-0">
-                          <span className="font-ui block truncate text-sm text-strong">
-                            {service.name}
-                          </span>
-                          {service.description && (
-                            <span className="font-ui block truncate text-[11px] text-subtle">
-                              {service.description}
-                            </span>
-                          )}
-                        </span>
-                      </span>
-                      <span className="font-ui shrink-0 text-sm font-medium text-strong">
-                        {formatNaira(service.fee)}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
+        {request && (
+          <div className="flex flex-col gap-5 sm:gap-6">
+            <SurfaceCard
+              title={request.reference ?? 'Shopping request'}
+              action={
+                deadline ? (
+                  <span className="font-ui text-body shrink-0 text-xs font-medium">{deadline}</span>
+                ) : undefined
+              }
+            >
+              <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                <Fact label="Market" value={request.shoppingLocation?.name} />
+                <Fact label="Delivery area" value={request.handoffArea} />
+                <Fact label="Items" value={request.itemCount?.toString()} />
+                <Fact label="Customer budget" value={formatNaira(request.estimatedGoodsBudget)} />
+              </dl>
             </SurfaceCard>
-          )}
 
-          <SurfaceCard
-            title="Your offer"
-            action={
-              <button
-                type="button"
-                onClick={handlePreview}
-                disabled={previewOffer.isPending || !allPriced}
-                className="font-ui inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-brand underline underline-offset-4 disabled:opacity-50"
-              >
-                {previewOffer.isPending ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <RefreshCw className="h-3.5 w-3.5" />
-                )}
-                Recalculate
-              </button>
-            }
-          >
-            <p className="font-ui text-xs text-body">
-              Platform fee and VAT are set by Fetchit and shown here once calculated. You
-              cannot edit the customer total directly.
-            </p>
+            <SurfaceCard title="Shopping list">
+              <p className="font-ui text-body text-xs">
+                Prices are the customer’s estimates. Your offer is your fee for doing the shopping.
+              </p>
+              <ul className="flex flex-col gap-3">
+                {(request.items ?? []).map((item) => (
+                  <li
+                    key={item.id}
+                    className="border-hairline bg-surface-subtle flex items-start justify-between gap-4 rounded-xl border p-4"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-heading-sans text-strong text-sm font-semibold break-words">
+                        {item.name}
+                      </p>
+                      <p className="font-ui text-body mt-1 text-xs">{describeItem(item)}</p>
+                      {item.notes && (
+                        <p className="font-ui text-subtle mt-1 text-xs">{item.notes}</p>
+                      )}
+                      <p className="font-ui text-subtle mt-1 text-xs">
+                        {item.substitutionPreference === 'SIMILAR_UP_TO'
+                          ? `If unavailable: something similar, up to ${formatNaira(item.maxSubstitutePrice)} each`
+                          : 'If unavailable: leave it out'}
+                      </p>
+                    </div>
+                    <p className="font-ui text-strong shrink-0 text-sm font-medium tabular-nums">
+                      {formatNaira(item.estimatedUnitPrice)} each
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </SurfaceCard>
 
-            <MoneyBreakdown
-              rows={breakdownRows(preview?.financials)}
-              emptyMessage="Price the items, then recalculate to see the customer total."
-            />
-
-            {earningsRows(preview?.financials).length > 0 && (
-              <div className="rounded-xl border border-hairline bg-surface-subtle p-4">
-                <p className="font-ui mb-1 text-[11px] font-medium text-subtle">
-                  Your earnings
-                </p>
-                <MoneyBreakdown rows={earningsRows(preview?.financials)} />
-              </div>
+            {request.myOffer ? (
+              <MyOffer offer={request.myOffer} />
+            ) : (
+              <OfferForm request={request} closed={deadline === 'Closed'} />
             )}
-
-            <label className="flex flex-col gap-1.5">
-              <span className="font-ui text-[11px] font-medium text-subtle">
-                Note to customer (optional)
-              </span>
-              <textarea
-                rows={3}
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-                placeholder="Anything the customer should know about your offer."
-                className="w-full rounded-lg border border-hairline bg-surface p-3 text-sm focus:ring-2 focus:ring-brand focus:outline-none"
-              />
-            </label>
-
-            <div className="flex items-center justify-end gap-3">
-              <Button
-                onClick={handleSubmit}
-                disabled={submitOffer.isPending || !allPriced || closed}
-                className="bg-brand hover:bg-brand-hover"
-              >
-                {submitOffer.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {closed ? 'Offer window closed' : 'Submit offer'}
-              </Button>
-            </div>
-          </SurfaceCard>
-        </div>
+          </div>
+        )}
       </QueryState>
     </div>
+  );
+}
+
+function MyOffer({ offer }: { offer: ShopperOffer }) {
+  const withdrawOffer = useWithdrawOffer();
+
+  return (
+    <SurfaceCard title="Your offer">
+      <p className="font-ui text-body text-sm">
+        Sent. The customer is comparing offers. To change yours, withdraw it and send a new one
+        while bidding is open.
+      </p>
+      <MoneyBreakdown rows={breakdownRows(offer.financials)} />
+      <ConfirmAction
+        trigger={
+          <button
+            type="button"
+            disabled={withdrawOffer.isPending}
+            className="font-ui border-hairline text-strong hover:bg-surface-subtle focus-visible:ring-brand h-10 self-end rounded-full border px-5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
+          >
+            {withdrawOffer.isPending ? 'Withdrawing…' : 'Withdraw offer'}
+          </button>
+        }
+        title="Withdraw your offer?"
+        description="The customer will no longer see it."
+        confirmLabel="Withdraw"
+        cancelLabel="Keep offer"
+        destructive
+        onConfirm={() =>
+          withdrawOffer.mutate(offer.id, {
+            onSuccess: () => toast.success('Offer withdrawn'),
+            onError: (error) => toast.error(error.message || 'Could not withdraw your offer'),
+          })
+        }
+      />
+    </SurfaceCard>
+  );
+}
+
+function OfferForm({ request, closed }: { request: ShoppingRequest; closed: boolean }) {
+  const previewOffer = usePreviewOffer();
+  const submitOffer = useSubmitOffer();
+  const [fee, setFee] = useState('');
+  const [eta, setEta] = useState('');
+  const [note, setNote] = useState('');
+  const [showErrors, setShowErrors] = useState(false);
+
+  const range = request.earningsRange;
+  const { payload, errors } = parseOffer({ fee, eta, note }, range);
+  const shown = showErrors ? errors : {};
+
+  // Totals belong to the fee they were calculated for, so any edit clears them.
+  const edit = (set: (value: string) => void) => (value: string) => {
+    set(value);
+    previewOffer.reset();
+  };
+
+  const withValidOffer = (run: (data: SubmitOfferPayload) => void) => {
+    setShowErrors(true);
+    if (payload) run(payload);
+  };
+
+  if (closed) {
+    return (
+      <SurfaceCard title="Your offer">
+        <p className="font-ui text-body text-sm">This request is closed to new offers.</p>
+      </SurfaceCard>
+    );
+  }
+
+  return (
+    <SurfaceCard title="Your offer">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="Your fee (₦)" htmlFor="fee" error={shown.fee}>
+          <Input
+            id="fee"
+            inputMode="numeric"
+            value={fee}
+            onChange={(event) => edit(setFee)(event.target.value)}
+            aria-invalid={Boolean(shown.fee)}
+            aria-describedby={shown.fee ? 'fee-error' : undefined}
+            className="h-11"
+          />
+          {range && (
+            <p className="font-ui text-subtle text-xs">
+              Between {formatNaira(range.min)} and {formatNaira(range.max)}
+            </p>
+          )}
+        </Field>
+        <Field label="Minutes until you can start" htmlFor="eta" error={shown.eta}>
+          <Input
+            id="eta"
+            inputMode="numeric"
+            placeholder="e.g. 45"
+            value={eta}
+            onChange={(event) => edit(setEta)(event.target.value)}
+            aria-invalid={Boolean(shown.eta)}
+            aria-describedby={shown.eta ? 'eta-error' : undefined}
+            className="h-11"
+          />
+        </Field>
+      </div>
+
+      <Field label="Note to customer (optional)" htmlFor="offer-note" error={shown.note}>
+        <textarea
+          id="offer-note"
+          rows={3}
+          maxLength={500}
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          placeholder="e.g. I’m at the market now"
+          className={`${FIELD} h-auto py-2.5`}
+        />
+      </Field>
+
+      {previewOffer.data && (
+        <div>
+          <p className="font-ui text-subtle text-xs font-medium">What the customer would pay</p>
+          <MoneyBreakdown rows={breakdownRows(previewOffer.data.financials)} />
+        </div>
+      )}
+
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <button
+          type="button"
+          className="font-ui border-hairline text-strong hover:bg-surface-subtle focus-visible:ring-brand h-10 rounded-full border px-5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
+          disabled={previewOffer.isPending}
+          onClick={() =>
+            withValidOffer((data) =>
+              previewOffer.mutate(
+                { requestId: request.id, data },
+                {
+                  onError: (error) =>
+                    toast.error(error.displayMessage || 'Could not calculate the total'),
+                }
+              )
+            )
+          }
+        >
+          {previewOffer.isPending ? 'Calculating…' : 'See customer total'}
+        </button>
+        <button
+          type="button"
+          disabled={submitOffer.isPending}
+          className="font-ui bg-brand hover:bg-brand-hover focus-visible:ring-brand inline-flex h-10 items-center justify-center rounded-full px-5 text-sm font-semibold text-white transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60"
+          onClick={() =>
+            withValidOffer((data) =>
+              submitOffer.mutate(
+                { requestId: request.id, data },
+                {
+                  onSuccess: () =>
+                    toast.success('Offer sent', {
+                      description: 'You’ll be notified if the customer chooses you.',
+                    }),
+                  onError: (error) =>
+                    toast.error(error.displayMessage || 'Could not send your offer'),
+                }
+              )
+            )
+          }
+        >
+          {submitOffer.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
+          Send offer
+        </button>
+      </div>
+    </SurfaceCard>
   );
 }
 
 function Fact({ label, value }: { label: string; value?: string }) {
   return (
     <div className="min-w-0">
-      <dt className="font-ui text-[10px] font-medium text-subtle">{label}</dt>
-      <dd className="font-ui mt-1 truncate text-sm font-medium text-strong">
-        {value || '—'}
-      </dd>
+      <dt className="font-ui text-subtle text-[10px] font-medium">{label}</dt>
+      <dd className="font-ui text-strong mt-1 truncate text-sm font-medium">{value || '—'}</dd>
     </div>
   );
 }

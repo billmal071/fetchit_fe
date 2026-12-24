@@ -144,7 +144,7 @@ export default function OrderSummaryPage() {
                     onError: (error) =>
                       toast.error(
                         error.statusCode === 404
-                          ? 'This endpoint isn’t available on the API yet'
+                          ? 'This step isn’t available yet'
                           : error.message || 'Could not mark ready'
                       ),
                   })

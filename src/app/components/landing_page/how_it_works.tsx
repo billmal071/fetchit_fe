@@ -21,14 +21,16 @@ const HowItWorks = () => {
           title="Choose What You Need"
           description="From personal shopping to trusted handymen, simply tell us the task — big or small."
           buttonText="Request a Service"
+          href="/register"
           position={1}
         />
         <HiwCard
           tagLine="WE ASSIGN A VERIFIED EXPERT"
           image="/faq2.png"
           title="We Match You With A Pro"
-          description="A trained, verified Fetchit partner picks up your request instantly and gets to work."
-          buttonText="Meet Our Experts"
+          description="Verified Fetchit partners respond to your request, and you choose who does it."
+          buttonText="How We Check Them"
+          href="#faqs"
           position={2}
         />
         <HiwCard
@@ -37,6 +39,7 @@ const HowItWorks = () => {
           title="Track Task, Stress-Free"
           description="Monitor progress, stay updated, and relax while we complete your request efficiently."
           buttonText="Track Your Request"
+          href="/login"
           position={1}
         />
       </div>

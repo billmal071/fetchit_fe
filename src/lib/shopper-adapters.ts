@@ -43,8 +43,7 @@ export function selectShopperDashboard(
     activeOrders: firstNumber(stats.activeOrders),
     rating: firstNumber(stats.rating),
     isOnline: dashboard?.isOnline ?? dashboard?.profile?.isOnline ?? false,
-    accountState:
-      dashboard?.accountState ?? dashboard?.profile?.accountState ?? 'REGISTERED',
+    accountState: dashboard?.accountState ?? dashboard?.profile?.accountState ?? 'REGISTERED',
     activeOrder: dashboard?.activeOrder ?? null,
     matchingRequests: dashboard?.matchingRequests ?? [],
   };
@@ -58,7 +57,8 @@ export function canAcceptWork(state: ShopperDashboardView['accountState']): bool
 const ACCOUNT_STATE_COPY: Record<string, string> = {
   REGISTERED: 'Finish setting up your shopper profile to start receiving requests.',
   ONBOARDING: 'Complete your onboarding to start receiving requests.',
-  VERIFICATION_PENDING: 'Your documents are under review. We’ll let you know as soon as they’re approved.',
+  VERIFICATION_PENDING:
+    'Your documents are under review. We’ll let you know as soon as they’re approved.',
   VERIFICATION_REQUIRES_UPDATE: 'We need updated documents before your account can be approved.',
   APPROVED: 'Stay online to keep receiving matching shopping requests.',
   SUSPENDED: 'Your account is suspended. Contact support to resolve this.',
@@ -177,10 +177,10 @@ export function breakdownRows(
     { label: 'Customer total', value: financials.customerTotal, emphasis: true },
   ];
 
-  return candidates
-    .filter((row): row is { label: string; value: number; emphasis?: boolean } =>
+  return candidates.filter(
+    (row): row is { label: string; value: number; emphasis?: boolean } =>
       typeof row.value === 'number'
-    );
+  );
 }
 
 /** The shopper-facing half of the same breakdown. */
@@ -195,10 +195,10 @@ export function earningsRows(
     { label: 'Net earnings', value: financials.shopperNetEarnings, emphasis: true },
   ];
 
-  return candidates
-    .filter((row): row is { label: string; value: number; emphasis?: boolean } =>
+  return candidates.filter(
+    (row): row is { label: string; value: number; emphasis?: boolean } =>
       typeof row.value === 'number'
-    );
+  );
 }
 
 /** Minutes until an offer window closes, or null when there is no deadline. */

@@ -299,7 +299,11 @@ export function selectDashboard(dashboard: HandymanDashboard | undefined): Dashb
   return {
     activeJobs: firstNumber(stats.ongoingCount, stats.activeJobs),
     jobsCompleted: firstNumber(stats.completedCount, stats.jobsCompleted, stats.completedJobs),
-    earnings: firstNumber(stats.totalEarnings, stats.earnings),
+    // The API doesn't send earnings yet; null keeps that apart from a real ₦0.
+    earnings:
+      stats.totalEarnings == null && stats.earnings == null
+        ? null
+        : firstNumber(stats.totalEarnings, stats.earnings),
     rating: firstNumber(stats.rating, stats.averageRating),
     verificationStatus:
       dashboard?.verificationStatus ?? dashboard?.profile?.verificationStatus ?? 'UNVERIFIED',
@@ -332,8 +336,8 @@ const NGN = new Intl.NumberFormat('en-NG', {
   maximumFractionDigits: 0,
 });
 
-export function formatEarnings(value: number): string {
-  return NGN.format(value);
+export function formatEarnings(value: number | null): string {
+  return value === null ? '—' : NGN.format(value);
 }
 
 export function formatRating(value: number): string {

@@ -17,7 +17,7 @@ describe('QueryState feature-disabled', () => {
       </QueryState>
     );
     expect(screen.getByRole('status')).toHaveTextContent('This feature is not available yet');
-    expect(screen.queryByText(/isn’t available on the API/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('This isn’t available yet.')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /try again/i })).not.toBeInTheDocument();
   });
 
@@ -28,6 +28,6 @@ describe('QueryState feature-disabled', () => {
         child
       </QueryState>
     );
-    expect(screen.getByText(/isn’t available on the API yet/i)).toBeInTheDocument();
+    expect(screen.getByText('This isn’t available yet.')).toBeInTheDocument();
   });
 });

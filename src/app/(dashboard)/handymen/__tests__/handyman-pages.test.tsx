@@ -11,6 +11,7 @@ let mockTab = 'new';
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush }),
   useSearchParams: () => new URLSearchParams(),
+  usePathname: () => '/handymen/services',
 }));
 
 jest.mock('nuqs', () => ({

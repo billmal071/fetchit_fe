@@ -23,3 +23,10 @@ it('keeps both the Shopping configuration and the Feature flags entries, in that
   // DOCUMENT_POSITION_FOLLOWING: `flags` comes after `config`
   expect(config.compareDocumentPosition(flags) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
+
+it('leaves out the sections an admin’s role doesn’t include', () => {
+  render(<AdminSidebar can={(permission) => permission === 'users.view'} />);
+  expect(screen.getAllByText('Users').length).toBeGreaterThan(0);
+  expect(screen.queryByText('Admin team')).not.toBeInTheDocument();
+  expect(screen.queryByText('Feature flags')).not.toBeInTheDocument();
+});

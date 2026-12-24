@@ -11,22 +11,21 @@ import { TopNav } from '@/app/components/dashboard/handymen/top-nav';
 export default function CustomerLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
-  // Chat needs a viewport-height container so the thread list and message
-  // pane scroll independently — the same fixed shell the handyman chat uses.
-  if (pathname?.startsWith('/customer/chat')) {
-    return (
-      <div className="flex h-screen overflow-hidden bg-surface">
-        <CustomerSidebar />
-        <div className="min-w-0 flex-1 overflow-hidden">{children}</div>
-      </div>
-    );
-  }
+  // Search the list being viewed; the results page links to the other one.
+  const searchHref = pathname?.startsWith('/customer/requests')
+    ? '/customer/requests'
+    : '/customer/shopping-requests';
 
   return (
     <div className="flex min-h-screen bg-brand-tint md:bg-surface-subtle">
       <CustomerSidebar />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopNav profileHref="/customer/account" searchPlaceholder="Search your requests..." />
+        <TopNav
+          profileHref="/customer/account"
+          searchPlaceholder="Search your requests..."
+          searchHref={searchHref}
+          quickAction={{ href: '/customer/requests/new', label: 'New request' }}
+        />
         <main className="flex-1 pb-24 md:pb-8">
           <div className="mb-safe mx-auto w-full max-w-6xl p-4 md:p-6">{children}</div>
         </main>

@@ -135,7 +135,7 @@ export default function About() {
 
           <a
             ref={linkRef}
-            href="#"
+            href="#how-it-works"
             className="inline-block text-[18px] font-normal text-brand underline underline-offset-4 opacity-0"
           >
             Learn More →

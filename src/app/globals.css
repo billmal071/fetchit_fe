@@ -136,7 +136,7 @@ html, body {
   --sidebar-ring: #8b6ae0;
 }
 @theme inline {
-  --font-sans: 'Geist', 'Geist Fallback';
+  --font-sans: var(--font-inter), sans-serif;
   --font-mono: 'Geist Mono', 'Geist Mono Fallback';
   /* Typefaces used by the Figma designs. Aliased so the utilities don't collide
      with the next/font variables they point at (--font-ubuntu, --font-inter,

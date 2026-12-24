@@ -16,27 +16,27 @@ interface FAQItem {
 const faqItems: FAQItem[] = [
   {
     id: '1',
-    question: 'What exactly is Fetchi?',
+    question: 'What exactly is Fetchit?',
     answer:
-      'Fetchi is a convenience platform that connects users to trusted personal shoppers and skilled handymen. Whether you need someone to shop for you or help with errands, Fetchi gets it done quickly and reliably.',
+      'Fetchit is a convenience platform that connects users to trusted personal shoppers and skilled handymen. Whether you need someone to shop for you or help with errands, Fetchit gets it done quickly and reliably.',
   },
   {
     id: '2',
     question: 'Who are the personal shoppers?',
     answer:
-      'Our personal shoppers are carefully vetted professionals who excel at finding exactly what you need. They have extensive retail knowledge and understand the latest trends and best deals.',
+      'They are people who know their local markets. Each one applies with the markets and categories they cover, and our team reviews the application before they can take orders.',
   },
   {
     id: '3',
-    question: 'What types of handymen are on Fetchi?',
+    question: 'What types of handymen are on Fetchit?',
     answer:
-      'We have a diverse range of skilled handymen including plumbers, electricians, carpenters, and general maintenance experts. All are background-checked and highly rated by our community.',
+      'You can find plumbers, electricians, cleaners and general maintenance workers. Our team reviews each handyman’s documents before they can apply for jobs.',
   },
   {
     id: '4',
     question: 'How do I know the workers are trustworthy?',
     answer:
-      'All workers on Fetchi undergo thorough background checks and user verification. We also maintain a rating system where customers can review their experiences, and we take safety seriously with insurance coverage.',
+      'Handymen send us a government ID, a selfie and proof of address, and our team reviews them before they can apply for jobs. Personal shoppers are approved by our team before they can take orders.',
   },
 ];
 

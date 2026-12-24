@@ -252,7 +252,8 @@ export interface HandymanDashboard extends HandymanDashboardStats {
 export interface DashboardView {
   activeJobs: number;
   jobsCompleted: number;
-  earnings: number;
+  /** Null when the API sends no figure. */
+  earnings: number | null;
   rating: number;
   verificationStatus: VerificationStatus;
   newRequests: ServiceRequest[];
