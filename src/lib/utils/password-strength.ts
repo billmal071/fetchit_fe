@@ -47,6 +47,8 @@ export const checkPasswordRequirements = (password: string): PasswordRequirement
 };
 
 export const getPasswordStrength = (password: string): 'weak' | 'medium' | 'strong' => {
+  // Too short to register: never rate it above weak, whatever else it has.
+  if (password.length < 8) return 'weak';
   const requirements = checkPasswordRequirements(password);
   const metCount = requirements.filter((req) => req.met).length;
 

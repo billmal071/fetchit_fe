@@ -29,8 +29,8 @@ describe('password rules match the backend', () => {
     }
   );
 
-  it('agrees with the backend regex on every sample', () => {
-    for (const pw of ['Passw0rd#1', 'Passw0rd@1', 'passw0rd@1', 'PASSW0RD@1', 'Password@', 'Pa0@', 'Passw0rd@é']) {
+  it('schema agrees with the frontend mirror of the backend regex on every sample', () => {
+    for (const pw of ['Passw0rd#1', 'Passw0rd@1', 'Passw0rd1', 'passw0rd@1', 'PASSW0RD@1', 'Password@', 'Pa0@', 'Passw0rd@é']) {
       expect(firstError(pw) === null).toBe(PASSWORD_REGEX.test(pw));
     }
   });
@@ -45,6 +45,13 @@ describe('password rules match the backend', () => {
     expect(getPasswordStrength('Passw0rd#1')).toBe('medium');
     expect(getPasswordStrength('Passw0rd@1')).toBe('strong');
     expect(getPasswordStrength('abc')).toBe('weak');
+  });
+
+  it('strength meter rates anything under the minimum length as weak', () => {
+    for (const pw of ['Abc', 'A1', 'Ab1@', 'Abcde1@']) {
+      expect(getPasswordStrength(pw)).toBe('weak');
+    }
+    expect(getPasswordStrength('Abcdefgh')).toBe('medium');
   });
 
   it('flags characters the backend refuses in the requirements list', () => {
