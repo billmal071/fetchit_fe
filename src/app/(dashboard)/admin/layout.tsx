@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
+import { AdminAccessProvider } from '@/app/components/dashboard/admin/admin-access';
 import { AdminSidebar } from '@/app/components/dashboard/admin/sidebar';
 import { TopNav } from '@/app/components/dashboard/handymen/top-nav';
 import { purgeAdminCache } from '@/hooks/use-admin';
@@ -31,6 +32,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   if (!confirmed && user && fetchStatus === 'idle' && !isError) setConfirmed(true);
   const isChecking = !user || !confirmed || isRejected;
   const isAdmin = user?.role?.toUpperCase() === UserRole.ADMIN;
+  // The shell survives a transient re-check failure, but sensitive documents
+  // only open while the latest role check has succeeded and none is pending.
+  const access = {
+    isVerified: confirmed && isAdmin && !isError && fetchStatus === 'idle',
+    isError,
+    retry: () => void refetch(),
+  };
 
   useEffect(() => {
     // An explicit denial: drop cached applicant details and signed document links.
@@ -81,7 +89,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <div className="flex min-w-0 flex-1 flex-col">
         <TopNav profileHref="/admin" searchPlaceholder="Search handymen..." />
         <main className="flex-1 pb-24 md:pb-8">
-          <div className="mb-safe mx-auto w-full max-w-6xl p-4 md:p-6">{children}</div>
+          <div className="mb-safe mx-auto w-full max-w-6xl p-4 md:p-6">
+            <AdminAccessProvider value={access}>{children}</AdminAccessProvider>
+          </div>
         </main>
       </div>
     </div>

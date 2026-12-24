@@ -4,13 +4,14 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { ArrowLeft, Check, ExternalLink, FileText, Loader2, X } from 'lucide-react';
+import { ArrowLeft, Check, ExternalLink, FileText, Loader2, Lock, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
 import { ProfileHeader } from '@/app/components/dashboard/handymen/profile-header';
 import { QueryState } from '@/app/components/dashboard/shopper/query-state';
 import { ConfirmAction } from '@/app/components/dashboard/customer/confirm-action';
 import { ReasonDialog } from '@/app/components/dashboard/admin/reason-dialog';
+import { useAdminAccess } from '@/app/components/dashboard/admin/admin-access';
 import { StatusPill } from '@/app/components/dashboard/admin/status-pill';
 import { formatDate } from '@/app/components/dashboard/admin/pending-handyman-row';
 import {
@@ -54,37 +55,73 @@ interface DocumentRowProps {
 function DocumentRow({ document, canReview, isBusy, onApprove, onReject }: DocumentRowProps) {
   const label = DOCUMENT_LABELS[document.type] ?? document.type;
   const isImage = IMAGE_FILE.test(document.fileUrl) || IMAGE_FILE.test(document.fileName ?? '');
+  // The document links are signed URLs that open without another admin API
+  // call, so they are only offered while the latest role check has succeeded.
+  const access = useAdminAccess();
 
   return (
     <div className="border-hairline flex flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-center sm:gap-4 sm:p-4">
-      <a
-        href={document.fileUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="bg-surface-muted relative flex h-20 w-full shrink-0 items-center justify-center overflow-hidden rounded-lg sm:w-28"
-        aria-label={`Open ${label}`}
-      >
-        {isImage ? (
-          <Image src={document.fileUrl} alt="" fill unoptimized sizes="112px" className="object-cover" />
-        ) : (
-          <FileText className="text-subtle h-8 w-8" aria-hidden />
-        )}
-      </a>
+      {access.isVerified ? (
+        <a
+          href={document.fileUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="bg-surface-muted relative flex h-20 w-full shrink-0 items-center justify-center overflow-hidden rounded-lg sm:w-28"
+          aria-label={`Open ${label}`}
+        >
+          {isImage ? (
+            <Image
+              src={document.fileUrl}
+              alt=""
+              fill
+              unoptimized
+              sizes="112px"
+              className="object-cover"
+            />
+          ) : (
+            <FileText className="text-subtle h-8 w-8" aria-hidden />
+          )}
+        </a>
+      ) : (
+        <div
+          className="bg-surface-muted flex h-20 w-full shrink-0 items-center justify-center rounded-lg sm:w-28"
+          aria-hidden
+        >
+          <Lock className="text-subtle h-6 w-6" />
+        </div>
+      )}
 
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <p className="font-heading-sans text-strong text-sm font-bold">{label}</p>
           <StatusPill status={document.status} />
         </div>
-        <a
-          href={document.fileUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-ui text-brand inline-flex min-w-0 items-center gap-1 text-xs hover:underline"
-        >
-          <span className="truncate">{document.fileName || 'Open file'}</span>
-          <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />
-        </a>
+        {access.isVerified ? (
+          <a
+            href={document.fileUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-ui text-brand inline-flex min-w-0 items-center gap-1 text-xs hover:underline"
+          >
+            <span className="truncate">{document.fileName || 'Open file'}</span>
+            <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />
+          </a>
+        ) : access.isError ? (
+          <p className="font-ui text-subtle text-xs">
+            Couldn&apos;t verify your access.{' '}
+            <button
+              type="button"
+              onClick={access.retry}
+              className="text-brand font-semibold hover:underline"
+            >
+              Retry
+            </button>
+          </p>
+        ) : (
+          <p className="font-ui text-subtle text-xs" role="status">
+            Re-verifying access…
+          </p>
+        )}
         {document.status === 'REJECTED' && document.rejectionReason && (
           <p className="font-ui text-destructive text-xs">Reason: {document.rejectionReason}</p>
         )}
@@ -103,7 +140,11 @@ function DocumentRow({ document, canReview, isBusy, onApprove, onReject }: Docum
           </Button>
           <ReasonDialog
             trigger={
-              <Button size="sm" variant="outline" disabled={isBusy || document.status === 'REJECTED'}>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={isBusy || document.status === 'REJECTED'}
+              >
                 <X className="mr-1 h-4 w-4" />
                 Reject
               </Button>
@@ -214,7 +255,9 @@ export default function AdminHandymanReviewPage() {
               </div>
 
               <div className="flex flex-col gap-2">
-                <p className="font-ui text-subtle text-xs font-semibold tracking-wider uppercase">Bio</p>
+                <p className="font-ui text-subtle text-xs font-semibold tracking-wider uppercase">
+                  Bio
+                </p>
                 <p className="font-ui text-body text-sm leading-relaxed whitespace-pre-wrap">
                   {profile.bio || <span className="text-subtle italic">No bio provided.</span>}
                 </p>
@@ -249,7 +292,9 @@ export default function AdminHandymanReviewPage() {
 
             <SurfaceCard title="Documents">
               {documents.length === 0 ? (
-                <p className="font-ui text-subtle py-2 text-sm">This handyman has not uploaded any documents.</p>
+                <p className="font-ui text-subtle py-2 text-sm">
+                  This handyman has not uploaded any documents.
+                </p>
               ) : (
                 <div className="flex flex-col gap-3">
                   {documents.map((document) => (
@@ -270,7 +315,8 @@ export default function AdminHandymanReviewPage() {
               {canDecide ? (
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <p className="font-ui text-body text-sm">
-                    Approving lets this handyman browse and apply for jobs. Both outcomes email them.
+                    Approving lets this handyman browse and apply for jobs. Both outcomes email
+                    them.
                   </p>
                   <div className="flex shrink-0 gap-3">
                     <ReasonDialog
@@ -287,7 +333,10 @@ export default function AdminHandymanReviewPage() {
                     />
                     <ConfirmAction
                       trigger={
-                        <Button className="bg-brand hover:bg-brand-hover text-white" disabled={isDeciding}>
+                        <Button
+                          className="bg-brand hover:bg-brand-hover text-white"
+                          disabled={isDeciding}
+                        >
                           {approve.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                           Approve handyman
                         </Button>
@@ -301,7 +350,8 @@ export default function AdminHandymanReviewPage() {
                 </div>
               ) : (
                 <p className="font-ui text-body text-sm">
-                  This profile is not awaiting review, so it can&apos;t be approved or rejected right now.
+                  This profile is not awaiting review, so it can&apos;t be approved or rejected
+                  right now.
                 </p>
               )}
             </SurfaceCard>
