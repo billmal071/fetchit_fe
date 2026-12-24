@@ -139,6 +139,7 @@ describe('useUpdateProfile', () => {
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
     const full = { id: 'hp', user: { id: 'u' }, documents: [{ id: 'd' }] };
+    client.setQueryData(['user', 'me'], { id: 'u' });
     client.setQueryData(['handyman', 'profile'], full);
     const spy = jest.spyOn(client, 'invalidateQueries');
     // PATCH returns the bare row, without user/documents.
@@ -346,6 +347,34 @@ describe('profile saves and category / session safety', () => {
       resolve({ id: 'hp1', bio: 'mine' });
       await pending;
     });
+    expect(client.getQueryData(['handyman', 'profile'])).toEqual({ id: 'hp2', bio: 'other' });
+  });
+
+  it("does not invalidate the successor's profile or dashboard when the guard refuses a late save", async () => {
+    // Real invalidation here: a refetch would run under the reinstalled token.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    localStorage.setItem('accessToken', jwt('u1'));
+    let resolve!: (p: unknown) => void;
+    service.updateProfile.mockReturnValue(new Promise((r) => (resolve = r)) as never);
+    const { result } = renderHook(() => useUpdateProfile(), { wrapper });
+    let pending!: Promise<unknown>;
+    act(() => {
+      pending = result.current.mutateAsync({ bio: 'b' });
+    });
+    await waitFor(() => expect(service.updateProfile).toHaveBeenCalled());
+    // B signed in and loaded; A's late refresh then reinstalled A's token.
+    client.setQueryData(['user', 'me'], { id: 'u2' });
+    client.setQueryData(['handyman', 'profile'], { id: 'hp2', bio: 'other' });
+    client.setQueryData(['handyman', 'dashboard'], { owner: 'u2' });
+    await act(async () => {
+      resolve({ id: 'hp1', bio: 'mine' });
+      await pending;
+    });
+    expect(client.getQueryState(['handyman', 'profile'])?.isInvalidated).toBe(false);
+    expect(client.getQueryState(['handyman', 'dashboard'])?.isInvalidated).toBe(false);
     expect(client.getQueryData(['handyman', 'profile'])).toEqual({ id: 'hp2', bio: 'other' });
   });
 });

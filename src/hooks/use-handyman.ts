@@ -219,8 +219,8 @@ function mergeSavedProfile(
 
 /**
  * Profile saves can resolve after sign-out/sign-in. Capture the signed-in user
- * when the save starts and only write to the cache if that account still owns
- * it, so two accounts' data never mix in one browser session.
+ * when the save starts and only write to or invalidate the cache if that
+ * account still owns it, so two accounts' data never mix in one browser session.
  */
 function useProfileSave<TVars extends { categoryIds?: string[] }>(
   mutationFn: (data: TVars) => Promise<HandymanProfile>
@@ -230,9 +230,11 @@ function useProfileSave<TVars extends { categoryIds?: string[] }>(
     mutationFn,
     onMutate: () => ({ userId: cachedUserId(queryClient) }),
     onSuccess: (saved, vars, context) => {
-      if (ownsProfileCache(queryClient, context?.userId)) {
-        mergeSavedProfile(queryClient, saved, vars);
-      }
+      // A save that no longer owns the session touches nothing: an invalidation
+      // would refetch under whatever token is installed now, and a refresh by
+      // the outgoing account can have reinstalled its token over the successor.
+      if (!ownsProfileCache(queryClient, context?.userId)) return;
+      mergeSavedProfile(queryClient, saved, vars);
       queryClient.invalidateQueries({ queryKey: handymanKeys.profile() });
       queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
     },
