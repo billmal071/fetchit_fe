@@ -3,11 +3,9 @@
  *
  * Derived from `Fetchit_Personal_Shopper_PRD_and_Route_Specification.docx`.
  *
- * IMPORTANT: none of these endpoints exist on the API yet — the live spec
- * (https://fetchit.83.136.251.3.sslip.io/docs-json) has no shopper, order, offer,
- * wallet, payout or advance paths. These types are the contract the frontend
- * is wired against; `docs/personal-shopper-backend.md` specifies exactly what
- * the backend must return to satisfy them.
+ * Onboarding, requests, offers, and accepting and starting an order exist on the
+ * API. The dashboard, item updates, receipts, handoff, wallet, payouts and advances
+ * do not yet: see `docs/backend-requirements-shopping-v1.md`.
  *
  * Per the PRD, every monetary field is calculated server-side. The frontend
  * renders these values and never derives an authoritative total.
@@ -235,10 +233,14 @@ export interface ShopperDashboardView {
 export interface RequestItem {
   id: string;
   name: string;
+  brand: string;
+  size: string;
   quantity: number;
-  unit?: string;
+  unit: string;
   notes?: string;
-  customerEstimatedPrice?: Naira;
+  estimatedUnitPrice: Naira;
+  substitutionPreference: 'REFUND' | 'SIMILAR_UP_TO';
+  maxSubstitutePrice?: Naira;
 }
 
 export interface ShoppingRequest {
@@ -255,37 +257,25 @@ export interface ShoppingRequest {
   requestedServices?: ExtraService[];
   /** Backend-calculated indicative earnings for this shopper. */
   earningsEstimate?: Naira;
+  /** The lowest and highest fee a shopper may offer. */
+  earningsRange?: { min: Naira; max: Naira };
   categories?: ShoppingCategory[];
   customer?: { id?: string; name?: string; avatarUrl?: string };
   /** Only populated on the detail endpoint. */
   items?: RequestItem[];
   /** True when this shopper already has a live offer on the request. */
   hasSubmittedOffer?: boolean;
-}
-
-/** One line of a shopper's bid. */
-export interface OfferItemInput {
-  requestItemId: string;
-  proposedPrice: Naira;
-}
-
-export interface OfferServiceInput {
-  serviceId: string;
-  /** Omit to accept the configured fee. */
-  fee?: Naira;
+  /** This shopper's pending offer; detail endpoint only. */
+  myOffer?: ShopperOffer;
 }
 
 /**
- * POST /shopper/requests/:id/offers.
- *
- * The shopper never submits a total — only line inputs. The backend computes
- * every derived figure and returns it on the offer (PRD §8).
+ * POST /shopper/requests/:id/offers: a fee and a start time only. The backend
+ * works out every total and rejects any other field.
  */
 export interface SubmitOfferPayload {
-  items: OfferItemInput[];
-  services?: OfferServiceInput[];
-  /** Only permitted where shopper-arranged delivery is enabled. */
-  deliveryFee?: Naira;
+  shopperFee: Naira;
+  etaMinutes: number;
   note?: string;
 }
 

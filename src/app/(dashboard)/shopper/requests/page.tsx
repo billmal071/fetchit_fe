@@ -1,6 +1,8 @@
 'use client';
 
 import { Suspense } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { parseAsString, useQueryState } from 'nuqs';
 import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
 import { ShopperRequestCard } from '@/app/components/dashboard/shopper/request-card';
@@ -11,23 +13,36 @@ import {
   useShoppingRequests,
 } from '@/hooks/use-shopper';
 
+import { SearchNotice } from '@/app/components/dashboard/shell/search-notice';
+import { matchesSearch, SEARCH_LIMIT } from '@/lib/search';
+
 const PAGE_SIZE = 20;
 
 function RequestsContent() {
   const [locationId, setLocationId] = useQueryState('location', parseAsString.withDefault(''));
   const [categoryId, setCategoryId] = useQueryState('category', parseAsString.withDefault(''));
 
+  const term = useSearchParams().get('q')?.trim() ?? '';
+
   const { data: locations = [] } = useShoppingLocations();
   const { data: categories = [] } = useShoppingCategories();
 
   // Matching itself is server-side (PRD §7); these only narrow the feed.
   const requestsQuery = useShoppingRequests({
-    limit: PAGE_SIZE,
+    limit: term ? SEARCH_LIMIT : PAGE_SIZE,
     locationId: locationId || undefined,
     categoryId: categoryId || undefined,
   });
 
-  const requests = requestsQuery.data?.data ?? [];
+  const requests = (requestsQuery.data?.data ?? []).filter((request) =>
+    matchesSearch(
+      term,
+      request.reference,
+      request.shoppingLocation?.name,
+      request.handoffArea,
+      ...(request.categories ?? []).map((category) => category.name)
+    )
+  );
   const total = requestsQuery.data?.meta?.total;
 
   return (
@@ -35,9 +50,15 @@ function RequestsContent() {
       <SurfaceCard
         title="Shopping Requests"
         action={
-          typeof total === 'number' ? (
-            <span className="font-ui shrink-0 text-xs text-subtle">{total} open</span>
-          ) : undefined
+          <span className="font-ui flex shrink-0 items-center gap-4 text-xs text-subtle">
+            {typeof total === 'number' && !term && `${total} open`}
+            <Link
+              href="/shopper/offers"
+              className="text-sm font-medium text-brand underline underline-offset-4 hover:text-brand-hover"
+            >
+              My offers
+            </Link>
+          </span>
         }
       >
         <div className="flex flex-col gap-3 sm:flex-row">
@@ -57,12 +78,18 @@ function RequestsContent() {
           />
         </div>
 
+        <SearchNotice term={term} total={requestsQuery.data?.meta?.total} />
+
         <QueryState
           isLoading={requestsQuery.isLoading}
           isError={requestsQuery.isError}
           error={requestsQuery.error}
           isEmpty={requests.length === 0}
-          emptyMessage="No requests match your categories and markets right now."
+          emptyMessage={
+            term
+              ? 'No requests match your search.'
+              : 'No requests match your categories and markets right now.'
+          }
           onRetry={() => requestsQuery.refetch()}
         >
           <div className="flex flex-col gap-4">

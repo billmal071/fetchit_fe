@@ -172,11 +172,11 @@ export default function LoginPage() {
       <div className="border-b border-hairline"></div>
       <p className="text-muted-foreground text-xs">
         By clicking Sign in, you agree to our{' '}
-        <Link href="#" className="text-primary hover:underline">
+        <Link href="/legal/terms" className="text-primary hover:underline">
           Terms of Service
         </Link>{' '}
         and{' '}
-        <Link href="#" className="text-primary hover:underline">
+        <Link href="/legal/privacy" className="text-primary hover:underline">
           Privacy Policy
         </Link>
       </p>

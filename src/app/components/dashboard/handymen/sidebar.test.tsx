@@ -31,6 +31,6 @@ describe('handyman Sidebar gating', () => {
     });
     render(<Sidebar />);
     expect(screen.queryByText('Services')).not.toBeInTheDocument();
-    expect(screen.getAllByText('Chat').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Home').length).toBeGreaterThan(0);
   });
 });

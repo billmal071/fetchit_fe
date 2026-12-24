@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ConfirmAction } from '@/app/components/dashboard/customer/confirm-action';
 import { Request } from '@/types/dashboard';
-import { MessageCircle, Trash2, ArrowRight } from 'lucide-react';
+import { ArrowRight, EyeOff, Phone } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { KnownApplicationStatus } from '@/types/handyman';
 
@@ -15,8 +15,10 @@ interface RequestCardProps {
   onAccept?: () => void;
   onDecline?: () => void;
   onComplete?: () => void;
-  onChat?: () => void;
-  onDelete?: () => void;
+  /** Only known once the customer has hired this handyman. */
+  customerPhone?: string;
+  /** Hides a finished job from the list on this page. */
+  onHide?: () => void;
   /**
    * Renders the design's "Cancel Request" pill (Jobs page, node 3440:468):
    * withdraws a pending application, after a confirmation step.
@@ -45,6 +47,12 @@ const PILL_VARIANTS: Record<PillVariant, string> = {
   danger: 'bg-[rgba(255,22,22,0.06)] text-destructive hover:bg-[rgba(255,22,22,0.12)]',
 };
 
+const PILL = cn(
+  'font-ui flex shrink-0 items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors sm:px-6 sm:py-3 sm:text-base',
+  'focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:outline-none',
+  'disabled:cursor-not-allowed disabled:opacity-50'
+);
+
 /**
  * Design pill. The mock draws these at 20px text with 40x20 padding, which
  * dwarfs the card on a laptop, so the top step is capped well below that.
@@ -59,13 +67,7 @@ function ActionPill({
     <button
       type="button"
       {...props}
-      className={cn(
-        'font-ui flex shrink-0 items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors sm:px-6 sm:py-3 sm:text-base',
-        'focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:outline-none',
-        'disabled:cursor-not-allowed disabled:opacity-50',
-        PILL_VARIANTS[variant],
-        className
-      )}
+      className={cn(PILL, PILL_VARIANTS[variant], className)}
     />
   );
 }
@@ -77,8 +79,8 @@ export function RequestCard({
   onAccept,
   onDecline,
   onComplete,
-  onChat,
-  onDelete,
+  customerPhone,
+  onHide,
   onCancel,
   onStart,
   onCancelJob,
@@ -136,7 +138,7 @@ export function RequestCard({
                 </>
               )}
 
-              {tabType === 'new' && onViewDetails && (
+              {onViewDetails && (
                 <button
                   type="button"
                   onClick={onViewDetails}
@@ -196,10 +198,16 @@ export function RequestCard({
 
           {!onCancel && tabType === 'ongoing' && (
             <>
-              <ActionPill variant="neutral" onClick={onChat} disabled={isBusy}>
-                <MessageCircle className="h-4 w-4" />
-                Chat
-              </ActionPill>
+              {customerPhone && (
+                <a
+                  href={`tel:${customerPhone}`}
+                  aria-label={`Call ${user.name}`}
+                  className={cn(PILL, PILL_VARIANTS.neutral)}
+                >
+                  <Phone className="h-4 w-4" aria-hidden />
+                  Call
+                </a>
+              )}
               {onCancelJob && (
                 <ConfirmAction
                   trigger={
@@ -208,7 +216,7 @@ export function RequestCard({
                     </ActionPill>
                   }
                   title="Back out of this job?"
-                  description={`${user.name} will be told, and the job goes back to the open pool, and the customer may choose someone else. Let them know why before you cancel. You can apply to it again while it is open.`}
+                  description={`The job reopens and ${user.name} may choose someone else. Let them know why before you cancel. You can apply again while it’s open.`}
                   confirmLabel="Cancel job"
                   cancelLabel="Keep job"
                   destructive
@@ -234,9 +242,9 @@ export function RequestCard({
           )}
 
           {!onCancel && tabType === 'completed' && (
-            <ActionPill variant="danger" onClick={onDelete} disabled={isBusy}>
-              <Trash2 className="h-4 w-4" />
-              Delete
+            <ActionPill variant="neutral" onClick={onHide} disabled={isBusy}>
+              <EyeOff className="h-4 w-4" aria-hidden />
+              Hide
             </ActionPill>
           )}
         </div>

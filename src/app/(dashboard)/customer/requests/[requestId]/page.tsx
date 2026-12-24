@@ -60,7 +60,7 @@ export default function CustomerRequestDetailPage() {
         className="font-ui inline-flex items-center gap-2 self-start text-sm text-body hover:text-strong focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden />
-        My requests
+        My handyman jobs
       </Link>
 
       <QueryState

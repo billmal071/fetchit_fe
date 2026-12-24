@@ -142,7 +142,7 @@ export function ItemRow({
         )}
 
         {awaitingCustomer && (
-          <p className="font-ui shrink-0 text-[11px] font-medium text-accent-yellow-foreground">
+          <p className="font-ui shrink-0 text-[11px] font-medium text-body">
             Waiting on the customer
           </p>
         )}
