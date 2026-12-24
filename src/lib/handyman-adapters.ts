@@ -5,6 +5,7 @@ import type {
   HandymanDashboard,
   ApplicationStatus,
   KnownApplicationStatus,
+  ServiceCategory,
   ServiceRequest,
   ServiceRequestStatus,
   VerificationStatus,
@@ -277,6 +278,21 @@ export function toNumber(value: unknown): number | undefined {
     return Number.isFinite(parsed) ? parsed : undefined;
   }
   return undefined;
+}
+
+/**
+ * Profile `categories` arrive as Prisma join rows
+ * (`{ handymanProfileId, categoryId, category: {...} }`), not plain categories.
+ * Unwrap them; plain categories pass through. Undefined when the response
+ * carried no `categories` at all, so callers can tell "omitted" from "empty".
+ */
+export function toServiceCategories(value: unknown): ServiceCategory[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value
+    .map((entry: ServiceCategory | { category?: ServiceCategory }) =>
+      entry && 'category' in entry ? entry.category : (entry as ServiceCategory)
+    )
+    .filter((category): category is ServiceCategory => Boolean(category?.id));
 }
 
 /** First numeric value in the list, else 0 — the dashboard keys are unspecced. */

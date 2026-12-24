@@ -248,6 +248,25 @@ describe('profile saves and category / session safety', () => {
     });
   });
 
+  it('prefers the categories the server confirmed over the submitted ids', async () => {
+    const { client, wrapper } = setup();
+    client.setQueryData(['user', 'me'], { id: 'u1' });
+    client.setQueryData(['service-categories'], [{ id: 'c1', name: 'A' }, { id: 'c2', name: 'B' }]);
+    client.setQueryData(['handyman', 'profile'], { id: 'hp', categoryIds: ['c1'], categories: [{ id: 'c1', name: 'A' }] });
+    // The service has already unwrapped the join rows the API sends.
+    service.updateProfile.mockResolvedValue({
+      id: 'hp', categoryIds: ['c3'], categories: [{ id: 'c3', name: 'C' }],
+    } as never);
+    const { result } = renderHook(() => useUpdateProfile(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ categoryIds: ['c2'] } as never);
+    });
+    expect(client.getQueryData(['handyman', 'profile'])).toMatchObject({
+      categoryIds: ['c3'],
+      categories: [{ id: 'c3', name: 'C' }],
+    });
+  });
+
   it('keeps cached categories when neither response nor input carries any', async () => {
     const { client, wrapper } = setup();
     client.setQueryData(['user', 'me'], { id: 'u1' });
