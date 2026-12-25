@@ -4,13 +4,13 @@ import { toast } from 'sonner';
 import { AccountCard } from './account-card';
 
 const mutateAsync = jest.fn();
-let mockSavedPhone = '';
+let mockPhone = '';
 
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 jest.mock('next/image', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/hooks/use-user', () => ({
   useCurrentUser: () => ({
-    data: { username: 'bola', email: 'b@x.com', phone: mockSavedPhone },
+    data: { username: 'bola', email: 'b@x.com', phone: mockPhone },
     isLoading: false,
     isError: false,
   }),
@@ -29,7 +29,7 @@ async function save(phone: string) {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockSavedPhone = '';
+  mockPhone = '';
   mutateAsync.mockResolvedValue({});
 });
 
@@ -76,16 +76,38 @@ describe('AccountCard phone handling', () => {
   });
 
   it.each(['', ' - ( ) '])(
-    'blocks clearing a saved phone (%p) with a field error instead of a no-op save',
+    'refuses to remove a saved phone (%p) with a field error instead of silently keeping or clearing it',
     async (value) => {
-      mockSavedPhone = '+2348012345678';
+      mockPhone = '+2348012345678';
       await save(value);
-      const error = await screen.findByText("Phone number can't be removed; enter a valid number");
+      const error = await screen.findByText(/can’t be removed/);
       const input = screen.getByLabelText('Phone');
+      expect(error).toHaveAttribute('id', 'account-phone-error');
       expect(input).toHaveAttribute('aria-invalid', 'true');
       expect(input).toHaveAttribute('aria-describedby', error.id);
       expect(mutateAsync).not.toHaveBeenCalled();
       expect(toast.success).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
     }
   );
+
+  it('never sends a phone change when the field was not touched', async () => {
+    mockPhone = '+2348012345678';
+    const user = userEvent.setup();
+    render(<AccountCard />);
+    await user.click(screen.getByRole('button', { name: /edit/i }));
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ username: 'bola' }));
+  });
+
+  it('does not clear a phone that loaded after editing began', async () => {
+    mockPhone = '';
+    const user = userEvent.setup();
+    const { rerender } = render(<AccountCard />);
+    await user.click(screen.getByRole('button', { name: /edit/i }));
+    mockPhone = '+2348012345678'; // account refetch lands while the form is open
+    rerender(<AccountCard />);
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ username: 'bola' }));
+  });
 });

@@ -78,7 +78,7 @@ export default function HandymanProfilePage() {
       longitude: profile.longitude ?? 0,
       hourlyRate: toNumber(profile.hourlyRate) ?? 0,
       yearsOfExperience: profile.yearsOfExperience ?? 0,
-      categoryIds: profile.categoryIds ?? [],
+      categoryIds: profile.categoryIds ?? profile.categories?.map((c) => c.id) ?? [],
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id]);

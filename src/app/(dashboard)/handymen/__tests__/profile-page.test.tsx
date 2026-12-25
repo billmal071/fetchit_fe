@@ -22,7 +22,15 @@ const PROFILE = {
   hourlyRate: '5000.00',
   yearsOfExperience: 5,
   get categories() {
-    return [{ handymanProfileId: 'hp-1', categoryId: profileCategoryId, category: CATEGORY }];
+    // Ids are derived from the embedded category (toServiceCategories), so the
+    // join row and its category carry the same id, as the API returns them.
+    return [
+      {
+        handymanProfileId: 'hp-1',
+        categoryId: profileCategoryId,
+        category: { ...CATEGORY, id: profileCategoryId },
+      },
+    ];
   },
   user: { id: 'u-1', username: 'Bola', email: 'b@x.com' },
 };

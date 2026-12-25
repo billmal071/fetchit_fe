@@ -1,6 +1,13 @@
 import { apiClient } from '@/lib/api-client';
 import type { ApiSuccessResponse } from '@/types/auth';
-import { SERVICE_WORKER_URL, clearPushOwner, isPushSupported } from '@/lib/push-session';
+import {
+  SERVICE_WORKER_URL,
+  clearPushCleanupPending,
+  clearPushOwner,
+  dropPushSubscriptionUnlessClaimed,
+  isPushSupported,
+  markPushCleanupPending,
+} from '@/lib/push-session';
 
 export { SERVICE_WORKER_URL, isPushSupported };
 
@@ -59,20 +66,48 @@ export function subscriptionToBody(
  * endpoint, then drop the browser subscription. Must run while the auth token
  * is still set. Never throws and gives up after `timeoutMs` so logout is never
  * blocked by it.
+ *
+ * The timeout does not cancel the work, and storage is shared with every tab,
+ * so another account can sign in while it runs. The two steps are guarded by
+ * what each one acts on:
+ *
+ *  - The DELETE is authenticated, so it is sent only while `stillOwned()` says
+ *    the stored credentials are still the outgoing account's. It never goes
+ *    out with a successor's token.
+ *  - The browser unsubscribe is local and acts on the endpoint the outgoing
+ *    account registered, so it runs whoever holds the session, unless the
+ *    endpoint was adopted since: the owner marker is cleared first, so a
+ *    marker (or an enable in flight) seen afterwards is the successor's.
+ *    Skipping it on a credential change alone left the outgoing account's
+ *    endpoint bound in this browser for the next person.
+ *
+ * A pending-cleanup flag is set before any async step and cleared when the
+ * browser half settles. If this tab is closed, navigated or fails first, the
+ * next page load finishes it (`finishPendingPushCleanup`).
  */
-export async function teardownPushSubscription(timeoutMs = 3000): Promise<void> {
+export async function teardownPushSubscription(
+  timeoutMs = 3000,
+  stillOwned: () => boolean = () => true
+): Promise<void> {
   clearPushOwner();
   if (!isPushSupported()) return;
+  markPushCleanupPending();
   const work = (async () => {
     const registration = await navigator.serviceWorker.getRegistration(SERVICE_WORKER_URL);
     const subscription = await registration?.pushManager.getSubscription();
-    if (!subscription) return;
-    try {
-      await pushService.unsubscribe(subscription.endpoint);
-    } catch {
-      // best effort: still drop the browser subscription below
+    if (!subscription) {
+      clearPushCleanupPending();
+      return;
     }
-    await subscription.unsubscribe();
+    // No await between the ownership check and the request reading its token.
+    if (stillOwned()) {
+      try {
+        await pushService.unsubscribe(subscription.endpoint);
+      } catch {
+        // best effort: still drop the browser subscription below
+      }
+    }
+    await dropPushSubscriptionUnlessClaimed(subscription);
   })().catch(() => undefined);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<void>((resolve) => {
