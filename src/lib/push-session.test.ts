@@ -7,6 +7,10 @@ import {
   clearPushOwner,
   dropBrowserPushSubscription,
   endPushSession,
+  finishPendingPushCleanup,
+  isPushEndpointClaimed,
+  markPushCleanupPending,
+  PUSH_CLEANUP_KEY,
   getPushOwner,
   setPushOwner,
 } from './push-session';
@@ -116,5 +120,61 @@ describe('push enable lease ownership', () => {
     expect(isPushEnableInProgress('u2')).toBe(false);
     localStorage.setItem(PUSH_ENABLING_KEY, `u1:${Date.now() - 10 * 60 * 1000}:tok`);
     expect(isPushEnableInProgress('u1')).toBe(false);
+  });
+});
+
+describe('isPushEndpointClaimed', () => {
+  afterEach(() => endPushEnable());
+
+  it('is true for a recorded owner or an enable in flight in any tab, and false otherwise', () => {
+    expect(isPushEndpointClaimed()).toBe(false);
+    setPushOwner('user-b');
+    expect(isPushEndpointClaimed()).toBe(true);
+    clearPushOwner();
+
+    beginPushEnable('user-b');
+    expect(isPushEndpointClaimed()).toBe(true);
+    endPushEnable();
+    expect(isPushEndpointClaimed()).toBe(false);
+
+    // Another tab's lease, then one from a tab that died mid-enable.
+    localStorage.setItem(PUSH_ENABLING_KEY, `user-b:${Date.now()}:tother1`);
+    expect(isPushEndpointClaimed()).toBe(true);
+    localStorage.setItem(PUSH_ENABLING_KEY, `user-b:${Date.now() - 10 * 60 * 1000}:tother1`);
+    expect(isPushEndpointClaimed()).toBe(false);
+  });
+});
+
+describe('finishPendingPushCleanup', () => {
+  it('does nothing without the flag', async () => {
+    const { unsubscribe, getRegistration } = setupBrowser();
+    await finishPendingPushCleanup();
+    expect(getRegistration).not.toHaveBeenCalled();
+    expect(unsubscribe).not.toHaveBeenCalled();
+  });
+
+  it('drops the subscription a logout left bound and clears the flag', async () => {
+    const { unsubscribe } = setupBrowser();
+    markPushCleanupPending();
+    await finishPendingPushCleanup();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(PUSH_CLEANUP_KEY)).toBeNull();
+  });
+
+  it('leaves a subscription the next account adopted, and clears the flag', async () => {
+    const { unsubscribe } = setupBrowser();
+    markPushCleanupPending();
+    setPushOwner('user-b');
+    await finishPendingPushCleanup();
+    expect(unsubscribe).not.toHaveBeenCalled();
+    expect(getPushOwner()).toBe('user-b');
+    expect(localStorage.getItem(PUSH_CLEANUP_KEY)).toBeNull();
+  });
+
+  it('keeps the flag and does not throw when the browser lookup fails', async () => {
+    setupBrowser({ rejectRegistration: true });
+    markPushCleanupPending();
+    await expect(finishPendingPushCleanup()).resolves.toBeUndefined();
+    expect(localStorage.getItem(PUSH_CLEANUP_KEY)).toBe('1');
   });
 });

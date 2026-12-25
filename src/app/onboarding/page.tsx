@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -72,8 +73,13 @@ function OnboardingContent() {
   // Always re-read the account from the API here. This page decides whether
   // to skip the picker, so it must never act on a cached user — that is how a
   // new account was once sent to the previous account's dashboard.
-  const { data: user, isFetching } = useCurrentUser({ refetchOnMount: 'always' });
+  const { data: user, isFetching, isError, refetch } = useCurrentUser({ refetchOnMount: 'always' });
   const isCheckingUser = !user || isFetching;
+  // The lookup settled with an error and there is no account to act on. A tab
+  // handed to another account lands here with an empty cache, so this must
+  // not sit on the spinner: say so and offer a retry. A failed lookup alone
+  // does not show the credentials are bad, so nothing is cleared.
+  const lookupFailed = !user && isError && !isFetching;
   // `?change=1` (from the customer Account page) reopens the picker for a
   // customer. The API still decides: it refuses if a role was already chosen.
   const wantsToChange =
@@ -122,6 +128,26 @@ function OnboardingContent() {
       setIsLoading(false);
     }
   };
+
+  if (lookupFailed) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-surface p-4 text-center">
+        <p role="alert" className="text-sm">
+          We could not load your account. Check your connection and try again.
+        </p>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          className="rounded-md bg-brand px-4 py-2 text-sm text-white"
+        >
+          Retry
+        </button>
+        <Link href="/login" className="text-sm text-brand underline">
+          Sign in again
+        </Link>
+      </div>
+    );
+  }
 
   if (isCheckingUser || alreadyOnboarded) {
     return (
