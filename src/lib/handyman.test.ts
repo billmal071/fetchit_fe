@@ -176,6 +176,13 @@ describe('handymanService profile categories (wire shape)', () => {
     expect(profile.hourlyRate).toBe(5000);
   });
 
+  it('keeps an empty categories list as present-but-empty, not absent', async () => {
+    captureFetch({ success: true, data: { id: 'hp', categories: [] } });
+    const profile = await handymanService.updateProfile({ bio: 'x' });
+    expect(profile.categories).toEqual([]);
+    expect(profile.categoryIds).toEqual([]);
+  });
+
   it('leaves categories absent when the response omits them', async () => {
     captureFetch({ success: true, data: { id: 'hp', bio: 'x' } });
     const profile = await handymanService.updateProfile({ bio: 'x' });

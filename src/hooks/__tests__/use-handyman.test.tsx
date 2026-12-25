@@ -163,7 +163,8 @@ describe('useUpdateProfile', () => {
     client.setQueryData(['handyman', 'profile'], {
       id: 'hp', bio: 'old', user: { id: 'u' }, documents: [{ id: 'd' }], categoryIds: ['c1'], categories: [{ id: 'c1' }],
     });
-    service.updateProfile.mockResolvedValue({ id: 'hp', bio: 'new', categories: [], categoryIds: [] } as never);
+    // A PATCH without categoryIds answers without `categories`.
+    service.updateProfile.mockResolvedValue({ id: 'hp', bio: 'new' } as never);
     const { result } = renderHook(() => useUpdateProfile(), { wrapper });
     await act(async () => {
       await result.current.mutateAsync({ bio: 'new' });
@@ -265,6 +266,22 @@ describe('profile saves and category / session safety', () => {
       categoryIds: ['c3'],
       categories: [{ id: 'c3', name: 'C' }],
     });
+  });
+
+  it('clears the cached categories when the response carries an empty list', async () => {
+    const { client, wrapper } = setup();
+    client.setQueryData(['user', 'me'], { id: 'u' });
+    client.setQueryData(['service-categories'], [{ id: 'c1', name: 'A' }, { id: 'c2', name: 'B' }]);
+    client.setQueryData(['handyman', 'profile'], { id: 'hp', categoryIds: ['c1'], categories: [{ id: 'c1', name: 'A' }] });
+    // Present but empty: the server confirmed there are none, whatever was sent.
+    service.updateProfile.mockResolvedValue({ id: 'hp', categories: [], categoryIds: [] } as never);
+    const { result } = renderHook(() => useUpdateProfile(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ categoryIds: ['c2'] } as never);
+    });
+    const cached = client.getQueryData<{ categoryIds: string[]; categories: unknown[] }>(['handyman', 'profile']);
+    expect(cached?.categoryIds).toEqual([]);
+    expect(cached?.categories).toEqual([]);
   });
 
   it('keeps cached categories when neither response nor input carries any', async () => {

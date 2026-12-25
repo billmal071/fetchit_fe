@@ -182,9 +182,11 @@ function ownsProfileCache(queryClient: QueryClient, owner?: string): boolean {
  * lands, so an editor mounted in that window shows the saved values and the
  * next save sees the confirmed status. The responses omit `user` and
  * `documents`, so merge rather than replace. The API returns `categories` only
- * when the request carried `categoryIds`; when the response omits them, the
- * accepted input's `categoryIds` are merged instead (categories derived from
- * what is already cached), so a remounted editor never reverts to the old set.
+ * when the request carried `categoryIds`. A response that carries them is
+ * authoritative, an empty list included: the server says there are none. Only
+ * when the response omits them are the accepted input's `categoryIds` merged
+ * instead (categories derived from what is already cached), so a remounted
+ * editor never reverts to the old set.
  */
 function mergeSavedProfile(
   queryClient: QueryClient,
@@ -197,7 +199,10 @@ function mergeSavedProfile(
     // No cached profile (initial GET failed): record the saved one so the
     // confirmed status survives even if the invalidation GET also fails.
     if (!old) return saved;
-    if (categoryIds?.length) return { ...old, ...rest, categories, categoryIds };
+    if (categories) {
+      const ids = categoryIds ?? categories.map((category) => category.id);
+      return { ...old, ...rest, categories, categoryIds: ids };
+    }
     const accepted = input?.categoryIds;
     if (accepted?.length) {
       const known = [

@@ -32,8 +32,9 @@ function toQuery(params: Record<string, string | number | undefined>): Record<st
  * straight from the API could never be saved. Coerce it on the way in.
  *
  * `categories` are join rows on the wire and the API never sends `categoryIds`;
- * unwrap them and derive the ids. When the response omits `categories` (a PATCH
- * without `categoryIds`) both stay absent so the cache merge keeps its own.
+ * unwrap them and derive the ids. An empty list is still an answer ("none") and
+ * yields empty ids; only when the response omits `categories` (a PATCH without
+ * `categoryIds`) do both stay absent, so the cache merge keeps its own.
  */
 function normaliseProfile(profile: HandymanProfile): HandymanProfile {
   if (!profile) return profile;
