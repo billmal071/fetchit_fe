@@ -12,6 +12,9 @@ import {
   markPushCleanupPending,
   PUSH_CLEANUP_KEY,
   getPushOwner,
+  getPushSessionMark,
+  notePushSessionEnd,
+  PUSH_SESSION_END_KEY,
   setPushOwner,
 } from './push-session';
 
@@ -144,6 +147,18 @@ describe('push enable lease renewal', () => {
     expect(localStorage.getItem(PUSH_ENABLING_KEY)).toBeNull();
   });
 
+  it('stops renewing after the cap, so a stalled enable cannot hold off recovery for good', () => {
+    beginPushEnable('u1');
+    jest.advanceTimersByTime(14 * 60 * 1000);
+    expect(isPushEnableInProgress('u1')).toBe(true);
+    // Past the cap plus one full lease: no other tab sees it any more.
+    jest.advanceTimersByTime(4 * 60 * 1000);
+    const stamped = Number(localStorage.getItem(PUSH_ENABLING_KEY)?.split(':')[1]);
+    expect(Date.now() - stamped).toBeGreaterThanOrEqual(2 * 60 * 1000);
+    endPushEnable();
+    expect(isPushEnableInProgress('u1')).toBe(false);
+  });
+
   it('leaves another tab live lease alone, and takes the slot back once it is gone', () => {
     beginPushEnable('u1');
     const other = `u1:${Date.now() + 60 * 1000}:tother1`;
@@ -156,6 +171,41 @@ describe('push enable lease renewal', () => {
     expect(localStorage.getItem(PUSH_ENABLING_KEY)).not.toBeNull();
     endPushEnable();
     expect(localStorage.getItem(PUSH_ENABLING_KEY)).toBeNull();
+  });
+});
+
+describe('setPushOwner', () => {
+  it('reports whether the owner was stored', () => {
+    expect(setPushOwner('u1')).toBe(true);
+    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    expect(setPushOwner('u2')).toBe(false);
+  });
+});
+
+describe('push session mark', () => {
+  it('changes when a session ends in this tab, including without storage', () => {
+    const before = getPushSessionMark();
+    endPushSession();
+    const afterEnd = getPushSessionMark();
+    expect(afterEnd).not.toBe(before);
+
+    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('denied');
+    });
+    notePushSessionEnd();
+    expect(getPushSessionMark()).not.toBe(afterEnd);
+  });
+
+  it('changes when another tab records a session end', () => {
+    const before = getPushSessionMark();
+    localStorage.setItem(PUSH_SESSION_END_KEY, 'from-another-tab');
+    expect(getPushSessionMark()).not.toBe(before);
+  });
+
+  it('is stable while no session ends', () => {
+    expect(getPushSessionMark()).toBe(getPushSessionMark());
   });
 });
 

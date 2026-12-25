@@ -5,6 +5,7 @@ import {
   pushService,
   teardownPushSubscription,
 } from './push';
+import { getPushSessionMark } from './push-session';
 
 const originalFetch = global.fetch;
 
@@ -160,6 +161,14 @@ describe('teardownPushSubscription', () => {
     setup(true);
     await teardownPushSubscription();
     expect(localStorage.getItem('push:owner')).toBeNull();
+  });
+
+  it('records the session end before any async step, so an enable in flight cannot finish as the outgoing account', async () => {
+    setup(true);
+    const before = getPushSessionMark();
+    const tearingDown = teardownPushSubscription();
+    expect(getPushSessionMark()).not.toBe(before);
+    await tearingDown;
   });
 
   it('DELETEs the endpoint then unsubscribes in the browser', async () => {

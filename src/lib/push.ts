@@ -7,6 +7,7 @@ import {
   dropPushSubscriptionUnlessClaimed,
   isPushSupported,
   markPushCleanupPending,
+  notePushSessionEnd,
 } from '@/lib/push-session';
 
 export { SERVICE_WORKER_URL, isPushSupported };
@@ -90,6 +91,8 @@ export async function teardownPushSubscription(
   stillOwned: () => boolean = () => true
 ): Promise<void> {
   clearPushOwner();
+  // An enable() the outgoing account still has in flight must not finish as theirs.
+  notePushSessionEnd();
   if (!isPushSupported()) return;
   markPushCleanupPending();
   const work = (async () => {

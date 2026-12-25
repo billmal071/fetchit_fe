@@ -24,11 +24,14 @@ export function getPushOwner(): string | null {
   }
 }
 
-export function setPushOwner(userId: string): void {
+/** Records the owner. False when the write failed, so the subscription is still unowned. */
+export function setPushOwner(userId: string): boolean {
   try {
     localStorage.setItem(PUSH_OWNER_KEY, userId);
+    return true;
   } catch {
     // storage unavailable: the guard will treat the subscription as unowned
+    return false;
   }
 }
 
@@ -54,6 +57,15 @@ const ENABLE_LEASE_MS = 2 * 60 * 1000;
  * under the lease so a background tab's throttled timers (one a minute) keep up.
  */
 const ENABLE_LEASE_RENEW_MS = 30 * 1000;
+
+/**
+ * Renewal stops this long after enable() began. An enable stalled for good (a
+ * prompt nobody answers, a request that never settles) must not hold off
+ * another tab's logout recovery without limit. An enable that does resume
+ * after this is still safe: it re-checks the endpoint before recording the
+ * owner, and fails if recovery removed the subscription meanwhile.
+ */
+const ENABLE_LEASE_MAX_MS = 15 * 60 * 1000;
 
 /**
  * The user whose enable() is in flight. enable() takes several async steps
@@ -87,7 +99,12 @@ export function beginPushEnable(userId: string): void {
   enablingFor = userId;
   writeLease(userId);
   stopLeaseRenewal();
+  const started = Date.now();
   leaseRenewal = setInterval(() => {
+    if (Date.now() - started >= ENABLE_LEASE_MAX_MS) {
+      stopLeaseRenewal();
+      return;
+    }
     try {
       // Re-stamp our own lease, or take the slot back once nobody holds it.
       // Another tab's live lease is left alone: it protects the endpoint too.
@@ -177,6 +194,44 @@ export function isPushCleanupPending(): boolean {
   }
 }
 
+/** localStorage key rewritten with a fresh token each time a session ends in any tab. */
+export const PUSH_SESSION_END_KEY = 'push:session-end';
+
+/** Session ends seen by this tab; also covers a browser whose storage is unavailable. */
+let sessionEnds = 0;
+
+/**
+ * Record that a session is ending (logout, or the credentials being cleared).
+ * An enable() that began before this must not finish as that session's: see
+ * `getPushSessionMark`.
+ */
+export function notePushSessionEnd(): void {
+  sessionEnds += 1;
+  try {
+    localStorage.setItem(
+      PUSH_SESSION_END_KEY,
+      `${Date.now()}:${Math.random().toString(36).slice(2, 10)}`
+    );
+  } catch {
+    // storage unavailable: only this tab's enable sees it
+  }
+}
+
+/**
+ * A value that changes whenever a session ends in any tab. enable() reads it
+ * before its first await and again before recording the owner: a different
+ * value means a logout began in between, and that logout owns the cleanup.
+ */
+export function getPushSessionMark(): string {
+  let shared: string | null = null;
+  try {
+    shared = localStorage.getItem(PUSH_SESSION_END_KEY);
+  } catch {
+    // storage unavailable
+  }
+  return `${sessionEnds}|${shared ?? ''}`;
+}
+
 /** The guard's unsubscribe, while it is resolving, so enable() never reuses a dying subscription. */
 let guardDrop: Promise<unknown> | null = null;
 
@@ -264,6 +319,7 @@ export async function dropBrowserPushSubscription(): Promise<void> {
 
 /** Session-end hook: fire-and-forget; never throws and never blocks. */
 export function endPushSession(): void {
+  notePushSessionEnd();
   try {
     void dropBrowserPushSubscription();
   } catch {

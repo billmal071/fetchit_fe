@@ -10,7 +10,10 @@ import {
   clearPushCleanupPending,
   clearPushOwner,
   endPushEnable,
+  finishPendingPushCleanup,
   getPushOwner,
+  getPushSessionMark,
+  isPushCleanupPending,
   setPushOwner,
   waitForPushGuardDrop,
 } from '@/lib/push-session';
@@ -127,6 +130,8 @@ export function usePushNotifications() {
     }
     // Before the first await, so the ownership guard leaves the subscription alone.
     beginPushEnable(userId);
+    const session = getPushSessionMark();
+    let succeeded = false;
     setBusy(true);
     try {
       const permission = await Notification.requestPermission();
@@ -168,15 +173,28 @@ export function usePushNotifications() {
         setBrowserState('unsubscribed');
         throw new Error('Could not enable browser notifications. Please try again.');
       }
-      setPushOwner(userId);
-      // Ownership is recorded: an interrupted logout's cleanup has nothing left to remove.
-      clearPushCleanupPending();
+      // A logout that began since enable() started (this tab or another) has
+      // cleared the owner and owns the cleanup. A matching endpoint only says
+      // the subscription is still there, not that it is still this session's.
+      if (getPushSessionMark() !== session) {
+        setBrowserState('unsubscribed');
+        throw new Error('Could not enable browser notifications. Please try again.');
+      }
+      // Ownership is recorded: an interrupted logout's cleanup has nothing left
+      // to remove. If the write failed the subscription is still unowned, so
+      // the cleanup stays owed.
+      if (setPushOwner(userId)) clearPushCleanupPending();
+      succeeded = true;
       setBrowserState('subscribed');
       toast.success('Browser notifications enabled');
     } catch (error) {
       toast.error(getApiErrorMessage(error, 'Could not enable browser notifications.'));
     } finally {
       endPushEnable();
+      // This enable held off any logout cleanup while it ran. It did not go
+      // through (failed, or permission was refused), so finish that cleanup
+      // now instead of at the next page load.
+      if (!succeeded && isPushCleanupPending()) void finishPendingPushCleanup();
       setBusy(false);
     }
   }, [config.data, userId]);

@@ -11,6 +11,9 @@ import {
   isPushCleanupPending,
   isPushEnableInProgress,
   markPushCleanupPending,
+  notePushSessionEnd,
+  PUSH_OWNER_KEY,
+  PUSH_SESSION_END_KEY,
   setPushGuardDrop,
   setPushOwner,
 } from '@/lib/push-session';
@@ -254,8 +257,10 @@ describe('usePushNotifications', () => {
       expect(toast.success).not.toHaveBeenCalled();
       expect(toast.error).toHaveBeenCalledTimes(1);
       expect(isPushEnableInProgress('u1')).toBe(false);
-      // The interrupted cleanup is still owed.
-      expect(isPushCleanupPending()).toBe(true);
+      // The interrupted cleanup was held off by this enable; it is finished
+      // as soon as the enable fails, not left for the next page load.
+      await waitFor(() => expect(isPushCleanupPending()).toBe(false));
+      if (after) expect(after.unsubscribe).toHaveBeenCalledTimes(1);
     }
   );
 
@@ -269,6 +274,78 @@ describe('usePushNotifications', () => {
     });
     expect(getPushOwner()).toBe('u1');
     expect(isPushCleanupPending()).toBe(false);
+  });
+
+  it.each([
+    ['in this tab', () => notePushSessionEnd()],
+    // Another tab only shares storage: its logout shows up as a new token.
+    ['in another tab', () => localStorage.setItem(PUSH_SESSION_END_KEY, 'other-tab-logout')],
+  ])(
+    'enable() does not take ownership or settle the cleanup of a logout that began %s while it was running',
+    async (_case, sessionEnds) => {
+      const { created } = setupBrowser({ existing: null });
+      const { result } = renderHook(() => usePushNotifications(), { wrapper });
+      await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
+      // The logout starts while the registration request is pending: it clears
+      // the owner and leaves its recovery record. The endpoint is still there.
+      svc.subscribe.mockImplementation(async () => {
+        sessionEnds();
+        markPushCleanupPending();
+        expect(isPushEnableInProgress('u1')).toBe(true);
+      });
+      await act(async () => {
+        await result.current.enable();
+      });
+      expect(getPushOwner()).toBeNull();
+      expect(result.current.status).toBe('unsubscribed');
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      // The logout's cleanup is finished as soon as the enable lets go of it.
+      await waitFor(() => expect(created.unsubscribe).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(isPushCleanupPending()).toBe(false));
+    }
+  );
+
+  it('enable() keeps the pending cleanup when the owner could not be stored', async () => {
+    const { created } = setupBrowser({ existing: null });
+    const { result } = renderHook(() => usePushNotifications(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
+    markPushCleanupPending();
+    const realSetItem = Storage.prototype.setItem;
+    const setItem = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string
+    ) {
+      if (key === PUSH_OWNER_KEY) throw new Error('QuotaExceededError');
+      realSetItem.call(this, key, value);
+    });
+    try {
+      await act(async () => {
+        await result.current.enable();
+      });
+    } finally {
+      setItem.mockRestore();
+    }
+    expect(getPushOwner()).toBeNull();
+    // Unowned, so the interrupted cleanup is still owed for the next page load.
+    expect(isPushCleanupPending()).toBe(true);
+    expect(created.unsubscribe).not.toHaveBeenCalled();
+  });
+
+  it('enable() finishes a pending logout cleanup when it fails', async () => {
+    const previous = makeSub('https://push/previous');
+    setupBrowser({ existing: previous });
+    const { result } = renderHook(() => usePushNotifications(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
+    markPushCleanupPending();
+    (Notification.requestPermission as jest.Mock).mockRejectedValue(new Error('prompt failed'));
+    await act(async () => {
+      await result.current.enable();
+    });
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(previous.unsubscribe).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(isPushCleanupPending()).toBe(false));
   });
 
   it('enable() marks itself in progress for the whole flow, and clears the mark after', async () => {
