@@ -4,11 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useQueryState, parseAsStringLiteral } from 'nuqs';
 import { toast } from 'sonner';
-import { authService } from '@/lib/auth';
-import { clearTokens } from '@/lib/api-client';
-import { clearOnboardingDrafts } from '@/lib/onboarding-draft';
-import { clearOnboardedMarker } from '@/lib/onboarding';
-import { teardownPushSubscription } from '@/lib/push';
+import { signOutOfSession } from '@/lib/sign-out';
 import { useSessionCache } from '@/hooks/use-user';
 import { cn } from '@/lib/utils';
 import { GeneralTab } from './general-tab';
@@ -133,24 +129,12 @@ function SettingsFooter({ className }: { className?: string }) {
   const session = useSessionCache();
 
   const handleLogout = async () => {
-    // Best effort, and before the token is cleared so the DELETE is authorised.
-    await teardownPushSubscription();
-    try {
-      await authService.logout();
-    } catch (error) {
-      console.error('Logout error:', error);
-    } finally {
-      // Always clear tokens and redirect even if the backend call fails.
-      clearTokens();
-      // Explicit logout: also drop this user's onboarding draft.
-      clearOnboardingDrafts();
-      // Otherwise the next account on this device skips the role picker.
-      clearOnboardedMarker();
-      // …and inherits this account's cached profile and role.
-      session.endSession();
-      toast.success('Logged out successfully');
-      router.push('/login');
-    }
+    // Revokes and clears the session, unless another account took it over.
+    await signOutOfSession();
+    // Otherwise the next account inherits this one's cached profile and role.
+    session.endSession();
+    toast.success('Logged out successfully');
+    router.push('/login');
   };
 
   return (

@@ -4,7 +4,13 @@ import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Loader2 } from "lucide-react"
-import { clearTokens, setTokens } from "@/lib/api-client"
+import {
+  claimSession,
+  clearTokensIfHeldBy,
+  sessionStillHeldBy,
+  setTokens,
+  type SessionClaim,
+} from "@/lib/api-client"
 import { userService } from "@/lib/user"
 import { destinationAfterLogin, markPending } from "@/lib/onboarding"
 import { useSessionCache } from "@/hooks/use-user"
@@ -40,24 +46,45 @@ export default function OAuthCallbackPage() {
     // Forget any previous account's cached data before loading this one.
     session.startSession()
 
-    const signIn =
-      accessToken && refreshToken
-        ? (setTokens(accessToken, refreshToken), userService.getMe())
-        : Promise.reject(new Error("missing-tokens"))
+    // The session this callback installed, if it got that far. Storage is
+    // shared with every tab, so a newer sign-in can replace it while /users/me
+    // is in flight; from then on the stored credentials belong to that
+    // sign-in, not to this one.
+    const claim: SessionClaim | null =
+      accessToken && refreshToken ? (setTokens(accessToken, refreshToken), claimSession()) : null
+
+    // This attempt lost to a newer sign-in: leave its credentials alone and
+    // carry on as the account that is signed in now.
+    const followCurrentSession = () =>
+      userService
+        .getMe()
+        .then((user) => {
+          session.startSession(user)
+          router.replace(destinationAfterLogin(user))
+        })
+        .catch(() => router.replace("/login"))
+
+    const signIn = claim ? userService.getMe() : Promise.reject(new Error("missing-tokens"))
 
     signIn
       .then((user) => {
+        if (claim && !sessionStillHeldBy(claim)) return followCurrentSession()
         session.startSession(user)
         if (isNewUser) markPending(user.id)
         router.replace(destinationAfterLogin(user))
       })
-      .catch((err: unknown) => {
-        clearTokens()
-        setError(
-          err instanceof Error && err.message === "missing-tokens"
-            ? "Google sign-in did not complete. Please try again."
-            : "We couldn't load your account after Google sign-in. Please try again."
-        )
+      .catch(() => {
+        if (!claim) {
+          // Nothing was installed, so whatever session is stored is not this
+          // attempt's to clear.
+          setError("Google sign-in did not complete. Please try again.")
+          return
+        }
+        // Only a session this callback still holds is cleared. A refusal
+        // because another account signed in (SessionChangedError) lands here
+        // with that account's tokens stored.
+        if (!clearTokensIfHeldBy(claim)) return followCurrentSession()
+        setError("We couldn't load your account after Google sign-in. Please try again.")
       })
   }, [router, session])
 
