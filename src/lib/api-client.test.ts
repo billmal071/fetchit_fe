@@ -4,7 +4,14 @@
  * write `undefined` into localStorage, which used to leave a wedged session
  * that only a manual logout could clear.
  */
-import { ApiError, apiClient, clearTokens } from './api-client';
+import {
+  ApiError,
+  apiClient,
+  clearTokens,
+  SESSION_CHANGED_CODE,
+  SessionChangedError,
+  setTokens,
+} from './api-client';
 
 const originalFetch = global.fetch;
 
@@ -79,6 +86,156 @@ describe('apiClient token refresh', () => {
 
     expect(localStorage.getItem('accessToken')).toBeNull();
     expect(localStorage.getItem('refreshToken')).toBeNull();
+  });
+});
+
+describe('apiClient 401 retry across a session change', () => {
+  /** An unsigned JWT-shaped token whose payload names `sub`. */
+  const tokenFor = (sub: string, tag = 'a') =>
+    `h.${btoa(JSON.stringify({ sub, tag }))}.s`;
+
+  const json = (status: number, body: unknown): Response =>
+    ({
+      ok: status >= 200 && status < 300,
+      status,
+      json: async () => body,
+      text: async () => JSON.stringify(body),
+    }) as Response;
+
+  const unauthorized = () => json(401, { success: false, statusCode: 401, message: 'Unauthorized' });
+  const ok = (data: unknown) => json(200, { success: true, message: 'Success', data });
+
+  type Call = { url: string; method?: string; auth?: string };
+  let calls: Call[];
+
+  /**
+   * First hit on any non-refresh endpoint 401s, later ones succeed.
+   * `onFirst401` / `onRefresh` run while that response is "in flight", which is
+   * where another account signs in.
+   */
+  const mockApi = (hooks: { onFirst401?: () => void; onRefresh?: () => void } = {}) => {
+    calls = [];
+    let sends = 0;
+    global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const auth = (init?.headers as Record<string, string> | undefined)?.Authorization;
+      calls.push({ url, method: init?.method, auth });
+      if (url.includes('/auth/refresh')) {
+        hooks.onRefresh?.();
+        const sent = JSON.parse(String(init?.body)) as { refreshToken: string };
+        // The API rotates the session the refresh token belongs to.
+        const sub = sent.refreshToken.replace('refresh-', '');
+        return ok({
+          tokens: { accessToken: tokenFor(sub, 'rotated'), refreshToken: sent.refreshToken },
+        });
+      }
+      sends += 1;
+      if (sends === 1) {
+        hooks.onFirst401?.();
+        return unauthorized();
+      }
+      return ok({ id: 'saved' });
+    }) as unknown as typeof fetch;
+  };
+
+  const sendsTo = (path: string) => calls.filter((call) => call.url.includes(path));
+
+  beforeEach(() => {
+    localStorage.clear();
+    setTokens(tokenFor('user-a'), 'refresh-user-a');
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+    jest.restoreAllMocks();
+  });
+
+  it('refreshes and retries when the same account still owns the session', async () => {
+    mockApi();
+
+    await expect(apiClient.patch('/handyman/profile', { bio: 'mine' })).resolves.toEqual({
+      success: true,
+      message: 'Success',
+      data: { id: 'saved' },
+    });
+
+    expect(sendsTo('/auth/refresh')).toHaveLength(1);
+    const sends = sendsTo('/handyman/profile');
+    expect(sends).toHaveLength(2);
+    expect(sends[0].auth).toBe(`Bearer ${tokenFor('user-a')}`);
+    expect(sends[1].auth).toBe(`Bearer ${tokenFor('user-a', 'rotated')}`);
+  });
+
+  it('does not replay a read when another account signed in while it was in flight', async () => {
+    mockApi({ onFirst401: () => setTokens(tokenFor('user-b'), 'refresh-user-b') });
+
+    const error = (await apiClient
+      .get('/handyman/profile')
+      .catch((caught: unknown) => caught)) as ApiError;
+
+    expect(error).toBeInstanceOf(SessionChangedError);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.code).toBe(SESSION_CHANGED_CODE);
+    expect(sendsTo('/handyman/profile')).toHaveLength(1);
+    // The new account's session is healthy: not refreshed, not ended.
+    expect(sendsTo('/auth/refresh')).toHaveLength(0);
+    expect(localStorage.getItem('accessToken')).toBe(tokenFor('user-b'));
+    expect(localStorage.getItem('refreshToken')).toBe('refresh-user-b');
+  });
+
+  it.each([
+    ['patch', () => apiClient.patch('/handyman/profile', { bio: 'mine' })],
+    ['post', () => apiClient.post('/handyman/profile/complete', { bio: 'mine' })],
+    ['delete', () => apiClient.delete('/handyman/documents/d1')],
+  ] as const)(
+    'does not send a %s a second time once the session belongs to another account',
+    async (_method, mutate) => {
+      mockApi({ onFirst401: () => setTokens(tokenFor('user-b'), 'refresh-user-b') });
+
+      await expect(mutate()).rejects.toBeInstanceOf(SessionChangedError);
+
+      const sends = calls.filter((call) => !call.url.includes('/auth/refresh'));
+      expect(sends).toHaveLength(1);
+      expect(sends[0].auth).toBe(`Bearer ${tokenFor('user-a')}`);
+      expect(calls.some((call) => call.auth === `Bearer ${tokenFor('user-b')}`)).toBe(false);
+    }
+  );
+
+  it('does not replay a mutation when the account changes during the refresh itself', async () => {
+    // The refresh response lands as user-b's (the sign-in swapped the stored
+    // refresh token just before it was read), so the retry would go out as b.
+    let swapped = false;
+    const realGetItem = Storage.prototype.getItem;
+    jest.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key) {
+      if (key === 'refreshToken' && !swapped) {
+        swapped = true;
+        setTokens(tokenFor('user-b'), 'refresh-user-b');
+      }
+      return realGetItem.call(this, key);
+    });
+    mockApi();
+
+    await expect(apiClient.patch('/handyman/profile', { bio: 'mine' })).rejects.toBeInstanceOf(
+      SessionChangedError
+    );
+
+    expect(sendsTo('/auth/refresh')).toHaveLength(1);
+    expect(sendsTo('/handyman/profile')).toHaveLength(1);
+    // user-b stays signed in.
+    expect(localStorage.getItem('refreshToken')).toBe('refresh-user-b');
+  });
+
+  it('still ends the session when it was signed out, not handed to another account', async () => {
+    mockApi({ onFirst401: () => clearTokens() });
+
+    const error = (await apiClient
+      .patch('/handyman/profile', { bio: 'mine' })
+      .catch((caught: unknown) => caught)) as ApiError;
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).not.toBeInstanceOf(SessionChangedError);
+    expect(sendsTo('/handyman/profile')).toHaveLength(1);
+    expect(localStorage.getItem('accessToken')).toBeNull();
   });
 });
 

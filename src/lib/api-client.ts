@@ -54,6 +54,27 @@ export const ACCOUNT_SUSPENDED_CODE = 'AUTH_ACCOUNT_SUSPENDED';
 /** 409 on the shopping-config PATCH: it changed after the form was loaded, and the edit was not applied. */
 export const SHOPPING_CONFIG_STALE_CODE = 'SHOPPING_CONFIG_STALE';
 
+/** A 401 was not retried because the session now belongs to a different account. */
+export const SESSION_CHANGED_CODE = 'SESSION_CHANGED';
+
+/**
+ * Thrown instead of replaying a request after a 401 when the signed-in account
+ * changed while it was in flight. The request was not sent a second time, so
+ * nothing was applied to (or read for) the account that is signed in now.
+ */
+export class SessionChangedError extends ApiError {
+  constructor(path?: string) {
+    super(
+      'You signed in to a different account before this finished, so it was not sent. Please try again.',
+      401,
+      'Session Changed',
+      path,
+      SESSION_CHANGED_CODE
+    );
+    this.name = 'SessionChangedError';
+  }
+}
+
 const TOKEN_KEYS = {
   ACCESS_TOKEN: 'accessToken',
   REFRESH_TOKEN: 'refreshToken',
@@ -166,6 +187,20 @@ const endSession = (reason: 'expired' | 'suspended' = 'expired'): void => {
   }
 };
 
+/**
+ * True when a request that started as `startedAs` would now be sent as a
+ * different account. Both ids have to be readable: a request that started with
+ * none has no owner to protect (signed out, or a token without a `sub`), which
+ * keeps the recovery of a missing access token from a valid refresh token
+ * working; and a session with none now was ended, not handed over, so the
+ * refresh still runs and routes to /login as before.
+ */
+const sessionMovedOn = (startedAs: string | null): boolean => {
+  if (startedAs === null) return false;
+  const current = getSessionUserId();
+  return current !== null && current !== startedAs;
+};
+
 class ApiClient {
   private baseUrl: string;
   private isRefreshing = false;
@@ -251,6 +286,9 @@ class ApiClient {
   ): Promise<T> {
     const url = new URL(`${this.baseUrl}${endpoint}`);
     const isAuthRequired = config?.auth !== false;
+    // Whose request this is. A 401 is only retried while the session still
+    // belongs to this account (see `sessionMovedOn`).
+    const startedAs = isAuthRequired ? getSessionUserId() : null;
 
     if (config?.params) {
       Object.entries(config.params).forEach(([key, value]) => {
@@ -306,9 +344,11 @@ class ApiClient {
 
     if (!response.ok) {
       if (response.status === 401 && isAuthRequired && retryCount === 0) {
+        // Another account signed in while this was in flight: its session is
+        // healthy, so neither refresh it nor end it, and never replay.
+        if (sessionMovedOn(startedAs)) throw new SessionChangedError(endpoint);
         try {
           await this.refreshAccessToken();
-          return this.request<T>(method, endpoint, data, config, retryCount + 1);
         } catch (refreshError) {
           // An account suspended mid-session fails here, at refresh — say so
           // on the login page rather than calling it an expired session.
@@ -325,6 +365,13 @@ class ApiClient {
             errorResponse.details
           );
         }
+        // The retry below reads the stored token again. If the account changed
+        // during the refresh, that would send this request with the next
+        // account's credentials: a write would be applied to the wrong account,
+        // and a read would hand its data to a caller that asked as someone else.
+        // No await sits between this check and the retry's token read.
+        if (sessionMovedOn(startedAs)) throw new SessionChangedError(endpoint);
+        return this.request<T>(method, endpoint, data, config, retryCount + 1);
       }
 
       const errorResponse = responseData as ApiErrorResponse;
