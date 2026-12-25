@@ -12,6 +12,7 @@ import type {
   PendingHandymenParams,
   RejectHandymanPayload,
   ReviewDocumentPayload,
+  ApproveHandymanPayload,
 } from '@/types/admin';
 
 const BASE = '/admin/handyman-verification';
@@ -51,11 +52,14 @@ export const adminService = {
     return normaliseProfile(response.data);
   },
 
-  /** PATCH /:id/approve — DOCUMENTS_SUBMITTED → VERIFIED, emails the handyman. */
-  async approveHandyman(profileId: string): Promise<AdminHandymanProfile> {
+  /** PATCH /:id/approve — DOCUMENTS_SUBMITTED → VERIFIED, emails the handyman. 409 if changed since `reviewedUpdatedAt`. */
+  async approveHandyman(
+    profileId: string,
+    payload: ApproveHandymanPayload
+  ): Promise<AdminHandymanProfile> {
     const response = await apiClient.patch<ApiSuccessResponse<AdminHandymanProfile>>(
       `${BASE}/${profileId}/approve`,
-      {},
+      payload,
       { auth: true }
     );
     return response.data;

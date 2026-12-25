@@ -22,6 +22,8 @@ import type {
   RejectShopperPayload,
   ShopperApplicationsParams,
   ReviewDocumentPayload,
+  ApproveHandymanPayload,
+  RejectHandymanPayload,
 } from '@/types/admin';
 import type { ShoppingConfig, UpdateShoppingConfigPayload } from '@/types/shopping-config';
 
@@ -159,11 +161,15 @@ function useDecision<TVars>(
 }
 
 export function useApproveHandyman(profileId: string) {
-  return useDecision<void>(profileId, () => adminService.approveHandyman(profileId));
+  return useDecision<ApproveHandymanPayload>(profileId, (vars) =>
+    adminService.approveHandyman(profileId, vars)
+  );
 }
 
 export function useRejectHandyman(profileId: string) {
-  return useDecision<string>(profileId, (reason) => adminService.rejectHandyman(profileId, { reason }));
+  return useDecision<RejectHandymanPayload>(profileId, (vars) =>
+    adminService.rejectHandyman(profileId, vars)
+  );
 }
 
 export function useReviewDocument(profileId: string) {
@@ -175,9 +181,10 @@ export function useReviewDocument(profileId: string) {
   >({
     mutationFn: ({ documentId, ...payload }) =>
       adminService.reviewDocument(profileId, documentId, payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: adminKeys.review(profileId) });
-    },
+    // Every document review changes the profile's version. Returned so the mutation stays
+    // pending until the review is reloaded: the next decision then carries the new version
+    // instead of being refused (409) for the one this review just replaced.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: adminKeys.review(profileId) }),
   });
 }
 

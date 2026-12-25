@@ -27,13 +27,25 @@ export interface AdminHandymanProfile extends Omit<HandymanProfile, 'categories'
 
 export type PendingHandymenParams = Pick<PaginationParams, 'page' | 'limit'>;
 
+/**
+ * The profile `updatedAt` the reviewer loaded from the review GET. Required on every
+ * decision: the API answers 409 when the profile changed since (resubmitted, edited,
+ * or decided by another admin).
+ */
+export interface ReviewedVersion {
+  reviewedUpdatedAt: string;
+}
+
+/** PATCH /admin/handyman-verification/:id/approve */
+export type ApproveHandymanPayload = ReviewedVersion;
+
 /** PATCH /admin/handyman-verification/:id/reject */
-export interface RejectHandymanPayload {
+export interface RejectHandymanPayload extends ReviewedVersion {
   reason: string;
 }
 
 /** PATCH /admin/handyman-verification/:id/documents/:docId/review */
-export interface ReviewDocumentPayload {
+export interface ReviewDocumentPayload extends ReviewedVersion {
   status: Extract<DocumentStatus, 'APPROVED' | 'REJECTED'>;
   /** Required by the UI when rejecting; the API stores it for the handyman. */
   rejectionReason?: string;
