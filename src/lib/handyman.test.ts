@@ -189,4 +189,11 @@ describe('handymanService profile categories (wire shape)', () => {
     expect(profile).not.toHaveProperty('categories');
     expect(profile).not.toHaveProperty('categoryIds');
   });
+
+  it('keeps response categoryIds when the response carries no join rows', async () => {
+    captureFetch({ success: true, data: { id: 'hp', categoryIds: ['c1'] } });
+    const profile = await handymanService.getProfile();
+    expect(profile.categoryIds).toEqual(['c1']);
+    expect(profile).not.toHaveProperty('categories');
+  });
 });
