@@ -5,7 +5,7 @@ import {
   pushService,
   teardownPushSubscription,
 } from './push';
-import { PUSH_LOCK_NAME, getPushSessionMark } from './push-session';
+import { PUSH_LOCK_NAME, getPushSessionMark, setPushOwner } from './push-session';
 import { installFakeWebLocks } from './test-helpers/fake-web-locks';
 
 const originalFetch = global.fetch;
@@ -238,7 +238,11 @@ describe('teardownPushSubscription', () => {
         () =>
           new Promise((resolve) => {
             finishDelete = () =>
-              resolve({ ok: true, status: 200, text: async () => JSON.stringify({ success: true }) });
+              resolve({
+                ok: true,
+                status: 200,
+                text: async () => JSON.stringify({ success: true }),
+              });
           }) as never
       );
       await teardownPushSubscription(5, () => true);
@@ -262,7 +266,8 @@ describe('teardownPushSubscription', () => {
 
     it('keeps the subscription the next account adopted in the meantime', async () => {
       const { unsubscribe, finish } = await slowDelete();
-      localStorage.setItem('push:owner', 'user-b');
+      // As this build records it: for this endpoint, stamped with the session after the logout.
+      setPushOwner('user-b', 'https://push/e1');
       await finish();
       expect(unsubscribe).not.toHaveBeenCalled();
       expect(localStorage.getItem('push:cleanup')).toBeNull();

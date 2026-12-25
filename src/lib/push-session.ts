@@ -7,7 +7,10 @@
 /** Path of the service worker served from /public; registered at the site root. */
 export const SERVICE_WORKER_URL = '/sw.js';
 
-/** localStorage key holding the id of the user who owns this browser's push subscription. */
+/**
+ * localStorage key holding the record of who owns this browser's push
+ * subscription: see `PushOwnerRecord`.
+ */
 export const PUSH_OWNER_KEY = 'push:owner';
 
 /** True when the browser can register a worker, push, and show notifications. */
@@ -16,7 +19,28 @@ export function isPushSupported(): boolean {
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
 
-export function getPushOwner(): string | null {
+/**
+ * Who owns this browser's push subscription. Ownership is of one subscription
+ * (its endpoint), by one user, recorded in one session. Every step that
+ * unsubscribes or clears the record reads all three, under the push lock, and
+ * acts only on what the acting session owns: a record for another endpoint
+ * says nothing about the subscription at hand, a record committed after a
+ * session ended is the successor's, never that session's to clear, and a
+ * record from before the last session end is nobody's any more (every session
+ * end voids the owner; one that survives it was written across that end).
+ *
+ * Stored as JSON `{u, e, s}`. Older builds stored the bare user id: still
+ * read, as an owner of unknown endpoint and session, never written.
+ */
+export interface PushOwnerRecord {
+  user: string;
+  /** The subscription's endpoint; null when unknown (a record from an older build). */
+  endpoint: string | null;
+  /** `getPushSessionStamp()` when it was recorded; null when unknown. */
+  stamp: number | null;
+}
+
+function readRawOwner(): string | null {
   try {
     return localStorage.getItem(PUSH_OWNER_KEY);
   } catch {
@@ -24,10 +48,61 @@ export function getPushOwner(): string | null {
   }
 }
 
-/** Records the owner. False when the write failed, so the subscription is still unowned. */
-export function setPushOwner(userId: string): boolean {
+function parseOwner(raw: string | null): PushOwnerRecord | null {
+  if (!raw) return null;
+  if (raw.startsWith('{')) {
+    try {
+      const value: unknown = JSON.parse(raw);
+      const { u, e, s } = value as { u?: unknown; e?: unknown; s?: unknown };
+      if (typeof u !== 'string' || !u) return null;
+      return {
+        user: u,
+        endpoint: typeof e === 'string' ? e : null,
+        stamp: typeof s === 'number' ? s : null,
+      };
+    } catch {
+      return null;
+    }
+  }
+  return { user: raw, endpoint: null, stamp: null };
+}
+
+export function getPushOwnerRecord(): PushOwnerRecord | null {
+  return parseOwner(readRawOwner());
+}
+
+/** The user recorded as owner, whatever the endpoint. For display; destructive steps compare the record. */
+export function getPushOwner(): string | null {
+  return getPushOwnerRecord()?.user ?? null;
+}
+
+/** True when `record` can be the record of the subscription at `endpoint`. */
+function names(record: PushOwnerRecord, endpoint: string): boolean {
+  return record.endpoint === null || record.endpoint === endpoint;
+}
+
+/** False for a record stamped before the last session end: that end voided it. */
+function isCurrent(record: PushOwnerRecord): boolean {
+  return record.stamp === null || record.stamp >= getPushSessionStamp();
+}
+
+/** True when `userId` is recorded, in the current session, as the owner of the subscription at `endpoint`. */
+export function ownsPushSubscription(userId: string, endpoint: string): boolean {
+  const record = getPushOwnerRecord();
+  return record !== null && record.user === userId && isCurrent(record) && names(record, endpoint);
+}
+
+/**
+ * Records `userId` as owner of the subscription at `endpoint`, in the current
+ * session. False when the write failed, so the subscription is still unowned.
+ */
+export function setPushOwner(userId: string, endpoint: string | null = null): boolean {
+  return writePushOwner(userId, endpoint, getPushSessionStamp());
+}
+
+function writePushOwner(userId: string, endpoint: string | null, stamp: number): boolean {
   try {
-    localStorage.setItem(PUSH_OWNER_KEY, userId);
+    localStorage.setItem(PUSH_OWNER_KEY, JSON.stringify({ u: userId, e: endpoint, s: stamp }));
     return true;
   } catch {
     // storage unavailable: the guard will treat the subscription as unowned
@@ -35,6 +110,7 @@ export function setPushOwner(userId: string): boolean {
   }
 }
 
+/** Unconditional. Only for a caller that just decided, under the push lock, that the record is its own. */
 export function clearPushOwner(): void {
   try {
     localStorage.removeItem(PUSH_OWNER_KEY);
@@ -79,8 +155,10 @@ export async function withPushLock<T>(section: () => T | Promise<T>): Promise<T>
  * localStorage key prefix for the cross-tab enable leases. Each tab writes its
  * own key, `push:enabling:<tab token>` = `<userId>:<epoch ms>`, so one tab can
  * never overwrite or remove another tab's lease. The bare key is the single
- * shared slot older builds wrote (`<userId>:<epoch ms>[:<tab token>]`): still
- * honoured while such a tab is open, never written.
+ * shared slot of older builds (`<userId>:<epoch ms>:<tab token>`). It is still
+ * honoured, and still written alongside the tab's own key, only so that a tab
+ * running an older build during a rollout sees an enable in flight here. A
+ * tab removes it only while it holds that tab's own value.
  */
 export const PUSH_ENABLING_KEY = 'push:enabling';
 
@@ -115,7 +193,8 @@ const ENABLE_LEASE_MAX_MS = 15 * 60 * 1000;
 let enablingFor: string | null = null;
 
 /** This tab's own lease key. Random per page load, so no other tab writes it. */
-const OWN_LEASE_KEY = `${PUSH_ENABLING_KEY}:t${Math.random().toString(36).slice(2, 10)}`;
+const TAB_TOKEN = `t${Math.random().toString(36).slice(2, 10)}`;
+const OWN_LEASE_KEY = `${PUSH_ENABLING_KEY}:${TAB_TOKEN}`;
 let leaseRenewal: ReturnType<typeof setInterval> | null = null;
 
 /**
@@ -125,7 +204,9 @@ let leaseRenewal: ReturnType<typeof setInterval> | null = null;
  */
 function writeLease(userId: string): void {
   try {
-    localStorage.setItem(OWN_LEASE_KEY, `${userId}:${Date.now()}`);
+    const stamped = `${userId}:${Date.now()}`;
+    localStorage.setItem(OWN_LEASE_KEY, stamped);
+    localStorage.setItem(PUSH_ENABLING_KEY, `${stamped}:${TAB_TOKEN}`);
   } catch {
     // storage unavailable: only this tab is protected
   }
@@ -170,7 +251,16 @@ function purgeDeadLeases(): void {
   }
 }
 
-export function beginPushEnable(userId: string): void {
+/** What an enable() began under, read before its first await: see `beginPushEnable`. */
+export interface PushEnableStart {
+  /** `getPushSessionMark()` at that moment. */
+  session: string;
+  /** The stored owner record at that moment, as stored. */
+  owner: string | null;
+}
+
+export function beginPushEnable(userId: string): PushEnableStart {
+  const start = { session: getPushSessionMark(), owner: readRawOwner() };
   enablingFor = userId;
   purgeDeadLeases();
   writeLease(userId);
@@ -183,6 +273,7 @@ export function beginPushEnable(userId: string): void {
     }
     writeLease(userId);
   }, ENABLE_LEASE_RENEW_MS);
+  return start;
 }
 
 export function endPushEnable(): void {
@@ -190,6 +281,10 @@ export function endPushEnable(): void {
   stopLeaseRenewal();
   try {
     localStorage.removeItem(OWN_LEASE_KEY);
+    // The shared slot may hold another tab's lease by now; only remove our own.
+    if (localStorage.getItem(PUSH_ENABLING_KEY)?.endsWith(`:${TAB_TOKEN}`)) {
+      localStorage.removeItem(PUSH_ENABLING_KEY);
+    }
   } catch {
     // ignore
   }
@@ -207,15 +302,9 @@ export function isPushEnableInProgress(userId: string): boolean {
   return enablingFor === userId || leaseHolders().includes(userId);
 }
 
-/**
- * True when this browser's push subscription has an owner, or is being given
- * one: enable() recorded a user for it, or an enable() is in flight in any
- * tab. Logout clears the owner before it starts tearing the subscription down,
- * so from then on a claimed endpoint is one the next account adopted, and it
- * is theirs to keep.
- */
-export function isPushEndpointClaimed(): boolean {
-  return getPushOwner() !== null || enablingFor !== null || leaseHolders().length > 0;
+/** True while an enable() is in flight in any tab, for any user. */
+export function isAnyPushEnableInProgress(): boolean {
+  return enablingFor !== null || leaseHolders().length > 0;
 }
 
 /**
@@ -251,27 +340,57 @@ export function isPushCleanupPending(): boolean {
   }
 }
 
-/** localStorage key rewritten with a fresh token each time a session ends in any tab. */
+/**
+ * localStorage key rewritten each time a session ends in any tab, with
+ * `<stamp>:<random>`. The stamp only ever grows, so it orders session ends:
+ * see `getPushSessionStamp`.
+ */
 export const PUSH_SESSION_END_KEY = 'push:session-end';
 
 /** Session ends seen by this tab; also covers a browser whose storage is unavailable. */
 let sessionEnds = 0;
 
+function readSessionEnd(): string | null {
+  try {
+    return localStorage.getItem(PUSH_SESSION_END_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function stampOf(sessionEnd: string | null): number {
+  const stamp = Number.parseInt(sessionEnd ?? '', 10);
+  return Number.isFinite(stamp) ? stamp : 0;
+}
+
 /**
- * Record that a session is ending (logout, or the credentials being cleared).
- * An enable() that began before this must not finish as that session's: see
- * `getPushSessionMark`.
+ * The stamp of the last session end recorded in any tab (0 before the first).
+ * An owner record carries the stamp it was committed under, so a session end
+ * with stamp N can tell a record of the session it ended (stamp below N) from
+ * one a later session committed (N or above).
  */
-export function notePushSessionEnd(): void {
+export function getPushSessionStamp(): number {
+  return stampOf(readSessionEnd());
+}
+
+/**
+ * Record that a session is ending (logout, or the credentials being cleared),
+ * and return its stamp. An enable() that began before this must not finish as
+ * that session's: see `getPushSessionMark`.
+ */
+export function notePushSessionEnd(): number {
   sessionEnds += 1;
+  // The clock, but never at or below the stamp already there (a clock set back).
+  const stamp = Math.max(Date.now(), getPushSessionStamp() + 1);
   try {
     localStorage.setItem(
       PUSH_SESSION_END_KEY,
-      `${Date.now()}:${Math.random().toString(36).slice(2, 10)}`
+      `${stamp}:${Math.random().toString(36).slice(2, 10)}`
     );
   } catch {
     // storage unavailable: only this tab's enable sees it
   }
+  return stamp;
 }
 
 /**
@@ -280,13 +399,12 @@ export function notePushSessionEnd(): void {
  * value means a logout began in between, and that logout owns the cleanup.
  */
 export function getPushSessionMark(): string {
-  let shared: string | null = null;
-  try {
-    shared = localStorage.getItem(PUSH_SESSION_END_KEY);
-  } catch {
-    // storage unavailable
-  }
-  return `${sessionEnds}|${shared ?? ''}`;
+  return `${sessionEnds}|${readSessionEnd() ?? ''}`;
+}
+
+/** The session stamp inside a value of `getPushSessionMark`. */
+function stampOfMark(mark: string): number {
+  return stampOf(mark.slice(mark.indexOf('|') + 1));
 }
 
 /** The guard's unsubscribe, while it is resolving, so enable() never reuses a dying subscription. */
@@ -321,44 +439,87 @@ function settleCleanupSince(mark: string): void {
 }
 
 /** Under the push lock: the cleanup owed at `mark` is done (nothing is left to remove). */
-export function settlePushCleanup(mark: string): Promise<void> {
+function settlePushCleanup(mark: string): Promise<void> {
   return withPushLock(() => settleCleanupSince(mark));
 }
 
-/**
- * The synchronous half of a session end (logout, expiry): the session mark,
- * then the pending cleanup flag, then the owner. Blind writes, in that order,
- * with no lock: the callers cannot wait (clearTokens is synchronous, and the
- * tab may be gone a moment later). Whoever commits under the lock re-reads the
- * mark after writing and undoes its writes if a session ended meanwhile, and
- * `confirmPushSessionEnd` repeats these writes under the lock. Together they
- * cover a session end landing anywhere around a commit, as long as each tab
- * sees the other's writes at once or the ending tab lives until its lock is
- * granted. Browsers do not promise the first across processes.
- */
-export function recordPushSessionEnd(): void {
-  notePushSessionEnd();
-  if (isPushSupported()) markPushCleanupPending();
-  clearPushOwner();
+/** A session that ended, as captured in the instant it ended: see `recordPushSessionEnd`. */
+export interface EndedPushSession {
+  /** The stamp this session end wrote. */
+  stamp: number;
+  /** The user recorded as owner when it ended; null when nobody was. */
+  user: string | null;
 }
 
 /**
- * The second half of a session end, under the push lock: write the flag and
- * clear the owner again. A commit that was in its critical section when the
- * session ended may not have seen the mark and may have written over the
- * first, unlocked writes. Requested in the same tick as
- * `recordPushSessionEnd`, so it is queued ahead of any commit made for the
- * next session: an owner found here is never the successor's.
+ * True when `record` was left by the session `ended` (or an earlier one), so
+ * that session's end may clear it and remove its subscription. A record
+ * committed under that end's stamp or a later one is a successor's. A record
+ * from an older build has no stamp, so it cannot be placed: it counts as the
+ * ended session's unless it names a user other than the one that session had
+ * recorded. Erring that way costs a successor on an older build its
+ * subscription; the other way leaves the outgoing account's bound.
  */
-export function confirmPushSessionEnd(): Promise<void> {
+function isOfEndedSession(record: PushOwnerRecord, ended: EndedPushSession): boolean {
+  if (record.stamp !== null) return record.stamp < ended.stamp;
+  return ended.user === null || record.user === ended.user;
+}
+
+/**
+ * The synchronous half of a session end (logout, expiry): capture who owned
+ * the subscription, then write the session mark, the pending cleanup flag and
+ * clear the owner. Blind writes, in that order, with no lock: the callers
+ * cannot wait (clearTokens is synchronous, and the tab may be gone a moment
+ * later). The owner cleared here is the ending session's by definition: the
+ * credentials every tab shares are being dropped in this same turn.
+ *
+ * Everything this session end does later, after any await, goes by the
+ * returned identity and not by what storage holds then: another account may
+ * have signed in and committed its own owner in the meantime.
+ */
+export function recordPushSessionEnd(): EndedPushSession {
+  const user = getPushOwner();
+  const stamp = notePushSessionEnd();
+  if (isPushSupported()) markPushCleanupPending();
+  clearPushOwner();
+  return { stamp, user };
+}
+
+/**
+ * The second half of a session end, under the push lock: write the flag again,
+ * and clear the owner if it is still that session's. A commit that was in its
+ * critical section when the session ended may not have seen the mark and may
+ * have written over the first, unlocked writes. An owner a later session
+ * committed, however long this tab waited for the lock, is left alone.
+ */
+export function confirmPushSessionEnd(ended: EndedPushSession): Promise<void> {
   return withPushLock(() => {
     if (isPushSupported()) markPushCleanupPending();
-    clearPushOwner();
+    const owner = getPushOwnerRecord();
+    if (owner && isOfEndedSession(owner, ended)) clearPushOwner();
   });
 }
 
-/** How long the commit waits, inside the lock, for the browser's subscription lookup. */
-const COMMIT_LOOKUP_MS = 5000;
+/** How long a critical section waits for the browser's own subscription lookup. */
+const LOOKUP_MS = 5000;
+
+/** `lookup`, rejected after LOOKUP_MS: one that never settles must not keep the lock from every other tab. */
+async function withinLookupTime<T>(lookup: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const overdue = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Push subscription lookup timed out')), LOOKUP_MS);
+  });
+  try {
+    return await Promise.race([lookup, overdue]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function lookUpSubscription(): Promise<PushSubscription | null> {
+  const registration = await navigator.serviceWorker.getRegistration(SERVICE_WORKER_URL);
+  return (await registration?.pushManager.getSubscription()) ?? null;
+}
 
 export type PushEnableOutcome =
   /** The owner is recorded; a logout's pending cleanup has nothing left to remove. */
@@ -373,15 +534,19 @@ export type PushEnableOutcome =
 /**
  * The last step of enable(), as one critical section under the push lock:
  * confirm the subscription is still the registered one and that no session
- * ended since `session` was read, record `userId` as owner and settle a
- * pending logout cleanup. Nothing is written unless the outcome is
+ * ended since `session` was read, record `userId` as owner of `endpoint` and
+ * settle a pending logout cleanup. Nothing is written unless the outcome is
  * `committed`. Rejects only if `stillSubscribed` does.
  *
  * `stillSubscribed` is awaited inside the lock so that no other tab's cleanup
  * decision can fall between the check and the owner being recorded. It must be
- * a local browser lookup, never a network call, and it is given
- * COMMIT_LOOKUP_MS: a lookup that never settles must not keep the lock from
- * every other tab. Past that the commit rejects, like a failed lookup.
+ * a local browser lookup, never a network call, and it is given LOOKUP_MS.
+ * Past that the commit rejects, like a failed lookup.
+ *
+ * The record carries the stamp of `session`, the session the enable began in,
+ * not of whatever session is current at the write. If a session end lands
+ * during the writes, the record is plainly that ended session's to every tab,
+ * even if this one dies before it can undo it.
  *
  * A session that ended leaves the cleanup flag set, whatever its own cleanup
  * did: that cleanup may have run before this enable's subscription existed.
@@ -389,77 +554,76 @@ export type PushEnableOutcome =
 export function commitPushEnable(
   userId: string,
   session: string,
+  endpoint: string,
   stillSubscribed: () => Promise<boolean>
 ): Promise<PushEnableOutcome> {
   return withPushLock(async () => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const overdue = new Promise<never>((_, reject) => {
-      timer = setTimeout(
-        () => reject(new Error('Push subscription lookup timed out')),
-        COMMIT_LOOKUP_MS
-      );
-    });
-    let subscribed: boolean;
-    try {
-      subscribed = await Promise.race([stillSubscribed(), overdue]);
-    } finally {
-      clearTimeout(timer);
-    }
-    if (!subscribed) return 'gone';
+    if (!(await withinLookupTime(stillSubscribed()))) return 'gone';
     if (getPushSessionMark() !== session) {
       markPushCleanupPending();
       return 'session-ended';
     }
-    if (!setPushOwner(userId)) {
+    const stamp = stampOfMark(session);
+    if (!writePushOwner(userId, endpoint, stamp)) {
       // Unowned, so a pending cleanup stays owed. (A reused subscription this
       // user already owned is still theirs.)
-      if (getPushOwner() !== userId) return 'unowned';
+      if (!ownsPushSubscription(userId, endpoint)) return 'unowned';
     }
     clearPushCleanupPending();
     // A session end does not wait for the lock: if one landed during the
-    // writes above, the owner and the flag are its to decide. Undo both.
+    // writes above, the owner and the flag are its to decide. Undo both. The
+    // lock is still held, so the record is the one written here, unless that
+    // session end already cleared it.
     if (getPushSessionMark() !== session) {
       markPushCleanupPending();
-      clearPushOwner();
+      const owner = getPushOwnerRecord();
+      const written = owner?.user === userId && (owner.stamp === null || owner.stamp <= stamp);
+      if (written) clearPushOwner();
       return 'session-ended';
     }
     return 'committed';
   });
 }
 
+type Verdict =
+  /** Unsubscribe it. */
+  | 'drop'
+  /** Leave it, and whatever cleanup was pending is done: its owner is recorded. */
+  | 'settled'
+  /** Leave it, and leave the pending cleanup flag as it is. */
+  | 'hold';
+
 /**
- * The browser half of a logout's push teardown: unsubscribe `subscription`
- * unless the endpoint is claimed (see `isPushEndpointClaimed`). It is a local
- * operation on an endpoint the outgoing account registered, so it needs no
- * credentials and runs whoever is signed in by now.
+ * The one place a browser subscription is removed. As one critical section
+ * under the push lock: look up the browser's current subscription, read the
+ * owner record, let `judge` decide, and start the unsubscribe. There is no
+ * await between the record being read and `unsubscribe()` being called, with
+ * or without the Web Locks API, and the subscription judged is the one the
+ * browser holds at that moment, never one looked up before a wait.
  *
- * The decision is one critical section under the push lock: read the claim,
- * then either start the unsubscribe or settle the flag, so the claim it reads
- * is never half of another tab's commit. The unsubscribe is started inside the
- * lock and awaited outside it. Known gap: until it resolves, another tab can
- * still look up the dying subscription; only this tab's enable() waits for it.
+ * The unsubscribe is started inside the lock and awaited outside it. Known
+ * gap: until it resolves, another tab can still look up the dying
+ * subscription; only this tab's enable() waits for it.
  *
- * The pending cleanup flag is cleared once the job is settled for good: the
- * subscription was removed, or a successor owns it (owner marker recorded). An
- * enable() in flight only postpones the removal. It is not ownership yet, so
- * the flag stays: if that enable fails, the next page load still finishes the
- * cleanup; if it succeeds, it clears the flag itself. A rejected unsubscribe
- * also leaves the flag for the next page load, and rethrows.
+ * The pending cleanup flag is cleared once nothing is left to remove: there is
+ * no subscription, it was removed, or the verdict was `settled`. Never when a
+ * session ended since the section began: that logout's cleanup is still owed.
+ * Rejects when the lookup or the unsubscribe does; the flag then stays.
  */
-export async function dropPushSubscriptionUnlessClaimed(
-  subscription: Pick<PushSubscription, 'unsubscribe'>
+async function settleSubscription(
+  judge: (current: PushSubscription, owner: PushOwnerRecord | null) => Verdict
 ): Promise<void> {
+  if (!isPushSupported()) return;
   let mark = '';
   // Wrapped in an object: a promise returned as-is would keep the lock held.
-  const decision = await withPushLock(() => {
+  const decision = await withPushLock(async () => {
     mark = getPushSessionMark();
-    if (isPushEndpointClaimed()) {
-      // Held back by an enable in flight only: decided once it settles.
-      if (getPushOwner() !== null) settleCleanupSince(mark);
-      return null;
-    }
-    // No await between the check and the unsubscribe call.
-    const dropping = subscription.unsubscribe();
+    const current = await withinLookupTime(lookUpSubscription());
+    // No await from here to the unsubscribe call.
+    const verdict = current ? judge(current, getPushOwnerRecord()) : 'settled';
+    if (verdict === 'settled') settleCleanupSince(mark);
+    if (!current || verdict !== 'drop') return null;
+    const dropping = current.unsubscribe();
     guardDrop = dropping; // enable() waits for this before reusing a subscription
     return { dropping };
   });
@@ -473,36 +637,68 @@ export async function dropPushSubscriptionUnlessClaimed(
 }
 
 /**
- * Undo a subscription whose enable() did not go through, unless `userId` is
- * recorded as its owner: then it is a subscription they already had, or one
- * another tab of theirs committed meanwhile. Decided under the push lock, so
- * that commit is seen whole. Never throws.
+ * The browser half of a session end: remove the subscription the ended
+ * session left, unless a later session owns it by now. Local, so it needs no
+ * credentials and runs whoever is signed in.
+ *
+ * `holdForEnable` (explicit logout): an enable in flight in any tab postpones
+ * the removal. It is not ownership yet, so the flag stays: if that enable
+ * fails, it or the next page load finishes the cleanup; if it succeeds, it
+ * clears the flag itself. Without it (the credentials were cleared under a
+ * running page), an enable in flight is taken to be the ended session's, and
+ * the page may unload before it can fail and clean up. Known gap: if it is a
+ * successor's instead, that enable fails at its commit and has to be retried.
  */
-export async function rollBackPushSubscription(
-  subscription: Pick<PushSubscription, 'unsubscribe'>,
-  userId: string
+export function dropEndedPushSubscription(
+  ended: EndedPushSession,
+  holdForEnable: boolean
 ): Promise<void> {
-  try {
-    const decision = await withPushLock(() =>
-      getPushOwner() === userId ? null : { dropping: subscription.unsubscribe() }
-    );
-    await decision?.dropping;
-  } catch {
-    // best effort
-  }
+  return settleSubscription((current, owner) => {
+    // A successor's record, still valid (no later session end voided it), of this subscription.
+    const adopted = owner !== null && !isOfEndedSession(owner, ended) && isCurrent(owner);
+    if (adopted && names(owner, current.endpoint)) return 'settled';
+    return holdForEnable && isAnyPushEnableInProgress() ? 'hold' : 'drop';
+  });
 }
 
-/** Look up this browser's subscription and settle the cleanup owed for it. */
-async function settlePushSubscription(): Promise<void> {
-  if (!isPushSupported()) return;
-  const mark = getPushSessionMark();
-  const registration = await navigator.serviceWorker.getRegistration(SERVICE_WORKER_URL);
-  const subscription = await registration?.pushManager.getSubscription();
-  if (!subscription) {
-    await settlePushCleanup(mark);
-    return;
+/**
+ * Undo a subscription whose enable() did not go through. `start` is what that
+ * enable began under, `created` whether it made the subscription or found it.
+ * Never throws.
+ *
+ * Removed unless the browser's current subscription is no longer that one, or
+ * the owner record names it and is either
+ *  - one committed while this enable ran (not the record it began under):
+ *    somebody's commit of this very subscription, another tab of this user or
+ *    another account that took the browser over. A failed enable is not its
+ *    owner, whoever that is; or
+ *  - `userId`'s from before: a subscription they already had. A record that
+ *    names no endpoint (an older build's) cannot be told from a stale one, so
+ *    it only keeps a subscription this enable found, not one it created.
+ * A record for another endpoint, or from before the last session end, is
+ * stale and protects nothing.
+ *
+ * If the removal cannot be decided or fails, the cleanup is recorded as owed,
+ * so enable() and the next page load retry it.
+ */
+export async function rollBackPushSubscription(
+  subscription: Pick<PushSubscription, 'endpoint'>,
+  userId: string,
+  start: PushEnableStart,
+  created: boolean
+): Promise<void> {
+  try {
+    await settleSubscription((current, owner) => {
+      if (current.endpoint !== subscription.endpoint) return 'hold';
+      if (owner && isCurrent(owner) && names(owner, current.endpoint)) {
+        if (readRawOwner() !== start.owner) return 'hold';
+        if (owner.user === userId && (owner.endpoint !== null || !created)) return 'hold';
+      }
+      return 'drop';
+    });
+  } catch {
+    markPushCleanupPending();
   }
-  await dropPushSubscriptionUnlessClaimed(subscription);
 }
 
 /**
@@ -510,14 +706,57 @@ async function settlePushSubscription(): Promise<void> {
  * on every page load, signed in or not, so it also covers pages without the
  * dashboard's ownership guard (the onboarding picker, the auth pages). Never
  * throws.
+ *
+ * A subscription whose owner is recorded was adopted: it stays, and the job is
+ * settled. A record from before the last session end is not an adoption: it
+ * was written across that session end by a tab that could not undo it, and it
+ * goes with the subscription. An enable in flight in any tab only postpones
+ * the removal.
  */
 export async function finishPendingPushCleanup(): Promise<void> {
   try {
     if (!isPushCleanupPending()) return;
-    await settlePushSubscription();
+    await settleSubscription((current, owner) => {
+      if (owner && !isCurrent(owner)) clearPushOwner();
+      else if (owner && names(owner, current.endpoint)) return 'settled';
+      return isAnyPushEnableInProgress() ? 'hold' : 'drop';
+    });
   } catch {
     // best effort: the flag stays, and the next page load tries again
   }
+}
+
+/**
+ * The ownership guard's step: remove a subscription that is not `userId`'s
+ * (the previous user closed the tab without logging out), and the record of
+ * whoever it was. Kept when `userId` owns it or is enabling push in any tab.
+ * Nothing is touched once a session has ended since this call began: this
+ * tab's user is then the one who left, and the browser is that session end's
+ * and its successor's to sort out.
+ */
+export function dropForeignPushSubscription(userId: string): Promise<void> {
+  const stamp = getPushSessionStamp();
+  return settleSubscription((current, owner) => {
+    if (getPushSessionStamp() !== stamp) return 'hold';
+    if (isPushEnableInProgress(userId)) return 'hold';
+    if (ownsPushSubscription(userId, current.endpoint)) return 'hold';
+    // Another user's record, or this user's of a subscription that is gone.
+    if (owner) clearPushOwner();
+    return 'drop';
+  });
+}
+
+/**
+ * The browser half of the user turning push off: remove the subscription and
+ * `userId`'s record of it, unless another user owns it by now.
+ */
+export function releasePushSubscription(userId: string): Promise<void> {
+  return settleSubscription((current, owner) => {
+    const theirs = owner !== null && owner.user !== userId && isCurrent(owner);
+    if (theirs && names(owner, current.endpoint)) return 'hold';
+    if (owner?.user === userId) clearPushOwner();
+    return 'drop';
+  });
 }
 
 /**
@@ -527,32 +766,17 @@ export async function finishPendingPushCleanup(): Promise<void> {
  * Drops this browser's subscription without any network or auth: once the
  * browser unsubscribes, the push service answers 410 and the backend deletes
  * the row on its next send, so this works even after the session expired and
- * an authenticated DELETE would 401. Unlike the pending cleanup it does not
- * hold back for an enable in flight: that enable belongs to the session that
- * just ended, and the page may unload before it can fail and clean up.
+ * an authenticated DELETE would 401.
  *
  * The pending cleanup flag stays until the subscription is gone, so a rejected
  * unsubscribe is retried on the next page load.
  */
 export function endPushSession(): void {
-  recordPushSessionEnd();
+  const ended = recordPushSessionEnd();
   void (async () => {
     try {
-      await confirmPushSessionEnd();
-      if (!isPushSupported()) return;
-      const mark = getPushSessionMark();
-      const registration = await navigator.serviceWorker.getRegistration(SERVICE_WORKER_URL);
-      const subscription = await registration?.pushManager.getSubscription();
-      if (subscription) {
-        const dropping = subscription.unsubscribe();
-        guardDrop = dropping; // enable() waits for this before reusing a subscription
-        try {
-          await dropping;
-        } finally {
-          if (guardDrop === dropping) guardDrop = null;
-        }
-      }
-      await settlePushCleanup(mark);
+      await confirmPushSessionEnd(ended);
+      await dropEndedPushSubscription(ended, false);
     } catch {
       // best effort: the flag stays, and the next page load tries again
     }

@@ -352,7 +352,7 @@ describe('usePushNotifications', () => {
     const { result } = renderHook(() => usePushNotifications(), { wrapper });
     await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
     svc.subscribe.mockImplementation(async () => {
-      pushManager.getSubscription.mockRejectedValue(new Error('lookup failed'));
+      pushManager.getSubscription.mockRejectedValueOnce(new Error('lookup failed'));
     });
     await act(async () => {
       await result.current.enable();
@@ -432,7 +432,7 @@ describe('usePushNotifications', () => {
     // This tab made the subscription; another tab reused it, registered it
     // and recorded the owner while this tab's request was failing.
     svc.subscribe.mockImplementation(async () => {
-      setPushOwner('u1');
+      setPushOwner('u1', created.endpoint);
       throw new Error('nope');
     });
     await act(async () => {
@@ -575,6 +575,23 @@ describe('usePushNotifications', () => {
     });
     expect(getPushOwner()).toBeNull();
     expect(result.current.status).toBe('unsubscribed');
+  });
+
+  it('disable() in a stale tab leaves the subscription and the record of the account that took over', async () => {
+    setPushOwner('u1');
+    const existing = makeSub();
+    setupBrowser({ existing });
+    const { result } = renderHook(() => usePushNotifications(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('subscribed'));
+    // Another tab: the session ended, and user-b signed in and adopted the subscription.
+    notePushSessionEnd();
+    setPushOwner('user-b', existing.endpoint);
+    await act(async () => {
+      await result.current.disable();
+    });
+    expect(svc.unsubscribe).not.toHaveBeenCalled();
+    expect(existing.unsubscribe).not.toHaveBeenCalled();
+    expect(getPushOwner()).toBe('user-b');
   });
 
   it('hydrates without a mismatch: server renders unsupported, then updates after mount', async () => {

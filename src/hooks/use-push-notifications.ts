@@ -7,14 +7,13 @@ import { getApiErrorMessage, type ApiError } from '@/lib/api-client';
 import { useCurrentUser } from '@/hooks/use-user';
 import {
   beginPushEnable,
-  clearPushOwner,
   commitPushEnable,
   endPushEnable,
   finishPendingPushCleanup,
-  getPushOwner,
-  getPushSessionMark,
   isPushCleanupPending,
+  ownsPushSubscription,
   type PushEnableOutcome,
+  releasePushSubscription,
   rollBackPushSubscription,
   waitForPushGuardDrop,
 } from '@/lib/push-session';
@@ -71,7 +70,8 @@ export function usePushNotifications() {
         const existing = await registration?.pushManager.getSubscription();
         if (cancelled) return;
         // A subscription made by someone else is not this user's.
-        if (existing && userId && getPushOwner() === userId) setBrowserState('subscribed');
+        if (existing && userId && ownsPushSubscription(userId, existing.endpoint))
+          setBrowserState('subscribed');
         else if (Notification.permission === 'denied') setBrowserState('denied');
         else setBrowserState('unsubscribed');
       } catch {
@@ -95,14 +95,15 @@ export function usePushNotifications() {
   useEffect(() => {
     if (!canRebind || rebound.current) return;
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-    // Never adopt a subscription someone else made.
-    if (!userId || getPushOwner() !== userId) return;
+    if (!userId) return;
     rebound.current = true;
     (async () => {
       try {
         const registration = await navigator.serviceWorker.getRegistration(SERVICE_WORKER_URL);
         const existing = await registration?.pushManager.getSubscription();
-        if (!existing) return;
+        // Never adopt a subscription someone else made. Checked against the
+        // subscription found now, with no await before the request is built.
+        if (!existing || !ownsPushSubscription(userId, existing.endpoint)) return;
         await pushService.subscribe(subscriptionToBody(existing, navigator.userAgent));
       } catch {
         // best effort
@@ -132,8 +133,8 @@ export function usePushNotifications() {
       return;
     }
     // Before the first await, so the ownership guard leaves the subscription alone.
-    beginPushEnable(userId);
-    const session = getPushSessionMark();
+    const start = beginPushEnable(userId);
+    const session = start.session;
     let succeeded = false;
     setBusy(true);
     try {
@@ -168,6 +169,7 @@ export function usePushNotifications() {
         outcome = await commitPushEnable(
           userId,
           session,
+          subscription.endpoint,
           async () =>
             (await registration.pushManager.getSubscription())?.endpoint === subscription.endpoint
         );
@@ -177,8 +179,9 @@ export function usePushNotifications() {
         // be stored. Don't leave a browser subscription the server doesn't know
         // about or that nobody owns. A reused one may already be registered, so
         // keep it only if this user owns it; a leftover from someone else must
-        // not stay bound to them.
-        await rollBackPushSubscription(subscription, userId);
+        // not stay bound to them. One a later session adopted is not this
+        // enable's to remove at all.
+        await rollBackPushSubscription(subscription, userId, start, !reused);
         throw error;
       }
       // 'gone': only report success for a subscription that is still there.
@@ -206,17 +209,19 @@ export function usePushNotifications() {
   }, [config.data, userId]);
 
   const disable = useCallback(async () => {
-    if (!isPushSupported()) return;
+    if (!isPushSupported() || !userId) return;
     setBusy(true);
     try {
       const registration = await navigator.serviceWorker.getRegistration(SERVICE_WORKER_URL);
       const subscription = await registration?.pushManager.getSubscription();
-      if (subscription) {
-        const endpoint = subscription.endpoint;
-        await pushService.unsubscribe(endpoint);
-        await subscription.unsubscribe();
+      // Only this user's subscription is theirs to turn off: another account
+      // may have taken over this browser in another tab. No await between the
+      // check and the request reading its token.
+      if (subscription && ownsPushSubscription(userId, subscription.endpoint)) {
+        await pushService.unsubscribe(subscription.endpoint);
       }
-      clearPushOwner();
+      // Decided again under the push lock, on the subscription found then.
+      await releasePushSubscription(userId);
       setBrowserState('unsubscribed');
       toast.success('Browser notifications turned off');
     } catch (error) {
@@ -224,7 +229,7 @@ export function usePushNotifications() {
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [userId]);
 
   return { status, busy, enable, disable };
 }

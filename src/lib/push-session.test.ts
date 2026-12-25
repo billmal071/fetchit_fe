@@ -8,12 +8,16 @@ import {
   commitPushEnable,
   endPushSession,
   finishPendingPushCleanup,
-  isPushEndpointClaimed,
+  isAnyPushEnableInProgress,
   markPushCleanupPending,
   PUSH_CLEANUP_KEY,
   PUSH_LOCK_NAME,
   getPushOwner,
+  getPushOwnerRecord,
   getPushSessionMark,
+  getPushSessionStamp,
+  ownsPushSubscription,
+  rollBackPushSubscription,
   notePushSessionEnd,
   PUSH_SESSION_END_KEY,
   setPushOwner,
@@ -85,8 +89,8 @@ afterEach(() => {
 describe('push owner helpers', () => {
   it('round-trips the owner', () => {
     expect(getPushOwner()).toBeNull();
-    setPushOwner('u1');
-    expect(localStorage.getItem(PUSH_OWNER_KEY)).toBe('u1');
+    setPushOwner('u1', 'https://push/e1');
+    expect(getPushOwnerRecord()).toEqual({ user: 'u1', endpoint: 'https://push/e1', stamp: 0 });
     expect(getPushOwner()).toBe('u1');
     clearPushOwner();
     expect(getPushOwner()).toBeNull();
@@ -187,9 +191,9 @@ describe('push enable lease renewal', () => {
     tabB.beginPushEnable('u1');
     tabB.endPushEnable(); // it failed before tab A's next renewal
     expect(observer.isPushEnableInProgress('u1')).toBe(true);
-    expect(observer.isPushEndpointClaimed()).toBe(true);
+    expect(observer.isAnyPushEnableInProgress()).toBe(true);
     tabA.endPushEnable();
-    expect(observer.isPushEndpointClaimed()).toBe(false);
+    expect(observer.isAnyPushEnableInProgress()).toBe(false);
   });
 
   it('renewing never replaces the lease of a tab that started enabling during the renewal', async () => {
@@ -215,9 +219,9 @@ describe('push enable lease renewal', () => {
 
     tabA.endPushEnable();
     expect(observer.isPushEnableInProgress('u1')).toBe(true);
-    expect(observer.isPushEndpointClaimed()).toBe(true);
+    expect(observer.isAnyPushEnableInProgress()).toBe(true);
     tabB.endPushEnable();
-    expect(observer.isPushEndpointClaimed()).toBe(false);
+    expect(observer.isAnyPushEnableInProgress()).toBe(false);
   });
 
   it('leaves no lease behind when the enable ends after a renewal write failed', () => {
@@ -229,7 +233,7 @@ describe('push enable lease renewal', () => {
     setItem.mockRestore();
     endPushEnable();
     expect(tabLeaseKeys()).toHaveLength(0);
-    expect(isPushEndpointClaimed()).toBe(false);
+    expect(isAnyPushEnableInProgress()).toBe(false);
   });
 
   it('removes leases of tabs that died long ago, and keeps any that could still be renewed', () => {
@@ -278,25 +282,25 @@ describe('push session mark', () => {
   });
 });
 
-describe('isPushEndpointClaimed', () => {
+describe('isAnyPushEnableInProgress', () => {
   afterEach(() => endPushEnable());
 
-  it('is true for a recorded owner or an enable in flight in any tab, and false otherwise', () => {
-    expect(isPushEndpointClaimed()).toBe(false);
+  it('is true for an enable in flight in any tab, and false otherwise', () => {
+    expect(isAnyPushEnableInProgress()).toBe(false);
+    // A recorded owner is not an enable in flight.
     setPushOwner('user-b');
-    expect(isPushEndpointClaimed()).toBe(true);
-    clearPushOwner();
+    expect(isAnyPushEnableInProgress()).toBe(false);
 
     beginPushEnable('user-b');
-    expect(isPushEndpointClaimed()).toBe(true);
+    expect(isAnyPushEnableInProgress()).toBe(true);
     endPushEnable();
-    expect(isPushEndpointClaimed()).toBe(false);
+    expect(isAnyPushEnableInProgress()).toBe(false);
 
     // Another tab's lease, then one from a tab that died mid-enable.
     localStorage.setItem(PUSH_ENABLING_KEY, `user-b:${Date.now()}:tother1`);
-    expect(isPushEndpointClaimed()).toBe(true);
+    expect(isAnyPushEnableInProgress()).toBe(true);
     localStorage.setItem(PUSH_ENABLING_KEY, `user-b:${Date.now() - 10 * 60 * 1000}:tother1`);
-    expect(isPushEndpointClaimed()).toBe(false);
+    expect(isAnyPushEnableInProgress()).toBe(false);
   });
 });
 
@@ -420,9 +424,9 @@ describe('with the Web Locks API', () => {
 
     it('records the owner and settles a pending cleanup', async () => {
       markPushCleanupPending();
-      await expect(commitPushEnable('u1', getPushSessionMark(), subscribed)).resolves.toBe(
-        'committed'
-      );
+      await expect(
+        commitPushEnable('u1', getPushSessionMark(), 'https://push/e1', subscribed)
+      ).resolves.toBe('committed');
       expect(getPushOwner()).toBe('u1');
       expect(localStorage.getItem(PUSH_CLEANUP_KEY)).toBeNull();
       expect(locks.requested).toEqual([PUSH_LOCK_NAME]);
@@ -432,7 +436,7 @@ describe('with the Web Locks API', () => {
       const session = getPushSessionMark();
       const release = await locks.hold(PUSH_LOCK_NAME);
       const lookup = jest.fn(subscribed);
-      const committing = commitPushEnable('u1', session, lookup);
+      const committing = commitPushEnable('u1', session, 'https://push/e1', lookup);
       await settle();
       expect(lookup).not.toHaveBeenCalled();
       expect(getPushOwner()).toBeNull();
@@ -464,7 +468,9 @@ describe('with the Web Locks API', () => {
         }
         realSetItem.call(this, key, value);
       });
-      await expect(commitPushEnable('u1', session, subscribed)).resolves.toBe('session-ended');
+      await expect(commitPushEnable('u1', session, 'https://push/e1', subscribed)).resolves.toBe(
+        'session-ended'
+      );
       expect(landed).toBe(true);
       expect(getPushOwner()).toBeNull();
       expect(localStorage.getItem(PUSH_CLEANUP_KEY)).toBe('1');
@@ -481,9 +487,9 @@ describe('with the Web Locks API', () => {
         if (key === PUSH_OWNER_KEY) throw new Error('QuotaExceededError');
         realSetItem.call(this, key, value);
       });
-      await expect(commitPushEnable('u1', getPushSessionMark(), subscribed)).resolves.toBe(
-        'unowned'
-      );
+      await expect(
+        commitPushEnable('u1', getPushSessionMark(), 'https://push/e1', subscribed)
+      ).resolves.toBe('unowned');
       expect(getPushOwner()).toBeNull();
       expect(localStorage.getItem(PUSH_CLEANUP_KEY)).toBe('1');
     });
@@ -492,7 +498,9 @@ describe('with the Web Locks API', () => {
       const session = getPushSessionMark();
       // The logout ran before this enable's subscription existed and settled its flag.
       localStorage.setItem(PUSH_SESSION_END_KEY, 'other-tab-logout');
-      await expect(commitPushEnable('u1', session, subscribed)).resolves.toBe('session-ended');
+      await expect(commitPushEnable('u1', session, 'https://push/e1', subscribed)).resolves.toBe(
+        'session-ended'
+      );
       expect(getPushOwner()).toBeNull();
       expect(localStorage.getItem(PUSH_CLEANUP_KEY)).toBe('1');
     });
@@ -500,7 +508,12 @@ describe('with the Web Locks API', () => {
     it('gives up a lookup that never settles, and frees the lock', async () => {
       jest.useFakeTimers();
       try {
-        const committing = commitPushEnable('u1', getPushSessionMark(), () => new Promise(() => {}));
+        const committing = commitPushEnable(
+          'u1',
+          getPushSessionMark(),
+          'https://push/e1',
+          () => new Promise(() => {})
+        );
         const failed = expect(committing).rejects.toThrow('timed out');
         await jest.advanceTimersByTimeAsync(5000);
         await failed;
@@ -513,9 +526,9 @@ describe('with the Web Locks API', () => {
 
     it('writes nothing for a subscription that is gone', async () => {
       markPushCleanupPending();
-      await expect(commitPushEnable('u1', getPushSessionMark(), async () => false)).resolves.toBe(
-        'gone'
-      );
+      await expect(
+        commitPushEnable('u1', getPushSessionMark(), 'https://push/e1', async () => false)
+      ).resolves.toBe('gone');
       expect(getPushOwner()).toBeNull();
       expect(localStorage.getItem(PUSH_CLEANUP_KEY)).toBe('1');
     });
@@ -575,6 +588,239 @@ describe('with the Web Locks API', () => {
       await finishing;
       expect(localStorage.getItem(PUSH_CLEANUP_KEY)).toBeNull();
     });
+  });
+});
+
+describe('ownership is of one subscription, in one session', () => {
+  const E1 = 'https://push/e1';
+  const E2 = 'https://push/e2';
+  let locks: FakeWebLocks;
+  beforeEach(() => {
+    locks = installFakeWebLocks();
+  });
+  afterEach(() => locks.uninstall());
+
+  /** One browser: what every tab's lookup returns, until it is unsubscribed. */
+  function setupSubscription(endpoint: string) {
+    const browser = setupBrowser();
+    const subscription = { endpoint, unsubscribe: browser.unsubscribe };
+    const getSubscription = jest.fn().mockResolvedValue(subscription);
+    Object.defineProperty(navigator, 'serviceWorker', {
+      value: { getRegistration: jest.fn().mockResolvedValue({ pushManager: { getSubscription } }) },
+      configurable: true,
+    });
+    return { unsubscribe: browser.unsubscribe, subscription, getSubscription };
+  }
+
+  /** What an enable() beginning now would capture. */
+  const startOfEnable = () => ({
+    session: getPushSessionMark(),
+    owner: localStorage.getItem(PUSH_OWNER_KEY),
+  });
+
+  /** Another tab signs in as `userId` and enables push on the browser's subscription. */
+  async function successorEnables(tab: typeof import('./push-session'), userId: string, at = E1) {
+    return tab.commitPushEnable(userId, tab.getPushSessionMark(), at, async () => true);
+  }
+
+  it('a logout that reaches the lock late leaves the owner the next account committed, and its subscription', async () => {
+    const { unsubscribe } = setupSubscription(E1);
+    const [ending, successor] = [await openTab(), await openTab()];
+    ending.setPushOwner('user-a', E1);
+    // The ending tab records the session end and is paused before it asks for the lock.
+    const ended = ending.recordPushSessionEnd();
+    await expect(successorEnables(successor, 'user-b')).resolves.toBe('committed');
+
+    await ending.confirmPushSessionEnd(ended);
+    expect(getPushOwnerRecord()).toMatchObject({ user: 'user-b', endpoint: E1 });
+    // The explicit teardown's browser half, and the clearTokens one.
+    await ending.dropEndedPushSubscription(ended, true);
+    await ending.dropEndedPushSubscription(ended, false);
+    expect(unsubscribe).not.toHaveBeenCalled();
+    expect(getPushOwner()).toBe('user-b');
+    expect(localStorage.getItem(PUSH_CLEANUP_KEY)).toBeNull();
+  });
+
+  it('a session end that waited for the lock does not remove the subscription a later session adopted meanwhile', async () => {
+    const { unsubscribe } = setupSubscription(E1);
+    const [ending, successor] = [await openTab(), await openTab()];
+    ending.setPushOwner('user-a', E1);
+    const release = await locks.hold(PUSH_LOCK_NAME);
+    ending.endPushSession(); // clearTokens: its confirmation queues behind the held lock
+    const adopting = successorEnables(successor, 'user-b'); // queued behind the confirmation
+    release();
+    await expect(adopting).resolves.toBe('committed');
+    await settle();
+    await settle();
+    expect(locks.isHeld(PUSH_LOCK_NAME)).toBe(false);
+    expect(unsubscribe).not.toHaveBeenCalled();
+    expect(getPushOwnerRecord()).toMatchObject({ user: 'user-b', endpoint: E1 });
+    expect(localStorage.getItem(PUSH_CLEANUP_KEY)).toBeNull();
+  });
+
+  it('a session end still removes a subscription whose only record is a stale one for another endpoint', async () => {
+    const { unsubscribe } = setupSubscription(E2);
+    const [ending, successor] = [await openTab(), await openTab()];
+    const ended = ending.recordPushSessionEnd();
+    await expect(successorEnables(successor, 'user-b', E1)).resolves.toBe('committed');
+    await ending.dropEndedPushSubscription(ended, false);
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed enable does not roll back a subscription another account adopted after its session ended', async () => {
+    const { unsubscribe, subscription } = setupSubscription(E1);
+    const [failing, ending, successor] = [await openTab(), await openTab(), await openTab()];
+    // user-a's enable: the POST succeeded, the lookup in its commit timed out.
+    const start = failing.beginPushEnable('user-a');
+    failing.endPushEnable();
+    // Meanwhile the session ended in another tab and user-b adopted the endpoint.
+    ending.recordPushSessionEnd();
+    await expect(successorEnables(successor, 'user-b')).resolves.toBe('committed');
+
+    await failing.rollBackPushSubscription(subscription, 'user-a', start, false);
+    expect(unsubscribe).not.toHaveBeenCalled();
+    expect(getPushOwner()).toBe('user-b');
+  });
+
+  it('a failed enable still rolls back a reused subscription left by another user of an earlier session', async () => {
+    const { unsubscribe, subscription } = setupSubscription(E1);
+    setPushOwner('user-a', E1);
+    await rollBackPushSubscription(subscription, 'user-b', startOfEnable(), false);
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('a rollback whose unsubscribe rejects leaves the cleanup pending, and the retry removes the subscription', async () => {
+    const { unsubscribe, subscription } = setupSubscription(E1);
+    unsubscribe.mockRejectedValueOnce(new Error('InvalidStateError'));
+    await expect(
+      rollBackPushSubscription(subscription, 'u1', startOfEnable(), true)
+    ).resolves.toBeUndefined();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(PUSH_CLEANUP_KEY)).toBe('1');
+
+    await finishPendingPushCleanup(); // enable()'s `finally`, or the next page load
+    expect(unsubscribe).toHaveBeenCalledTimes(2);
+    expect(localStorage.getItem(PUSH_CLEANUP_KEY)).toBeNull();
+  });
+
+  it('a rollback that cannot look the subscription up leaves the cleanup pending', async () => {
+    const { unsubscribe, subscription, getSubscription } = setupSubscription(E1);
+    getSubscription.mockRejectedValueOnce(new Error('lookup failed'));
+    await rollBackPushSubscription(subscription, 'u1', startOfEnable(), true);
+    expect(unsubscribe).not.toHaveBeenCalled();
+    expect(localStorage.getItem(PUSH_CLEANUP_KEY)).toBe('1');
+  });
+
+  it.each([
+    ['a record of an endpoint that is gone', JSON.stringify({ u: 'u1', e: E1, s: 0 })],
+    ['a record from an older build, which names no endpoint', 'u1'],
+  ])(
+    'a stale owner record for this user (%s) does not keep a subscription this enable created',
+    async (_case, stale) => {
+      localStorage.setItem(PUSH_OWNER_KEY, stale);
+      const { unsubscribe, subscription } = setupSubscription(E2);
+      await rollBackPushSubscription(subscription, 'u1', startOfEnable(), true);
+      expect(unsubscribe).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('a rollback keeps a subscription this enable created once another tab of this user committed it', async () => {
+    const { unsubscribe, subscription } = setupSubscription(E2);
+    const other = await openTab();
+    const start = startOfEnable();
+    await expect(successorEnables(other, 'u1', E2)).resolves.toBe('committed');
+    await rollBackPushSubscription(subscription, 'u1', start, true);
+    expect(unsubscribe).not.toHaveBeenCalled();
+  });
+
+  it('a failed enable does not roll back a subscription an account that signed in over the session committed meanwhile', async () => {
+    // No session end in between: the other account signed in over this one.
+    const { unsubscribe, subscription } = setupSubscription(E1);
+    setPushOwner('user-a', E1);
+    const start = startOfEnable();
+    await expect(successorEnables(await openTab(), 'user-b')).resolves.toBe('committed');
+    await rollBackPushSubscription(subscription, 'user-a', start, false);
+    expect(unsubscribe).not.toHaveBeenCalled();
+    expect(getPushOwner()).toBe('user-b');
+  });
+
+  it('the pending cleanup does not take a record written across the session end for an adoption', async () => {
+    const { unsubscribe } = setupSubscription(E1);
+    const [committing, ending] = [await openTab(), await openTab()];
+    // The outgoing account's commit wrote its record as the session ended,
+    // and both tabs were gone before either could take it back.
+    committing.setPushOwner('user-a', E1);
+    const record = localStorage.getItem(PUSH_OWNER_KEY)!;
+    ending.recordPushSessionEnd();
+    localStorage.setItem(PUSH_OWNER_KEY, record);
+    expect(ownsPushSubscription('user-a', E1)).toBe(false);
+
+    await finishPendingPushCleanup(); // the next page load
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(getPushOwner()).toBeNull();
+    expect(localStorage.getItem(PUSH_CLEANUP_KEY)).toBeNull();
+  });
+
+  it('a rollback leaves the browser alone when its subscription is no longer the current one', async () => {
+    const { unsubscribe } = setupSubscription(E2);
+    await rollBackPushSubscription({ endpoint: E1 }, 'u1', startOfEnable(), true);
+    expect(unsubscribe).not.toHaveBeenCalled();
+  });
+
+  it("reads an older build's bare user id as an owner of unknown endpoint, and never writes one", () => {
+    localStorage.setItem(PUSH_OWNER_KEY, 'u1');
+    expect(getPushOwnerRecord()).toEqual({ user: 'u1', endpoint: null, stamp: null });
+    expect(ownsPushSubscription('u1', E1)).toBe(true);
+    expect(ownsPushSubscription('u2', E1)).toBe(false);
+    setPushOwner('u1', E1);
+    expect(localStorage.getItem(PUSH_OWNER_KEY)).toMatch(/^\{/);
+    expect(ownsPushSubscription('u1', E1)).toBe(true);
+    expect(ownsPushSubscription('u1', E2)).toBe(false);
+  });
+
+  it('a commit stamps its record with the session it began in, so a session end that lands during the write still owns it', async () => {
+    const [committing, ending] = [await openTab(), await openTab()];
+    const session = committing.getPushSessionMark();
+    const realSetItem = Storage.prototype.setItem;
+    let ended: ReturnType<typeof ending.recordPushSessionEnd> | undefined;
+    let record: string | null = null;
+    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string
+    ) {
+      // The session ends between the commit's session check and its write.
+      if (key === PUSH_OWNER_KEY && !ended) ended = ending.recordPushSessionEnd();
+      realSetItem.call(this, key, value);
+      if (key === PUSH_OWNER_KEY) record = value;
+    });
+    await expect(
+      committing.commitPushEnable('user-a', session, E1, async () => true)
+    ).resolves.toBe('session-ended');
+    expect(getPushOwner()).toBeNull();
+    // Had the committing tab died before undoing its write, the ended
+    // session's confirmation would still recognise the record as its own.
+    localStorage.setItem(PUSH_OWNER_KEY, record!);
+    await ending.confirmPushSessionEnd(ended!);
+    expect(getPushOwner()).toBeNull();
+  });
+
+  it('session stamps only grow, even when the clock is set back', () => {
+    localStorage.setItem(PUSH_SESSION_END_KEY, `${Date.now() + 60_000}:ahead`);
+    const before = getPushSessionStamp();
+    expect(notePushSessionEnd()).toBe(before + 1);
+    expect(getPushSessionStamp()).toBe(before + 1);
+  });
+});
+
+describe('the shared lease slot of older builds', () => {
+  afterEach(() => endPushEnable());
+
+  it("is written with this tab's token while it enables, and removed when it ends", () => {
+    beginPushEnable('u1');
+    expect(localStorage.getItem(PUSH_ENABLING_KEY)).toMatch(/^u1:\d+:t[a-z0-9]+$/);
+    endPushEnable();
+    expect(localStorage.getItem(PUSH_ENABLING_KEY)).toBeNull();
   });
 });
 

@@ -5,6 +5,7 @@ import {
   beginPushEnable,
   endPushEnable,
   getPushOwner,
+  notePushSessionEnd,
   setPushOwner,
 } from '@/lib/push-session';
 
@@ -57,6 +58,28 @@ describe('usePushOwnershipGuard', () => {
     await waitFor(() => expect(getSubscription).toHaveBeenCalled());
     expect(unsubscribe).not.toHaveBeenCalled();
     expect(getPushOwner()).toBe('b');
+  });
+
+  it("keeps a subscription that a session later than this tab's adopted", async () => {
+    // This tab still shows user b; the session has since ended and user c
+    // signed in and enabled push in another tab.
+    const { unsubscribe, getSubscription } = setupBrowser({ subscribed: true });
+    let adopt!: () => void;
+    getSubscription.mockReturnValue(
+      new Promise((resolve) => {
+        adopt = () => {
+          notePushSessionEnd();
+          setPushOwner('c');
+          resolve({ unsubscribe });
+        };
+      })
+    );
+    renderHook(() => usePushOwnershipGuard());
+    await waitFor(() => expect(getSubscription).toHaveBeenCalled());
+    adopt();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(unsubscribe).not.toHaveBeenCalled();
+    expect(getPushOwner()).toBe('c');
   });
 
   it('does nothing without a subscription', async () => {

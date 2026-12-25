@@ -3,11 +3,9 @@ import type { ApiSuccessResponse } from '@/types/auth';
 import {
   SERVICE_WORKER_URL,
   confirmPushSessionEnd,
-  dropPushSubscriptionUnlessClaimed,
-  getPushSessionMark,
+  dropEndedPushSubscription,
   isPushSupported,
   recordPushSessionEnd,
-  settlePushCleanup,
 } from '@/lib/push-session';
 
 export { SERVICE_WORKER_URL, isPushSupported };
@@ -75,20 +73,21 @@ export function subscriptionToBody(
  *  - The DELETE is authenticated, so it is sent only while `stillOwned()` says
  *    the stored credentials are still the outgoing account's. It never goes
  *    out with a successor's token.
- *  - The browser unsubscribe is local and acts on the endpoint the outgoing
- *    account registered, so it runs whoever holds the session, unless the
- *    endpoint was adopted since: the owner marker is cleared first, so a
- *    marker seen afterwards is the successor's. An enable in flight holds it
- *    back too, whoever started it; the flag below stays until that settles.
- *    Skipping it on a credential change alone left the outgoing account's
- *    endpoint bound in this browser for the next person.
+ *  - The browser unsubscribe is local, so it runs whoever holds the session,
+ *    unless the browser's subscription was adopted since: the owner record
+ *    then carries a session stamp at or above this logout's, which makes it
+ *    the successor's (see `dropEndedPushSubscription`). An enable in flight
+ *    holds it back too, whoever started it; the flag below stays until that
+ *    settles. Skipping it on a credential change alone left the outgoing
+ *    account's endpoint bound in this browser for the next person.
  *
  * A pending-cleanup flag is set before any async step and cleared when the
  * browser half settles. If this tab is closed, navigated or fails first, the
  * next page load finishes it (`finishPendingPushCleanup`).
  *
- * The decisions on shared storage (is the endpoint claimed, is the cleanup
- * settled) are taken under the cross-tab push lock: see `withPushLock`.
+ * The decisions on shared storage (whose is the owner record, whose is the
+ * subscription, is the cleanup settled) are taken under the cross-tab push
+ * lock, against the identity of the session captured here before any await.
  */
 export async function teardownPushSubscription(
   timeoutMs = 3000,
@@ -97,22 +96,16 @@ export async function teardownPushSubscription(
   // Before any async step: the owner is cleared, the cleanup is recorded as
   // owed, and an enable() the outgoing account still has in flight cannot
   // finish as theirs.
-  recordPushSessionEnd();
+  const ended = recordPushSessionEnd();
   if (!isPushSupported()) return;
   const work = (async () => {
-    // Requested now, so it is queued ahead of any later commit, but awaited
-    // only before the browser half: the DELETE never waits for another tab.
-    const confirmed = confirmPushSessionEnd().catch(() => undefined);
-    const mark = getPushSessionMark();
+    // Requested now, awaited only before the browser half: the DELETE never
+    // waits for another tab.
+    const confirmed = confirmPushSessionEnd(ended).catch(() => undefined);
     const registration = await navigator.serviceWorker.getRegistration(SERVICE_WORKER_URL);
     const subscription = await registration?.pushManager.getSubscription();
-    if (!subscription) {
-      await confirmed;
-      await settlePushCleanup(mark);
-      return;
-    }
     // No await between the ownership check and the request reading its token.
-    if (stillOwned()) {
+    if (subscription && stillOwned()) {
       try {
         await pushService.unsubscribe(subscription.endpoint);
       } catch {
@@ -120,7 +113,9 @@ export async function teardownPushSubscription(
       }
     }
     await confirmed;
-    await dropPushSubscriptionUnlessClaimed(subscription);
+    // Looks the subscription up again, under the lock: the one found above
+    // may have been replaced or adopted while the DELETE was in flight.
+    await dropEndedPushSubscription(ended, true);
   })().catch(() => undefined);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<void>((resolve) => {
