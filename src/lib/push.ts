@@ -59,19 +59,29 @@ export function subscriptionToBody(
  * endpoint, then drop the browser subscription. Must run while the auth token
  * is still set. Never throws and gives up after `timeoutMs` so logout is never
  * blocked by it.
+ *
+ * The timeout does not cancel the work, and storage is shared with every tab,
+ * so another account can sign in (and adopt this browser's subscription) while
+ * it runs. `stillOwned` is asked before each step: once it says no, neither
+ * the DELETE (it would carry the new account's token) nor the browser
+ * unsubscribe (it would drop the subscription the new account now uses) runs.
  */
-export async function teardownPushSubscription(timeoutMs = 3000): Promise<void> {
+export async function teardownPushSubscription(
+  timeoutMs = 3000,
+  stillOwned: () => boolean = () => true
+): Promise<void> {
   clearPushOwner();
   if (!isPushSupported()) return;
   const work = (async () => {
     const registration = await navigator.serviceWorker.getRegistration(SERVICE_WORKER_URL);
     const subscription = await registration?.pushManager.getSubscription();
-    if (!subscription) return;
+    if (!subscription || !stillOwned()) return;
     try {
       await pushService.unsubscribe(subscription.endpoint);
     } catch {
       // best effort: still drop the browser subscription below
     }
+    if (!stillOwned()) return;
     await subscription.unsubscribe();
   })().catch(() => undefined);
   let timer: ReturnType<typeof setTimeout> | undefined;

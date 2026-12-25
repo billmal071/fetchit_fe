@@ -8,7 +8,9 @@ const clearOnboardingDrafts = jest.fn();
 const clearOnboardedMarker = jest.fn();
 
 jest.mock('@/lib/auth', () => ({ authService: { logout: () => logout() } }));
-jest.mock('@/lib/push', () => ({ teardownPushSubscription: () => teardownPushSubscription() }));
+jest.mock('@/lib/push', () => ({
+  teardownPushSubscription: (...args: unknown[]) => teardownPushSubscription(...args),
+}));
 jest.mock('@/lib/onboarding-draft', () => ({
   ...jest.requireActual('@/lib/onboarding-draft'),
   clearOnboardingDrafts: () => clearOnboardingDrafts(),
@@ -63,6 +65,24 @@ describe('signOutOfSession', () => {
     await signOutOfSession();
 
     expect(localStorage.getItem('refreshToken')).toBeNull();
+  });
+
+  it('lets the push teardown run only while the session is still the one being signed out', async () => {
+    let stillOwned!: () => boolean;
+    teardownPushSubscription.mockImplementationOnce(async (_timeout, owned: () => boolean) => {
+      stillOwned = owned;
+      expect(owned()).toBe(true);
+      // A rotation of the same account does not end the teardown.
+      setTokens(tokenFor('user-a', 'rotated'), 'refresh-user-a-2');
+      expect(owned()).toBe(true);
+      signInAsB();
+      expect(owned()).toBe(false);
+    });
+
+    await signOutOfSession();
+
+    expect(stillOwned()).toBe(false);
+    expectUserBSignedIn();
   });
 
   it('does not revoke or clear a session another account started before the logout was sent', async () => {

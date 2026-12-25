@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { SessionChangedError } from '@/lib/api-client';
 import AdminLayout from '../layout';
 
 const replace = jest.fn();
@@ -124,6 +125,38 @@ describe('AdminLayout guard', () => {
     rerender(ui());
     expect(screen.queryByText('content')).not.toBeInTheDocument();
     expect(removeQueries).toHaveBeenCalledWith({ queryKey: ['admin'] });
+  });
+
+  it.each([
+    ['a role check refused after another admin signed in elsewhere', admin],
+    ['a first role check refused the same way', undefined],
+  ])('treats %s as superseded, not denied', (_case, data) => {
+    if (data) {
+      query = { data, fetchStatus: 'idle', isError: false, error: null, refetch };
+    } else {
+      query = { data, fetchStatus: 'fetching', isError: false, error: null, refetch };
+    }
+    const { rerender } = render(page());
+    // ApiClient's local refusal to replay: status 401, code SESSION_CHANGED.
+    const error = new SessionChangedError('/users/me');
+    expect(error.statusCode).toBe(401);
+    query = { data, fetchStatus: 'idle', isError: true, error, refetch };
+    rerender(page());
+
+    // No purge and no trip to login; the current account is checked instead.
+    expect(removeQueries).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    // Nothing is shown on the superseded check.
+    expect(screen.queryByText('ada@example.com')).not.toBeInTheDocument();
+
+    // The re-check answers for the admin who is signed in now.
+    query = { data: { id: '2', role: 'ADMIN' }, fetchStatus: 'idle', isError: false, error: null, refetch };
+    rerender(page());
+    expect(screen.getByText('ada@example.com')).toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+    expect(removeQueries).not.toHaveBeenCalled();
   });
 
   it('does not purge admin data on a transient 503', () => {

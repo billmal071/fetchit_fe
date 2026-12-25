@@ -181,7 +181,8 @@ function ownsProfileCache(queryClient: QueryClient, owner?: string): boolean {
  * Writes a PATCH/complete response into the cached profile before the refetch
  * lands, so an editor mounted in that window shows the saved values and the
  * next save sees the confirmed status. The responses omit `user` and
- * `documents`, so merge rather than replace. The API returns `categories` only
+ * `documents`, so merge rather than replace, but only into a cached profile
+ * with the same `userId` as the saved record. The API returns `categories` only
  * when the request carried `categoryIds`. A response that carries them is
  * authoritative, an empty list included: the server says there are none. Only
  * when the response omits them are the accepted input's `categoryIds` merged
@@ -198,7 +199,10 @@ function mergeSavedProfile(
   queryClient.setQueryData<HandymanProfile>(handymanKeys.profile(), (old) => {
     // No cached profile (initial GET failed): record the saved one so the
     // confirmed status survives even if the invalidation GET also fails.
-    if (!old) return saved;
+    // Same for a cached profile that is not this record's: the key is shared
+    // by every account, so the tab can still hold the previous account's
+    // profile, and its `user` and `documents` must not be carried over.
+    if (!old || old.userId !== saved.userId) return saved;
     if (categories) {
       const ids = categoryIds ?? categories.map((category) => category.id);
       return { ...old, ...rest, categories, categoryIds: ids };

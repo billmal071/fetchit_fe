@@ -178,6 +178,42 @@ describe('teardownPushSubscription', () => {
     expect(unsubscribe).toHaveBeenCalled();
   });
 
+  it('sends no DELETE and keeps the browser subscription once another account owns the session', async () => {
+    const { unsubscribe, fetchMock } = setup(true);
+    await teardownPushSubscription(3000, () => false);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(unsubscribe).not.toHaveBeenCalled();
+  });
+
+  it('keeps the browser subscription when the session changes hands during the DELETE', async () => {
+    const { unsubscribe, fetchMock } = setup(true);
+    // Owned when the DELETE is sent, taken over before it returns.
+    const stillOwned = jest.fn(() => fetchMock.mock.calls.length === 0);
+    await teardownPushSubscription(3000, stillOwned);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(unsubscribe).not.toHaveBeenCalled();
+  });
+
+  it('keeps the browser subscription when a DELETE that outlived the timeout finishes after a handover', async () => {
+    const { unsubscribe, fetchMock } = setup(true);
+    let finishDelete!: () => void;
+    fetchMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishDelete = () =>
+            resolve({ ok: true, status: 200, text: async () => JSON.stringify({ success: true }) });
+        }) as never
+    );
+    let owned = true;
+    await teardownPushSubscription(5, () => owned);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // Logout already returned; the next account signs in and reuses the subscription.
+    owned = false;
+    finishDelete();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(unsubscribe).not.toHaveBeenCalled();
+  });
+
   it('is a no-op when push is unsupported', async () => {
     await expect(teardownPushSubscription()).resolves.toBeUndefined();
   });

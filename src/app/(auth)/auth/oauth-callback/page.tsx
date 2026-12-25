@@ -7,12 +7,14 @@ import { Loader2 } from "lucide-react"
 import {
   claimSession,
   clearTokensIfHeldBy,
+  readStoredSession,
   sessionStillHeldBy,
   setTokens,
   type SessionClaim,
 } from "@/lib/api-client"
 import { userService } from "@/lib/user"
 import { destinationAfterLogin, markPending } from "@/lib/onboarding"
+import { SESSION_ENTRY_PATH } from "@/lib/session-watch"
 import { useSessionCache } from "@/hooks/use-user"
 
 /**
@@ -54,20 +56,40 @@ export default function OAuthCallbackPage() {
       accessToken && refreshToken ? (setTokens(accessToken, refreshToken), claimSession()) : null
 
     // This attempt lost to a newer sign-in: leave its credentials alone and
-    // carry on as the account that is signed in now.
-    const followCurrentSession = () =>
-      userService
+    // carry on as the account that is signed in now. That account can be
+    // replaced (or signed out) in turn while its /users/me is in flight, so
+    // the read is owned like the first one: once the session is no longer the
+    // one it started under, its result is dropped untouched, and the entry
+    // page, which always re-reads the account, takes over.
+    const followCurrentSession = () => {
+      const followed = claimSession()
+      // Routes away and returns true when the followed session is gone.
+      const superseded = () => {
+        const signedOut = !readStoredSession().present
+        if (!signedOut && sessionStillHeldBy(followed)) return false
+        router.replace(signedOut ? "/login" : SESSION_ENTRY_PATH)
+        return true
+      }
+      return userService
         .getMe()
         .then((user) => {
+          if (superseded()) return
           session.startSession(user)
           router.replace(destinationAfterLogin(user))
         })
-        .catch(() => router.replace("/login"))
+        .catch(() => {
+          if (superseded()) return
+          router.replace("/login")
+        })
+    }
 
     const signIn = claim ? userService.getMe() : Promise.reject(new Error("missing-tokens"))
 
     signIn
       .then((user) => {
+        // Signed out (here or in another tab) while /users/me was in flight:
+        // there is no session to seed the cache or pick a dashboard for.
+        if (!readStoredSession().present) return router.replace("/login")
         if (claim && !sessionStillHeldBy(claim)) return followCurrentSession()
         session.startSession(user)
         if (isNewUser) markPending(user.id)

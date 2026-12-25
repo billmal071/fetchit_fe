@@ -11,7 +11,7 @@ import {
 import { toast } from 'sonner';
 import { adminService, adminShopperService } from '@/lib/admin';
 import { adminShoppingConfigService } from '@/lib/admin-shopping-config';
-import { SHOPPING_CONFIG_STALE_CODE, type ApiError } from '@/lib/api-client';
+import { SHOPPING_CONFIG_STALE_CODE, isSessionChangedError, type ApiError } from '@/lib/api-client';
 import type { PaginatedResponse } from '@/types/handyman';
 import type {
   AdminHandymanDocument,
@@ -39,9 +39,13 @@ export const adminKeys = {
 // Lives outside adminKeys.all so purging the admin cache does not erase it.
 const ADMIN_DENIED_KEY = ['access', 'admin-denied'] as const;
 
-/** A denial is final: do not spend retries (and keep stale data on screen) before showing it. */
+/**
+ * A denial is final: do not spend retries (and keep stale data on screen) before showing it.
+ * A read refused because the session changed account is not retried either:
+ * the retry would run as the next account, for a caller that asked as the last.
+ */
 export function retryUnlessDenied(count: number, error: unknown): boolean {
-  return !isAccessDenied(error) && count < 3;
+  return !isAccessDenied(error) && !isSessionChangedError(error) && count < 3;
 }
 
 /**
@@ -94,8 +98,13 @@ export function usePendingHandymen(params: PendingHandymenParams = {}) {
   );
 }
 
-/** An explicit denial (expired session or lost admin role), not a transient failure. */
+/**
+ * An explicit denial (expired session or lost admin role), not a transient failure.
+ * ApiClient's refusal to replay after the session changed account also carries
+ * 401, but the server denied nothing: it is a superseded result, not a denial.
+ */
 export function isAccessDenied(error: unknown): boolean {
+  if (isSessionChangedError(error)) return false;
   const status = (error as { statusCode?: number } | null)?.statusCode;
   return status === 401 || status === 403;
 }

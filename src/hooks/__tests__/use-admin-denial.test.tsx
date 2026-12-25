@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { adminService, adminShopperService } from '@/lib/admin';
-import { ApiError } from '@/lib/api-client';
+import { ApiError, SessionChangedError } from '@/lib/api-client';
 import { retryUnlessDenied, useHandymanForReview, usePendingHandymen, useShopperApplications } from '../use-admin';
 
 jest.mock('@/lib/admin', () => ({
@@ -40,6 +40,36 @@ describe('useHandymanForReview denial handling', () => {
       expect(client.getQueryData(['admin', 'handyman-review', 'p1'])).toBeUndefined()
     );
     expect(client.getQueryData(['admin', 'handyman-review', 'p2'])).toBeUndefined();
+  });
+
+  it('does not purge or mask anything when a read is refused because the session changed account', async () => {
+    const { client, wrapper } = setup();
+    service.getHandymanForReview.mockResolvedValueOnce(profile as never);
+    service.getPendingHandymen.mockResolvedValueOnce({ data: [profile] } as never);
+    const { result } = renderHook(
+      () => ({ review: useHandymanForReview('p1'), pending: usePendingHandymen() }),
+      { wrapper }
+    );
+    await waitFor(() => {
+      expect(result.current.review.data).toBeDefined();
+      expect(result.current.pending.data).toBeDefined();
+    });
+    client.setQueryData(['admin', 'handyman-review', 'p2'], profile);
+
+    // Status 401, but raised locally by ApiClient: the server denied nothing.
+    service.getHandymanForReview.mockRejectedValueOnce(new SessionChangedError('/admin/handymen/p1'));
+    await result.current.review.refetch();
+    await waitFor(() => expect(result.current.review.isError).toBe(true));
+
+    expect(result.current.review.data).toBeDefined();
+    expect(result.current.pending.data).toBeDefined();
+    expect(client.getQueryData(['admin', 'handyman-review', 'p2'])).toBeDefined();
+    expect(client.getQueryData(['access', 'admin-denied'])).toBe(0);
+  });
+
+  it('does not retry a read refused because the session changed account', () => {
+    expect(retryUnlessDenied(0, new SessionChangedError('/x'))).toBe(false);
+    expect(retryUnlessDenied(0, new ApiError('boom', 503))).toBe(true);
   });
 
   it('masks a populated pending list mounted beside a denied review', async () => {

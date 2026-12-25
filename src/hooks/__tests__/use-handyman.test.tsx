@@ -331,6 +331,45 @@ describe('profile saves and category / session safety', () => {
 
   afterEach(() => localStorage.clear());
 
+  const relations = {
+    user: { id: 'u1', email: 'one@example.com', phone: '+2348000000001' },
+    documents: [{ id: 'd1', fileUrl: 'https://files/u1-id.png' }],
+  };
+
+  it('keeps the cached user and documents when the cached profile is the saved record owner', async () => {
+    const { client, wrapper } = setup();
+    localStorage.setItem('accessToken', jwt('u1'));
+    client.setQueryData(['handyman', 'profile'], { id: 'hp1', userId: 'u1', bio: 'old', ...relations });
+    service.updateProfile.mockResolvedValue({ id: 'hp1', userId: 'u1', bio: 'new' } as never);
+    const { result } = renderHook(() => useUpdateProfile(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ bio: 'new' });
+    });
+    expect(client.getQueryData(['handyman', 'profile'])).toEqual({
+      id: 'hp1', userId: 'u1', bio: 'new', ...relations,
+    });
+  });
+
+  it.each([
+    ['with no /users/me cached', undefined],
+    ['with /users/me already naming the successor', { id: 'u2' }],
+  ])("does not carry another account's cached user or documents into the save (%s)", async (_case, me) => {
+    const { client, wrapper } = setup();
+    // The tab still holds u1's profile; u2 signed in elsewhere and saves here.
+    localStorage.setItem('accessToken', jwt('u2'));
+    if (me) client.setQueryData(['user', 'me'], me);
+    client.setQueryData(['handyman', 'profile'], {
+      id: 'hp1', userId: 'u1', bio: 'old', categoryIds: ['c1'], categories: [{ id: 'c1' }], ...relations,
+    });
+    service.updateProfile.mockResolvedValue({ id: 'hp2', userId: 'u2', bio: 'mine' } as never);
+    const { result } = renderHook(() => useUpdateProfile(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ bio: 'mine' });
+    });
+    // The save still lands, as the saved record alone.
+    expect(client.getQueryData(['handyman', 'profile'])).toEqual({ id: 'hp2', userId: 'u2', bio: 'mine' });
+  });
+
   it('still merges a save when /users/me has no cached data (ownership from the token)', async () => {
     const { client, wrapper } = setup();
     localStorage.setItem('accessToken', jwt('u1'));

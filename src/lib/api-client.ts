@@ -1,6 +1,11 @@
 import { env } from '@/config/env';
 import { endPushSession } from '@/lib/push-session';
 import { purgeLegacyDrafts } from '@/lib/onboarding-draft';
+import {
+  noteOwnSessionWrite,
+  reportSessionChanged,
+  type StoredSession,
+} from '@/lib/session-watch';
 import type {
   ApiErrorResponse,
   ApiSuccessResponse,
@@ -76,6 +81,23 @@ export class SessionChangedError extends ApiError {
 }
 
 /**
+ * True for ApiClient's local refusal to replay a request after the session
+ * changed account. It carries status 401 but is not a server denial: nothing
+ * was decided about the account that is signed in now. Callers discard the
+ * result and re-verify the current account; they never purge, mask or sign out
+ * on it.
+ */
+export const isSessionChangedError = (error: unknown): boolean =>
+  error instanceof SessionChangedError ||
+  (error as { code?: unknown } | null | undefined)?.code === SESSION_CHANGED_CODE;
+
+/** The refusal itself, reported to the tab-level session watch as it is raised. */
+const sessionChanged = (endpoint: string): SessionChangedError => {
+  reportSessionChanged();
+  return new SessionChangedError(endpoint);
+};
+
+/**
  * A token refresh whose credentials were replaced in storage (another sign-in,
  * here or in another tab) before its response arrived. Its result was dropped
  * and storage was left alone. Never leaves this module.
@@ -91,6 +113,10 @@ const TOKEN_KEYS = {
   ACCESS_TOKEN: 'accessToken',
   REFRESH_TOKEN: 'refreshToken',
 } as const;
+
+/** True for a `storage` event key that can change the stored session (`null` is `localStorage.clear()`). */
+export const isSessionStorageKey = (key: string | null): boolean =>
+  key === null || key === TOKEN_KEYS.ACCESS_TOKEN || key === TOKEN_KEYS.REFRESH_TOKEN;
 
 /**
  * A bad write can leave the literal string "undefined" in storage, which is
@@ -121,13 +147,8 @@ const secondsUntilExpiry = (token: string): number | null => {
   }
 };
 
-/**
- * Id (`sub`) of the account the stored access token belongs to, or null when
- * there is no readable token. Read from the token, not from a cached query, so
- * it is available while /users/me is still pending or has failed.
- */
-export const getSessionUserId = (): string | null => {
-  const token = getAccessToken();
+/** `sub` of a JWT, or null when it has no readable one. */
+const tokenSubject = (token: string | null): string | null => {
   if (!token) return null;
   try {
     const payload = token.split('.')[1];
@@ -139,6 +160,26 @@ export const getSessionUserId = (): string | null => {
   } catch {
     return null;
   }
+};
+
+/**
+ * Id (`sub`) of the account the stored access token belongs to, or null when
+ * there is no readable token. Read from the token, not from a cached query, so
+ * it is available while /users/me is still pending or has failed.
+ */
+export const getSessionUserId = (): string | null => tokenSubject(getAccessToken());
+
+/**
+ * What is stored right now, for the tab-level session watch. The refresh
+ * token's `sub` stands in when the access token is missing or names nobody.
+ */
+export const readStoredSession = (): StoredSession => {
+  const accessToken = getAccessToken();
+  const refreshToken = getRefreshToken();
+  return {
+    present: accessToken !== null || refreshToken !== null,
+    userId: tokenSubject(accessToken) ?? tokenSubject(refreshToken),
+  };
 };
 
 /**
@@ -165,6 +206,7 @@ export const setTokens = (accessToken: string, refreshToken: string): void => {
   localStorage.setItem(TOKEN_KEYS.ACCESS_TOKEN, accessToken);
   localStorage.setItem(TOKEN_KEYS.REFRESH_TOKEN, refreshToken);
   writeCookie(accessToken);
+  noteOwnSessionWrite();
 };
 
 export const clearTokens = (): void => {
@@ -181,6 +223,7 @@ export const clearTokens = (): void => {
   // end (expiry), which must not cost the user their per-user draft. Explicit
   // logout additionally calls clearOnboardingDrafts().
   purgeLegacyDrafts();
+  noteOwnSessionWrite();
 };
 
 /**
@@ -411,7 +454,7 @@ class ApiClient {
       if (response.status === 401 && isAuthRequired && retryCount === 0) {
         // Another account signed in while this was in flight: its session is
         // healthy, so neither refresh it nor end it, and never replay.
-        if (sessionMovedOn(startedAs)) throw new SessionChangedError(endpoint);
+        if (sessionMovedOn(startedAs)) throw sessionChanged(endpoint);
         try {
           await this.refreshAccessToken();
         } catch (refreshError) {
@@ -424,7 +467,7 @@ class ApiClient {
             if (startedAs !== null && getSessionUserId() === startedAs) {
               return this.request<T>(method, endpoint, data, config, retryCount + 1);
             }
-            throw new SessionChangedError(endpoint);
+            throw sessionChanged(endpoint);
           }
           // An account suspended mid-session fails here, at refresh — say so
           // on the login page rather than calling it an expired session.
@@ -446,7 +489,7 @@ class ApiClient {
         // account's credentials: a write would be applied to the wrong account,
         // and a read would hand its data to a caller that asked as someone else.
         // No await sits between this check and the retry's token read.
-        if (sessionMovedOn(startedAs)) throw new SessionChangedError(endpoint);
+        if (sessionMovedOn(startedAs)) throw sessionChanged(endpoint);
         return this.request<T>(method, endpoint, data, config, retryCount + 1);
       }
 

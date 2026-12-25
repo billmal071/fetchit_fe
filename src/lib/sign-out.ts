@@ -15,7 +15,8 @@ import { teardownPushSubscription } from '@/lib/push';
 export async function signOutOfSession(): Promise<void> {
   const claim = claimSession();
   // Best effort, and before the token is cleared so the DELETE is authorised.
-  await teardownPushSubscription();
+  // It stops as soon as the session is no longer this one's.
+  await teardownPushSubscription(undefined, () => sessionStillHeldBy(claim));
   try {
     if (sessionStillHeldBy(claim)) await authService.logout();
   } catch (error) {

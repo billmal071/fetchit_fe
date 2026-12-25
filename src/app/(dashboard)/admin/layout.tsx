@@ -9,6 +9,7 @@ import { AdminSidebar } from '@/app/components/dashboard/admin/sidebar';
 import { TopNav } from '@/app/components/dashboard/handymen/top-nav';
 import { purgeAdminCache } from '@/hooks/use-admin';
 import { useCurrentUser } from '@/hooks/use-user';
+import { isSessionChangedError } from '@/lib/api-client';
 import { dashboardForRole } from '@/lib/onboarding';
 import { UserRole } from '@/types/auth';
 
@@ -27,10 +28,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   // reconnect, invalidation) must not blank the page the admin is working on.
   // A failed first read does not count: a cached admin shell must not render then.
   const status = (error as { statusCode?: number } | null)?.statusCode;
-  const isRejected = isError && (status === 401 || status === 403);
+  // The role check was not answered: ApiClient refused to replay it because
+  // another account signed in meanwhile (it reports 401, but the server denied
+  // nothing). The result is discarded and the current account checked instead;
+  // nothing is purged and nobody is sent to login.
+  const isSuperseded = isError && isSessionChangedError(error);
+  const isRejected = isError && !isSuperseded && (status === 401 || status === 403);
   const [confirmed, setConfirmed] = useState(false);
   if (!confirmed && user && fetchStatus === 'idle' && !isError) setConfirmed(true);
-  const isChecking = !user || !confirmed || isRejected;
+  const isChecking = !user || !confirmed || isRejected || isSuperseded;
   const isAdmin = user?.role?.toUpperCase() === UserRole.ADMIN;
   // The latest re-check failed without an answer (e.g. a 5xx) after an earlier
   // one confirmed the role. The account may have been demoted since, so the
@@ -52,6 +58,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, [isRejected, queryClient]);
 
   useEffect(() => {
+    // Re-verify as whoever is signed in now. That read starts under the new
+    // account, so it cannot be refused the same way unless the account changes
+    // again.
+    if (isSuperseded) void refetch();
+  }, [isSuperseded, refetch]);
+
+  useEffect(() => {
+    if (isSuperseded) return;
     // Sign in again when there is no account to check, or the session is
     // rejected. A transient failure on a refetch keeps the admin where they are.
     if (isError && (!user || isRejected)) {
@@ -60,11 +74,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     }
     if (isChecking || isAdmin) return;
     router.replace(dashboardForRole(user?.role) ?? '/customer');
-  }, [user, isChecking, isAdmin, isError, isRejected, router]);
+  }, [user, isChecking, isAdmin, isError, isRejected, isSuperseded, router]);
 
   // The first fresh read failed (e.g. 503) while a cached account exists: say
   // so and offer a retry. Admin content stays hidden until a read succeeds.
-  if (isError && user && !confirmed && !isRejected) {
+  if (isError && user && !confirmed && !isRejected && !isSuperseded) {
     return (
       <div className="bg-surface flex min-h-screen flex-col items-center justify-center gap-3 p-4 text-center">
         <p role="alert" className="text-sm">

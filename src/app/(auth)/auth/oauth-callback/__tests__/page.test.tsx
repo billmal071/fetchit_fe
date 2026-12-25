@@ -1,5 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import { SessionChangedError, setTokens } from '@/lib/api-client';
+import { SessionChangedError, clearTokens, setTokens } from '@/lib/api-client';
 import OAuthCallbackPage from '../page';
 
 const replace = jest.fn();
@@ -23,6 +23,7 @@ const tokenFor = (sub: string, tag = 'a') => `h.${btoa(JSON.stringify({ sub, tag
 
 const userA = { id: 'user-a' };
 const userB = { id: 'user-b' };
+const userC = { id: 'user-c' };
 
 const arriveAs = (sub: string, extra = '') => {
   window.location.hash = `#accessToken=${tokenFor(sub)}&refreshToken=refresh-${sub}${extra}`;
@@ -31,6 +32,11 @@ const arriveAs = (sub: string, extra = '') => {
 
 /** Another account finishes signing in (here or in another tab). */
 const signInAsB = () => setTokens(tokenFor('user-b'), 'refresh-user-b');
+const signInAsC = () => setTokens(tokenFor('user-c'), 'refresh-user-c');
+const expectUserCSignedIn = () => {
+  expect(localStorage.getItem('accessToken')).toBe(tokenFor('user-c'));
+  expect(localStorage.getItem('refreshToken')).toBe('refresh-user-c');
+};
 
 const expectUserBSignedIn = () => {
   expect(localStorage.getItem('accessToken')).toBe(tokenFor('user-b'));
@@ -125,6 +131,87 @@ describe('OAuthCallbackPage', () => {
     expectUserBSignedIn();
     expect(startSession).not.toHaveBeenCalledWith(userA);
     expect(replace).not.toHaveBeenCalledWith('/home/user-a');
+  });
+
+  it("drops the follow-up read's account when a third sign-in replaced it meanwhile", async () => {
+    getMe
+      .mockImplementationOnce(async () => {
+        signInAsB();
+        throw new SessionChangedError('/users/me');
+      })
+      // user-c signs in while the read for user-b is in flight; it still succeeds.
+      .mockImplementationOnce(async () => {
+        signInAsC();
+        return userB;
+      });
+    arriveAs('user-a');
+
+    // Handed to the page that re-reads the account, with nothing seeded.
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/onboarding'));
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(startSession).not.toHaveBeenCalledWith(userB);
+    expect(startSession).not.toHaveBeenCalledWith(userC);
+    expectUserCSignedIn();
+  });
+
+  it('does not send a third sign-in to login when the follow-up read fails', async () => {
+    getMe
+      .mockImplementationOnce(async () => {
+        signInAsB();
+        throw new Error('503');
+      })
+      .mockImplementationOnce(async () => {
+        signInAsC();
+        throw new SessionChangedError('/users/me');
+      });
+    arriveAs('user-a');
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/onboarding'));
+    expect(replace).not.toHaveBeenCalledWith('/login');
+    expectUserCSignedIn();
+  });
+
+  it('goes to login without seeding anything when the followed session was signed out', async () => {
+    getMe
+      .mockImplementationOnce(async () => {
+        signInAsB();
+        throw new Error('503');
+      })
+      .mockImplementationOnce(async () => {
+        clearTokens();
+        return userB;
+      });
+    arriveAs('user-a');
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/login'));
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(startSession).not.toHaveBeenCalledWith(userB);
+  });
+
+  it('stops the success path when a logout cleared the session while /users/me was pending', async () => {
+    getMe.mockImplementationOnce(async () => {
+      clearTokens();
+      return userA;
+    });
+    arriveAs('user-a', '&isNewUser=true');
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/login'));
+    expect(replace).toHaveBeenCalledTimes(1);
+    // The signed-out account is neither cached nor routed to a dashboard.
+    expect(startSession).not.toHaveBeenCalledWith(userA);
+    expect(markPending).not.toHaveBeenCalled();
+    expect(getMe).toHaveBeenCalledTimes(1);
+  });
+
+  it('still completes when its own tokens were rotated while /users/me was pending', async () => {
+    getMe.mockImplementationOnce(async () => {
+      setTokens(tokenFor('user-a', 'rotated'), 'refresh-user-a-2');
+      return userA;
+    });
+    arriveAs('user-a');
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/home/user-a'));
+    expect(startSession).toHaveBeenLastCalledWith(userA);
   });
 
   it('does not touch an existing session when the callback carries no tokens', async () => {
