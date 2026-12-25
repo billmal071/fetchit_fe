@@ -87,6 +87,12 @@ describe('handyman profile editor', () => {
         updatedAt: '2026-01-02T00:00:00.000Z',
       });
     });
+    // TanStack Query notifies observers on a zero-delay timer. Let it fire so
+    // the page has received the newer record before the draft is checked;
+    // otherwise this passes without the editing guard.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
     expect(screen.getByLabelText(/hourly rate/i)).toHaveValue(6000);
 
     await user.click(screen.getByRole('button', { name: /cancel/i }));
