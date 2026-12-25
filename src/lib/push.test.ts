@@ -5,7 +5,8 @@ import {
   pushService,
   teardownPushSubscription,
 } from './push';
-import { getPushSessionMark } from './push-session';
+import { PUSH_LOCK_NAME, getPushSessionMark } from './push-session';
+import { installFakeWebLocks } from './test-helpers/fake-web-locks';
 
 const originalFetch = global.fetch;
 
@@ -277,5 +278,42 @@ describe('teardownPushSubscription', () => {
 
   it('is a no-op when push is unsupported', async () => {
     await expect(teardownPushSubscription()).resolves.toBeUndefined();
+  });
+
+  describe('with the Web Locks API', () => {
+    let locks: ReturnType<typeof installFakeWebLocks>;
+    beforeEach(() => {
+      locks = installFakeWebLocks();
+    });
+    afterEach(() => locks.uninstall());
+
+    it('DELETEs, unsubscribes and settles the cleanup', async () => {
+      localStorage.setItem('push:owner', 'u1');
+      const { unsubscribe, fetchMock } = setup(true);
+      await teardownPushSubscription();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(unsubscribe).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem('push:owner')).toBeNull();
+      expect(localStorage.getItem('push:cleanup')).toBeNull();
+    });
+
+    it('sends the DELETE without waiting for another tab, and leaves the browser half to the lock', async () => {
+      const { unsubscribe, fetchMock } = setup(true);
+      const release = await locks.hold(PUSH_LOCK_NAME);
+      await teardownPushSubscription(20);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(unsubscribe).not.toHaveBeenCalled();
+      expect(localStorage.getItem('push:cleanup')).toBe('1');
+
+      // The other tab was an enable recording its owner. It was already in
+      // its critical section when the logout began, so it belongs to the
+      // session that ended, not to a successor.
+      localStorage.setItem('push:owner', 'user-a');
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(localStorage.getItem('push:owner')).toBeNull();
+      expect(unsubscribe).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem('push:cleanup')).toBeNull();
+    });
   });
 });

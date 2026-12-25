@@ -7,16 +7,20 @@ import { toast } from 'sonner';
 import { usePushNotifications } from './use-push-notifications';
 import { pushService } from '@/lib/push';
 import {
+  endPushSession,
   getPushOwner,
   isPushCleanupPending,
   isPushEnableInProgress,
   markPushCleanupPending,
   notePushSessionEnd,
+  PUSH_CLEANUP_KEY,
+  PUSH_LOCK_NAME,
   PUSH_OWNER_KEY,
   PUSH_SESSION_END_KEY,
   setPushGuardDrop,
   setPushOwner,
 } from '@/lib/push-session';
+import { installFakeWebLocks } from '@/lib/test-helpers/fake-web-locks';
 
 const mockUser: { data: { id: string } | undefined; isLoading: boolean } = {
   data: { id: 'u1' },
@@ -306,31 +310,190 @@ describe('usePushNotifications', () => {
     }
   );
 
-  it('enable() keeps the pending cleanup when the owner could not be stored', async () => {
-    const { created } = setupBrowser({ existing: null });
+  it.each([
+    ['a logout cleanup pending', true],
+    ['no cleanup pending', false],
+  ])(
+    'enable() reports failure and removes the subscription when the owner could not be stored, with %s',
+    async (_case, cleanupPending) => {
+      const { created } = setupBrowser({ existing: null });
+      const { result } = renderHook(() => usePushNotifications(), { wrapper });
+      await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
+      if (cleanupPending) markPushCleanupPending();
+      const realSetItem = Storage.prototype.setItem;
+      const setItem = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+        this: Storage,
+        key: string,
+        value: string
+      ) {
+        if (key === PUSH_OWNER_KEY) throw new Error('QuotaExceededError');
+        realSetItem.call(this, key, value);
+      });
+      try {
+        await act(async () => {
+          await result.current.enable();
+        });
+      } finally {
+        setItem.mockRestore();
+      }
+      // Unowned: recovery would remove it at the next page load, so it is not
+      // reported as enabled, and it is not left live either.
+      expect(getPushOwner()).toBeNull();
+      expect(result.current.status).toBe('unsubscribed');
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      expect(created.unsubscribe).toHaveBeenCalled();
+      await waitFor(() => expect(isPushCleanupPending()).toBe(false));
+    }
+  );
+
+  it('enable() removes a first-time subscription when the lookup after the POST fails', async () => {
+    const { created, pushManager } = setupBrowser({ existing: null });
     const { result } = renderHook(() => usePushNotifications(), { wrapper });
     await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
-    markPushCleanupPending();
-    const realSetItem = Storage.prototype.setItem;
-    const setItem = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
-      this: Storage,
-      key: string,
-      value: string
-    ) {
-      if (key === PUSH_OWNER_KEY) throw new Error('QuotaExceededError');
-      realSetItem.call(this, key, value);
+    svc.subscribe.mockImplementation(async () => {
+      pushManager.getSubscription.mockRejectedValue(new Error('lookup failed'));
     });
-    try {
+    await act(async () => {
+      await result.current.enable();
+    });
+    expect(svc.subscribe).toHaveBeenCalledTimes(1);
+    expect(created.unsubscribe).toHaveBeenCalledTimes(1);
+    expect(getPushOwner()).toBeNull();
+    expect(result.current.status).toBe('unsubscribed');
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledTimes(1);
+  });
+
+  it('enable() keeps a reused subscription this user owns when the lookup after the POST fails', async () => {
+    setPushOwner('u1');
+    const existing = makeSub();
+    const { pushManager } = setupBrowser({ existing });
+    const { result } = renderHook(() => usePushNotifications(), { wrapper });
+    await waitFor(() => expect(svc.subscribe).toHaveBeenCalled()); // rebind
+    svc.subscribe.mockImplementation(async () => {
+      pushManager.getSubscription.mockRejectedValue(new Error('lookup failed'));
+    });
+    await act(async () => {
+      await result.current.enable();
+    });
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(existing.unsubscribe).not.toHaveBeenCalled();
+    expect(getPushOwner()).toBe('u1');
+  });
+
+  it.each([
+    ['while it is registering with the server', 'post'],
+    // The session end finds no subscription yet and settles its own cleanup.
+    ['before its subscription exists', 'subscribe'],
+  ])(
+    'enable() leaves no subscription behind when the session expires %s',
+    async (_case, during) => {
+      const { created, pushManager } = setupBrowser({ existing: null });
+      // Like the browser: an unsubscribed subscription is no longer returned.
+      created.unsubscribe.mockImplementation(async () => {
+        pushManager.getSubscription.mockResolvedValue(null);
+        return true;
+      });
+      const { result } = renderHook(() => usePushNotifications(), { wrapper });
+      await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
+      // clearTokens -> endPushSession, with no explicit logout teardown.
+      const expire = async () => {
+        endPushSession();
+        await new Promise((r) => setTimeout(r, 0));
+      };
+      if (during === 'post') {
+        svc.subscribe.mockImplementation(expire);
+      } else {
+        const subscribe = pushManager.subscribe.getMockImplementation()!;
+        pushManager.subscribe.mockImplementation(async () => {
+          await expire();
+          expect(isPushCleanupPending()).toBe(false);
+          return subscribe();
+        });
+      }
       await act(async () => {
         await result.current.enable();
       });
-    } finally {
-      setItem.mockRestore();
+      expect(svc.subscribe).toHaveBeenCalledTimes(1); // sent with the old token, and accepted
+      expect(getPushOwner()).toBeNull();
+      expect(result.current.status).toBe('unsubscribed');
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(created.unsubscribe).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(isPushCleanupPending()).toBe(false));
     }
-    expect(getPushOwner()).toBeNull();
-    // Unowned, so the interrupted cleanup is still owed for the next page load.
-    expect(isPushCleanupPending()).toBe(true);
+  );
+
+  it('enable() does not roll back a subscription another tab of this user committed meanwhile', async () => {
+    const { created } = setupBrowser({ existing: null });
+    const { result } = renderHook(() => usePushNotifications(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
+    // This tab made the subscription; another tab reused it, registered it
+    // and recorded the owner while this tab's request was failing.
+    svc.subscribe.mockImplementation(async () => {
+      setPushOwner('u1');
+      throw new Error('nope');
+    });
+    await act(async () => {
+      await result.current.enable();
+    });
+    expect(toast.error).toHaveBeenCalledTimes(1);
     expect(created.unsubscribe).not.toHaveBeenCalled();
+    expect(getPushOwner()).toBe('u1');
+  });
+
+  describe('with the Web Locks API', () => {
+    let locks: ReturnType<typeof installFakeWebLocks>;
+    beforeEach(() => {
+      locks = installFakeWebLocks();
+    });
+    afterEach(() => locks.uninstall());
+
+    it('enable() records the owner and settles a pending cleanup under the push lock', async () => {
+      setupBrowser({ existing: null });
+      const { result } = renderHook(() => usePushNotifications(), { wrapper });
+      await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
+      markPushCleanupPending();
+      await act(async () => {
+        await result.current.enable();
+      });
+      expect(locks.requested).toEqual([PUSH_LOCK_NAME]);
+      expect(getPushOwner()).toBe('u1');
+      expect(result.current.status).toBe('subscribed');
+      expect(isPushCleanupPending()).toBe(false);
+    });
+
+    it('enable() cannot record its owner while another tab is in the critical section, and loses to the logout recorded meanwhile', async () => {
+      const { created } = setupBrowser({ existing: null });
+      const { result } = renderHook(() => usePushNotifications(), { wrapper });
+      await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
+      const release = await locks.hold(PUSH_LOCK_NAME);
+      let enabling: Promise<void> = Promise.resolve();
+      await act(async () => {
+        enabling = result.current.enable();
+        await new Promise((r) => setTimeout(r, 10));
+      });
+      // Registered with the server, waiting for the lock: nothing written yet.
+      expect(svc.subscribe).toHaveBeenCalledTimes(1);
+      expect(getPushOwner()).toBeNull();
+      expect(toast.success).not.toHaveBeenCalled();
+
+      // The other tab logs out, then leaves the critical section.
+      localStorage.setItem(PUSH_SESSION_END_KEY, 'other-tab-logout');
+      localStorage.setItem(PUSH_CLEANUP_KEY, '1');
+      await act(async () => {
+        release();
+        await enabling;
+      });
+      expect(getPushOwner()).toBeNull();
+      expect(result.current.status).toBe('unsubscribed');
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      // The logout's cleanup was not erased, and is finished right away.
+      await waitFor(() => expect(created.unsubscribe).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(isPushCleanupPending()).toBe(false));
+    });
   });
 
   it('enable() finishes a pending logout cleanup when it fails', async () => {

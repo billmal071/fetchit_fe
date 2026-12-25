@@ -7,14 +7,15 @@ import { getApiErrorMessage, type ApiError } from '@/lib/api-client';
 import { useCurrentUser } from '@/hooks/use-user';
 import {
   beginPushEnable,
-  clearPushCleanupPending,
   clearPushOwner,
+  commitPushEnable,
   endPushEnable,
   finishPendingPushCleanup,
   getPushOwner,
   getPushSessionMark,
   isPushCleanupPending,
-  setPushOwner,
+  type PushEnableOutcome,
+  rollBackPushSubscription,
   waitForPushGuardDrop,
 } from '@/lib/push-session';
 import {
@@ -37,6 +38,8 @@ export type PushStatus =
 export const pushKeys = { config: ['push', 'config'] as const };
 
 const subscribeNoop = () => () => undefined;
+
+const ENABLE_FAILED = 'Could not enable browser notifications. Please try again.';
 
 export function usePushNotifications() {
   // false on the server and during hydration, then the real value: keeps the
@@ -154,36 +157,39 @@ export function usePushNotifications() {
           userVisibleOnly: true,
           applicationServerKey: urlBase64ToUint8Array(publicKey),
         }));
+      let outcome: PushEnableOutcome;
       try {
         await pushService.subscribe(subscriptionToBody(subscription, navigator.userAgent));
+        // The registration request can outlive what protects the subscription
+        // from another tab's cleanup (e.g. this tab was suspended and its lease
+        // ran out), and a logout may have begun since enable() started. The
+        // commit re-checks both and records the owner as one step that no
+        // other tab's commit or cleanup can interleave with.
+        outcome = await commitPushEnable(
+          userId,
+          session,
+          async () =>
+            (await registration.pushManager.getSubscription())?.endpoint === subscription.endpoint
+        );
+        if (outcome === 'unowned') throw new Error(ENABLE_FAILED);
       } catch (error) {
-        // Don't leave a browser subscription the server doesn't know about. A
-        // reused one may already be registered, so keep it only if this user
-        // owns it; a leftover from someone else must not stay bound to them.
-        if (!reused || getPushOwner() !== userId)
-          await subscription.unsubscribe().catch(() => undefined);
+        // The request failed, the final lookup failed, or the owner could not
+        // be stored. Don't leave a browser subscription the server doesn't know
+        // about or that nobody owns. A reused one may already be registered, so
+        // keep it only if this user owns it; a leftover from someone else must
+        // not stay bound to them.
+        await rollBackPushSubscription(subscription, userId);
         throw error;
       }
-      // The registration request can outlive what protects the subscription
-      // from another tab's cleanup (e.g. this tab was suspended and its lease
-      // ran out). Only report success for a subscription that is still there;
-      // no await between this check passing and the owner being recorded.
-      const current = await registration.pushManager.getSubscription();
-      if (current?.endpoint !== subscription.endpoint) {
+      // 'gone': only report success for a subscription that is still there.
+      // 'session-ended': the logout cleared the owner; a matching endpoint
+      // only says the subscription is still there, not that it is still this
+      // session's. The commit left the cleanup pending, so it is removed in
+      // `finally`, or at the next page load if that fails.
+      if (outcome !== 'committed') {
         setBrowserState('unsubscribed');
-        throw new Error('Could not enable browser notifications. Please try again.');
+        throw new Error(ENABLE_FAILED);
       }
-      // A logout that began since enable() started (this tab or another) has
-      // cleared the owner and owns the cleanup. A matching endpoint only says
-      // the subscription is still there, not that it is still this session's.
-      if (getPushSessionMark() !== session) {
-        setBrowserState('unsubscribed');
-        throw new Error('Could not enable browser notifications. Please try again.');
-      }
-      // Ownership is recorded: an interrupted logout's cleanup has nothing left
-      // to remove. If the write failed the subscription is still unowned, so
-      // the cleanup stays owed.
-      if (setPushOwner(userId)) clearPushCleanupPending();
       succeeded = true;
       setBrowserState('subscribed');
       toast.success('Browser notifications enabled');

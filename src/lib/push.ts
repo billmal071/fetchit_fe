@@ -2,12 +2,12 @@ import { apiClient } from '@/lib/api-client';
 import type { ApiSuccessResponse } from '@/types/auth';
 import {
   SERVICE_WORKER_URL,
-  clearPushCleanupPending,
-  clearPushOwner,
+  confirmPushSessionEnd,
   dropPushSubscriptionUnlessClaimed,
+  getPushSessionMark,
   isPushSupported,
-  markPushCleanupPending,
-  notePushSessionEnd,
+  recordPushSessionEnd,
+  settlePushCleanup,
 } from '@/lib/push-session';
 
 export { SERVICE_WORKER_URL, isPushSupported };
@@ -78,28 +78,37 @@ export function subscriptionToBody(
  *  - The browser unsubscribe is local and acts on the endpoint the outgoing
  *    account registered, so it runs whoever holds the session, unless the
  *    endpoint was adopted since: the owner marker is cleared first, so a
- *    marker (or an enable in flight) seen afterwards is the successor's.
+ *    marker seen afterwards is the successor's. An enable in flight holds it
+ *    back too, whoever started it; the flag below stays until that settles.
  *    Skipping it on a credential change alone left the outgoing account's
  *    endpoint bound in this browser for the next person.
  *
  * A pending-cleanup flag is set before any async step and cleared when the
  * browser half settles. If this tab is closed, navigated or fails first, the
  * next page load finishes it (`finishPendingPushCleanup`).
+ *
+ * The decisions on shared storage (is the endpoint claimed, is the cleanup
+ * settled) are taken under the cross-tab push lock: see `withPushLock`.
  */
 export async function teardownPushSubscription(
   timeoutMs = 3000,
   stillOwned: () => boolean = () => true
 ): Promise<void> {
-  clearPushOwner();
-  // An enable() the outgoing account still has in flight must not finish as theirs.
-  notePushSessionEnd();
+  // Before any async step: the owner is cleared, the cleanup is recorded as
+  // owed, and an enable() the outgoing account still has in flight cannot
+  // finish as theirs.
+  recordPushSessionEnd();
   if (!isPushSupported()) return;
-  markPushCleanupPending();
   const work = (async () => {
+    // Requested now, so it is queued ahead of any later commit, but awaited
+    // only before the browser half: the DELETE never waits for another tab.
+    const confirmed = confirmPushSessionEnd().catch(() => undefined);
+    const mark = getPushSessionMark();
     const registration = await navigator.serviceWorker.getRegistration(SERVICE_WORKER_URL);
     const subscription = await registration?.pushManager.getSubscription();
     if (!subscription) {
-      clearPushCleanupPending();
+      await confirmed;
+      await settlePushCleanup(mark);
       return;
     }
     // No await between the ownership check and the request reading its token.
@@ -110,6 +119,7 @@ export async function teardownPushSubscription(
         // best effort: still drop the browser subscription below
       }
     }
+    await confirmed;
     await dropPushSubscriptionUnlessClaimed(subscription);
   })().catch(() => undefined);
   let timer: ReturnType<typeof setTimeout> | undefined;
