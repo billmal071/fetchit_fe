@@ -394,7 +394,7 @@ export default function AdminHandymanReviewPage() {
                         <Button
                           variant="outline"
                           onClick={captureVersion}
-                          disabled={isDeciding || !reviewedUpdatedAt}
+                          disabled={isDeciding || reviewDocument.isPending || !reviewedUpdatedAt}
                         >
                           Reject
                         </Button>
@@ -411,7 +411,7 @@ export default function AdminHandymanReviewPage() {
                         <Button
                           className="bg-brand hover:bg-brand-hover text-white"
                           onClick={captureVersion}
-                          disabled={isDeciding || !reviewedUpdatedAt}
+                          disabled={isDeciding || reviewDocument.isPending || !reviewedUpdatedAt}
                         >
                           {approve.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                           Approve handyman

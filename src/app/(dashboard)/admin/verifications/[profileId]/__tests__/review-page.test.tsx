@@ -163,20 +163,77 @@ describe('admin handyman review page', () => {
   });
 
   it('sends the version a document review produced on the next decision', async () => {
+    let finishReload!: (value: AdminHandymanProfile) => void;
     service.reviewDocument.mockImplementation(async () => {
-      // The review bumps the profile version; the reload that follows returns it.
-      service.getHandymanForReview.mockResolvedValue(profile(V2));
+      // The review bumps the profile version; the reload that follows is slow to return it.
+      service.getHandymanForReview.mockImplementation(
+        () => new Promise((resolveReload) => (finishReload = resolveReload))
+      );
       return {} as never;
     });
     service.approveHandyman.mockResolvedValue(profile(V2));
     renderPage();
     const buttons = await screen.findAllByRole('button', { name: /^Approve$/ });
     await userEvent.click(buttons[0]);
+    await waitFor(() => expect(service.getHandymanForReview).toHaveBeenCalledTimes(2));
+
+    // An admin who decides straight away, before the reload lands, must not send the old version.
+    await userEvent.click(screen.getByRole('button', { name: 'Approve handyman' }));
+    const earlyConfirm = screen.queryByRole('button', { name: 'Approve' });
+    if (earlyConfirm) await userEvent.click(earlyConfirm);
+    // The review is not reported as done until the version it produced is on screen.
+    expect(toast.success).not.toHaveBeenCalledWith('Document approved.');
+    expect(service.approveHandyman).not.toHaveBeenCalled();
+
+    finishReload(profile(V2));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Document approved.'));
     await userEvent.click(screen.getByRole('button', { name: 'Approve handyman' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
     await waitFor(() =>
       expect(service.approveHandyman).toHaveBeenCalledWith('p1', { reviewedUpdatedAt: V2 })
     );
+    expect(service.approveHandyman).toHaveBeenCalledTimes(1);
+  });
+
+  it('disables both final-decision triggers until a document review and its reload finish', async () => {
+    let finishReview!: () => void;
+    let finishReload!: (value: AdminHandymanProfile) => void;
+    service.reviewDocument.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishReview = () => {
+            // The review bumps the profile version; hold the reload that follows.
+            service.getHandymanForReview.mockImplementation(
+              () => new Promise((resolveReload) => (finishReload = resolveReload))
+            );
+            resolve({} as never);
+          };
+        })
+    );
+    renderPage();
+    const decisionTriggers = () => {
+      const rejectButtons = screen.getAllByRole('button', { name: 'Reject' });
+      return [
+        rejectButtons[rejectButtons.length - 1],
+        screen.getByRole('button', { name: 'Approve handyman' }),
+      ];
+    };
+    await screen.findByRole('button', { name: 'Approve handyman' });
+    decisionTriggers().forEach((trigger) => expect(trigger).toBeEnabled());
+
+    await userEvent.click(screen.getAllByRole('button', { name: /^Approve$/ })[0]);
+    await waitFor(() => expect(service.reviewDocument).toHaveBeenCalledTimes(1));
+    await waitFor(() => decisionTriggers().forEach((trigger) => expect(trigger).toBeDisabled()));
+
+    // The review itself is done, but the profile reload is still in flight.
+    finishReview();
+    await waitFor(() => expect(service.getHandymanForReview).toHaveBeenCalledTimes(2));
+    decisionTriggers().forEach((trigger) => expect(trigger).toBeDisabled());
+    // A click during the reload must not open a dialog bound to the old version.
+    await userEvent.click(decisionTriggers()[1]);
+    expect(screen.queryByText('Approve this handyman?')).not.toBeInTheDocument();
+
+    finishReload(profile(V2));
+    await waitFor(() => decisionTriggers().forEach((trigger) => expect(trigger).toBeEnabled()));
   });
 });
