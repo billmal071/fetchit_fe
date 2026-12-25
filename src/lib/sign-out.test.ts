@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { setTokens } from './api-client';
+import { apiClient, setTokens } from './api-client';
 import { signOutOfSession } from './sign-out';
 
 const logout = jest.fn();
@@ -65,6 +65,103 @@ describe('signOutOfSession', () => {
     await signOutOfSession();
 
     expect(localStorage.getItem('refreshToken')).toBeNull();
+  });
+
+  describe('when the stored tokens name no account', () => {
+    const originalFetch = global.fetch;
+    afterEach(() => {
+      global.fetch = originalFetch;
+    });
+
+    /** A refresh token with no readable access token: the claim has no user id. */
+    const storeUnreadableSession = () => {
+      localStorage.clear();
+      localStorage.setItem('accessToken', 'undefined');
+      localStorage.setItem('refreshToken', 'opaque-r1');
+    };
+
+    /** The API: 401 for the token-less call, then a rotation of the refresh token. */
+    const mockRotatingApi = () => {
+      let sends = 0;
+      global.fetch = jest.fn(async (input: RequestInfo | URL) => {
+        const respond = (status: number, body: unknown) => ({
+          ok: status < 300,
+          status,
+          json: async () => body,
+          text: async () => JSON.stringify(body),
+        });
+        if (String(input).includes('/auth/refresh')) {
+          return respond(200, {
+            data: { tokens: { accessToken: tokenFor('user-a', 'rotated'), refreshToken: 'opaque-r2' } },
+          });
+        }
+        sends += 1;
+        return sends === 1 ? respond(401, { message: 'Unauthorized' }) : respond(200, {});
+      }) as unknown as typeof fetch;
+    };
+
+    it('still signs out after its own push teardown rotated the tokens', async () => {
+      storeUnreadableSession();
+      mockRotatingApi();
+      let ownedAfterRotation: boolean | undefined;
+      teardownPushSubscription.mockImplementationOnce(async (_timeout, owned: () => boolean) => {
+        // The teardown's authenticated DELETE: 401, refresh, replay.
+        await apiClient.deleteWithBody('/push/subscriptions', { endpoint: 'e1' });
+        expect(localStorage.getItem('refreshToken')).toBe('opaque-r2');
+        ownedAfterRotation = owned();
+      });
+
+      await signOutOfSession();
+
+      expect(ownedAfterRotation).toBe(true);
+      expect(logout).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem('accessToken')).toBeNull();
+      expect(localStorage.getItem('refreshToken')).toBeNull();
+      expect(clearOnboardedMarker).toHaveBeenCalledTimes(1);
+    });
+
+    it('still leaves a different account that signed in after that rotation', async () => {
+      storeUnreadableSession();
+      mockRotatingApi();
+      teardownPushSubscription.mockImplementationOnce(async () => {
+        await apiClient.deleteWithBody('/push/subscriptions', { endpoint: 'e1' });
+        signInAsB();
+      });
+
+      await signOutOfSession();
+
+      expect(logout).not.toHaveBeenCalled();
+      expectUserBSignedIn();
+    });
+
+    it('leaves tokens replaced from another tab, which it cannot tell from another account', async () => {
+      storeUnreadableSession();
+      teardownPushSubscription.mockImplementationOnce(async () => {
+        localStorage.setItem('accessToken', 'undefined');
+        localStorage.setItem('refreshToken', 'opaque-from-elsewhere');
+      });
+
+      await signOutOfSession();
+
+      expect(logout).not.toHaveBeenCalled();
+      expect(localStorage.getItem('refreshToken')).toBe('opaque-from-elsewhere');
+    });
+
+    it('recognises its account from the refresh token when only the access token is unreadable', async () => {
+      localStorage.clear();
+      localStorage.setItem('accessToken', 'undefined');
+      localStorage.setItem('refreshToken', tokenFor('user-a', 'refresh'));
+      teardownPushSubscription.mockImplementationOnce(async () => {
+        // Another tab refreshed the same account.
+        localStorage.setItem('accessToken', tokenFor('user-a', 'rotated'));
+        localStorage.setItem('refreshToken', tokenFor('user-a', 'refresh-2'));
+      });
+
+      await signOutOfSession();
+
+      expect(logout).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem('refreshToken')).toBeNull();
+    });
   });
 
   it('lets the push teardown run only while the session is still the one being signed out', async () => {

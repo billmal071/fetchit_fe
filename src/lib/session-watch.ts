@@ -23,9 +23,14 @@
  *  - Same account (a token rotation), or either side's account unknown: no
  *    action. An unreadable subject is never proof of a change, so a rotation
  *    of tokens without a `sub` cannot reload the tab.
- *  - A write made by this tab (login, register, OAuth callback, refresh,
+ *  - A write made by this tab's own page (login, register, OAuth callback,
  *    logout) never navigates: the page that made it routes itself. It still
  *    drops the cache when it installs a different account.
+ *  - A token refresh made by this tab is not such a write: no page asked for
+ *    it and none will route. It renews whatever session is stored, which can
+ *    be another account's when its sign-in elsewhere has not been noticed
+ *    here yet. So its result is compared like a write from another tab: same
+ *    account, nothing; a different one, handed over.
  *  - Navigation happens only from a signed-in area (dashboards, onboarding).
  *    Public and auth pages hold no account state beyond the cache, and must
  *    not be yanked away from a form.
@@ -51,6 +56,12 @@ const emit = (signal: Signal): void => {
 
 /** This tab wrote or cleared the tokens itself (`storage` events skip the writing tab). */
 export const noteOwnSessionWrite = (): void => emit('own-write');
+
+/**
+ * This tab's token refresh installed its result. Unlike a sign-in, nothing on
+ * the page chose the account it names, so it is checked, not adopted.
+ */
+export const noteOwnSessionRefresh = (): void => emit('check');
 
 /** ApiClient refused to replay a request because the session changed account. */
 export const reportSessionChanged = (): void => emit('check');

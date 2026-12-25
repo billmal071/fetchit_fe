@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { isSessionStorageKey, readStoredSession } from '@/lib/api-client';
+import { finishPendingPushCleanup } from '@/lib/push-session';
 import { createSessionWatch } from '@/lib/session-watch';
 import { userKeys } from '@/hooks/use-user';
 import type { User } from '@/types/auth';
@@ -55,6 +56,13 @@ export function SessionWatch({ navigate = replaceLocation }: { navigate?: (path:
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [queryClient, navigate]);
+
+  // A logout whose push teardown did not finish (tab closed, navigated, or the
+  // session handed over mid-way) left a flag behind. This component is on every
+  // page, including the ones without the dashboard's ownership guard.
+  useEffect(() => {
+    void finishPendingPushCleanup();
+  }, []);
 
   return null;
 }

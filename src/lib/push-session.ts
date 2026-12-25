@@ -83,16 +83,63 @@ export function endPushEnable(): void {
   }
 }
 
-export function isPushEnableInProgress(userId: string): boolean {
-  if (enablingFor === userId) return true;
+/** The user named by an unexpired shared lease, or null. */
+function leaseHolder(): string | null {
   try {
     const lease = localStorage.getItem(PUSH_ENABLING_KEY);
-    if (!lease) return false;
+    if (!lease) return null;
     // `<userId>:<ms>` (legacy) or `<userId>:<ms>:t<token>`.
     const match = /^(.*?):(\d+)(?::t[a-z0-9]+)?$/.exec(lease);
-    if (!match) return false;
-    const ts = Number(match[2]);
-    return match[1] === userId && Date.now() - ts < ENABLE_LEASE_MS;
+    if (!match) return null;
+    return Date.now() - Number(match[2]) < ENABLE_LEASE_MS ? match[1] : null;
+  } catch {
+    return null;
+  }
+}
+
+export function isPushEnableInProgress(userId: string): boolean {
+  return enablingFor === userId || leaseHolder() === userId;
+}
+
+/**
+ * True when this browser's push subscription has an owner, or is being given
+ * one: enable() recorded a user for it, or an enable() is in flight in any
+ * tab. Logout clears the owner before it starts tearing the subscription down,
+ * so from then on a claimed endpoint is one the next account adopted, and it
+ * is theirs to keep.
+ */
+export function isPushEndpointClaimed(): boolean {
+  return getPushOwner() !== null || enablingFor !== null || leaseHolder() !== null;
+}
+
+/**
+ * localStorage flag: a logout started dropping this browser's push
+ * subscription and has not finished. Whoever loads a page next finishes it
+ * (see `finishPendingPushCleanup`), so the outgoing account's endpoint cannot
+ * stay bound just because the tab that logged out was closed, navigated away
+ * or failed first.
+ */
+export const PUSH_CLEANUP_KEY = 'push:cleanup';
+
+export function markPushCleanupPending(): void {
+  try {
+    localStorage.setItem(PUSH_CLEANUP_KEY, '1');
+  } catch {
+    // storage unavailable: only the in-flight teardown can finish the job
+  }
+}
+
+export function clearPushCleanupPending(): void {
+  try {
+    localStorage.removeItem(PUSH_CLEANUP_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function isPushCleanupPending(): boolean {
+  try {
+    return localStorage.getItem(PUSH_CLEANUP_KEY) !== null;
   } catch {
     return false;
   }
@@ -110,6 +157,52 @@ export async function waitForPushGuardDrop(): Promise<void> {
     await guardDrop;
   } catch {
     // the guard already swallows its own errors
+  }
+}
+
+/**
+ * The browser half of a logout's push teardown: unsubscribe `subscription`
+ * unless the endpoint is claimed (see `isPushEndpointClaimed`). It is a local
+ * operation on an endpoint the outgoing account registered, so it needs no
+ * credentials and runs whoever is signed in by now. Settles the pending
+ * cleanup flag either way; a rejected unsubscribe leaves the flag for the
+ * next page load and rethrows.
+ */
+export async function dropPushSubscriptionUnlessClaimed(
+  subscription: Pick<PushSubscription, 'unsubscribe'>
+): Promise<void> {
+  // No await between this check and the unsubscribe call.
+  if (!isPushEndpointClaimed()) {
+    const dropping = subscription.unsubscribe();
+    guardDrop = dropping; // enable() waits for this before reusing a subscription
+    try {
+      await dropping;
+    } finally {
+      if (guardDrop === dropping) guardDrop = null;
+    }
+  }
+  clearPushCleanupPending();
+}
+
+/**
+ * Finish a logout's push teardown that did not complete (flag still set). Run
+ * on every page load, signed in or not, so it also covers pages without the
+ * dashboard's ownership guard (the onboarding picker, the auth pages). Never
+ * throws.
+ */
+export async function finishPendingPushCleanup(): Promise<void> {
+  try {
+    if (!isPushCleanupPending()) return;
+    if (!isPushSupported()) return;
+    const registration = await navigator.serviceWorker.getRegistration(SERVICE_WORKER_URL);
+    const subscription = await registration?.pushManager.getSubscription();
+    if (!subscription) {
+      clearPushCleanupPending();
+      return;
+    }
+    await dropPushSubscriptionUnlessClaimed(subscription);
+  } catch {
+    // best effort: the flag stays, and the next page load tries again
   }
 }
 

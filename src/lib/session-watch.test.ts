@@ -279,6 +279,67 @@ describe('session watch', () => {
       expect(localStorage.getItem('refreshToken')).toBe('refresh-user-b-a');
     });
 
+    it("treats its own refresh installing a different account as a handover, not an own write", async () => {
+      setTokens(tokenFor('user-a'), 'refresh-user-a');
+      const { deps } = started('/customer/requests');
+      // user-b signed in elsewhere and this tab has not heard yet (no check).
+      elsewhere.signIn('user-b');
+      const respond = (status: number, body: unknown) => ({
+        ok: status < 300,
+        status,
+        json: async () => body,
+        text: async () => JSON.stringify(body),
+      });
+      let sends = 0;
+      global.fetch = jest.fn(async (input: RequestInfo | URL) => {
+        if (String(input).includes('/auth/refresh')) {
+          // The stored refresh token is user-b's, so the API renews user-b.
+          return respond(200, {
+            data: {
+              tokens: { accessToken: tokenFor('user-b', 'rotated'), refreshToken: 'refresh-user-b-2' },
+            },
+          });
+        }
+        sends += 1;
+        return sends === 1 ? respond(401, { message: 'Unauthorized' }) : respond(200, { data: [] });
+      }) as unknown as typeof fetch;
+
+      await apiClient.get('/customer/requests');
+
+      expect(localStorage.getItem('refreshToken')).toBe('refresh-user-b-2');
+      expect(deps.dropCache).toHaveBeenCalledTimes(1);
+      expect(deps.navigate).toHaveBeenCalledTimes(1);
+      expect(deps.navigate).toHaveBeenCalledWith('/onboarding');
+    });
+
+    it('does nothing when its own refresh renews the account it is working as', async () => {
+      setTokens(tokenFor('user-a'), 'refresh-user-a');
+      const { deps } = started('/customer/requests');
+      const respond = (status: number, body: unknown) => ({
+        ok: status < 300,
+        status,
+        json: async () => body,
+        text: async () => JSON.stringify(body),
+      });
+      let sends = 0;
+      global.fetch = jest.fn(async (input: RequestInfo | URL) => {
+        if (String(input).includes('/auth/refresh')) {
+          return respond(200, {
+            data: {
+              tokens: { accessToken: tokenFor('user-a', 'rotated'), refreshToken: 'refresh-user-a-2' },
+            },
+          });
+        }
+        sends += 1;
+        return sends === 1 ? respond(401, { message: 'Unauthorized' }) : respond(200, { data: [] });
+      }) as unknown as typeof fetch;
+
+      await apiClient.get('/customer/requests');
+
+      expect(deps.dropCache).not.toHaveBeenCalled();
+      expect(deps.navigate).not.toHaveBeenCalled();
+    });
+
     it('does not fight a sign-in this tab made itself', async () => {
       setTokens(tokenFor('user-a'), 'refresh-user-a');
       const { deps } = started('/onboarding');

@@ -159,6 +159,56 @@ describe('AdminLayout guard', () => {
     expect(removeQueries).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['with a cached admin', admin],
+    ['with no cached account', undefined],
+  ])('settles on a Retry panel when the re-check is refused again (%s)', (_case, data) => {
+    const error = new SessionChangedError('/users/me');
+    const refused = (errorUpdateCount: number, fetchStatus = 'idle') => ({
+      data,
+      fetchStatus,
+      isError: true,
+      error,
+      errorUpdateCount,
+      refetch,
+    });
+    query = refused(1);
+    const { rerender } = render(page());
+    // The first refusal is re-checked automatically, behind the spinner.
+    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
+
+    query = refused(1, 'fetching');
+    rerender(page());
+    expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
+
+    // Refused a second time: not re-sent on its own, and not a perpetual spinner.
+    query = refused(2);
+    rerender(page());
+    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText('ada@example.com')).not.toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+    expect(removeQueries).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(refetch).toHaveBeenCalledTimes(2);
+    query = refused(2, 'fetching');
+    rerender(page());
+    expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
+
+    // Fail, retry, fail again: Retry is visible again.
+    query = refused(3);
+    rerender(page());
+    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+    expect(refetch).toHaveBeenCalledTimes(2);
+
+    // And it recovers for whoever is signed in now.
+    query = { data: { id: '2', role: 'ADMIN' }, fetchStatus: 'idle', isError: false, error: null, refetch };
+    rerender(page());
+    expect(screen.getByText('ada@example.com')).toBeInTheDocument();
+  });
+
   it('does not purge admin data on a transient 503', () => {
     query = { data: admin, fetchStatus: 'idle', isError: true, error: { statusCode: 503 }, refetch };
     render(ui());

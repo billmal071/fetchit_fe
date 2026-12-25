@@ -23,7 +23,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const queryClient = useQueryClient();
   // Always re-read the account: a role changed in the database must not be
   // overruled by a `users/me` cached before the change.
-  const { data: user, fetchStatus, isError, error, refetch } = useCurrentUser({ refetchOnMount: 'always' });
+  const { data: user, fetchStatus, isError, error, errorUpdateCount, refetch } = useCurrentUser({
+    refetchOnMount: 'always',
+  });
   // Gate on the first fresh read only. Later background refetches (focus,
   // reconnect, invalidation) must not blank the page the admin is working on.
   // A failed first read does not count: a cached admin shell must not render then.
@@ -34,6 +36,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   // nothing is purged and nobody is sent to login.
   const isSuperseded = isError && isSessionChangedError(error);
   const isRejected = isError && !isSuperseded && (status === 401 || status === 403);
+  // The refusal the automatic re-check below answers (its error count), or
+  // null outside a superseded episode. A later refusal in the same episode has
+  // a different count: the re-check ran and was refused too. That one settles
+  // on a Retry panel instead of the spinner, and is not re-sent on its own.
+  const [firstRefusal, setFirstRefusal] = useState<number | null>(null);
+  if (isSuperseded && firstRefusal === null) setFirstRefusal(errorUpdateCount);
+  if (!isSuperseded && firstRefusal !== null) setFirstRefusal(null);
+  const isRefusedAgain =
+    isSuperseded && fetchStatus === 'idle' && firstRefusal !== null && errorUpdateCount !== firstRefusal;
   const [confirmed, setConfirmed] = useState(false);
   if (!confirmed && user && fetchStatus === 'idle' && !isError) setConfirmed(true);
   const isChecking = !user || !confirmed || isRejected || isSuperseded;
@@ -58,9 +69,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, [isRejected, queryClient]);
 
   useEffect(() => {
-    // Re-verify as whoever is signed in now. That read starts under the new
-    // account, so it cannot be refused the same way unless the account changes
-    // again.
+    // Re-verify as whoever is signed in now, once per episode. That read starts
+    // under the new account, so it is only refused the same way if the session
+    // changes again; then the Retry panel takes over (`isRefusedAgain`).
     if (isSuperseded) void refetch();
   }, [isSuperseded, refetch]);
 
@@ -78,7 +89,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   // The first fresh read failed (e.g. 503) while a cached account exists: say
   // so and offer a retry. Admin content stays hidden until a read succeeds.
-  if (isError && user && !confirmed && !isRejected && !isSuperseded) {
+  // The same panel when a superseded check was re-sent and refused again.
+  if ((isError && user && !confirmed && !isRejected && !isSuperseded) || isRefusedAgain) {
     return (
       <div className="bg-surface flex min-h-screen flex-col items-center justify-center gap-3 p-4 text-center">
         <p role="alert" className="text-sm">

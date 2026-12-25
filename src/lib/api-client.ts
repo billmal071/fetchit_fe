@@ -2,6 +2,7 @@ import { env } from '@/config/env';
 import { endPushSession } from '@/lib/push-session';
 import { purgeLegacyDrafts } from '@/lib/onboarding-draft';
 import {
+  noteOwnSessionRefresh,
   noteOwnSessionWrite,
   reportSessionChanged,
   type StoredSession,
@@ -201,11 +202,15 @@ const clearCookie = (): void => {
   document.cookie = `${TOKEN_KEYS.ACCESS_TOKEN}=; path=/; max-age=0; SameSite=Lax`;
 };
 
-export const setTokens = (accessToken: string, refreshToken: string): void => {
-  if (typeof window === 'undefined') return;
+const storeTokens = (accessToken: string, refreshToken: string): void => {
   localStorage.setItem(TOKEN_KEYS.ACCESS_TOKEN, accessToken);
   localStorage.setItem(TOKEN_KEYS.REFRESH_TOKEN, refreshToken);
   writeCookie(accessToken);
+};
+
+export const setTokens = (accessToken: string, refreshToken: string): void => {
+  if (typeof window === 'undefined') return;
+  storeTokens(accessToken, refreshToken);
   noteOwnSessionWrite();
 };
 
@@ -266,21 +271,68 @@ export interface SessionClaim {
   userId: string | null;
 }
 
+/** Account the stored tokens name: the access token's, else the refresh token's. */
+const storedUserId = (): string | null =>
+  getSessionUserId() ?? tokenSubject(getRefreshToken());
+
 export const claimSession = (): SessionClaim => ({
   refreshToken: getRefreshToken(),
-  userId: getSessionUserId(),
+  userId: storedUserId(),
 });
 
 /**
- * True while the stored session is the one `claim` was taken from: the same
- * refresh token, or (after a rotation) the same account. Also true when nothing
- * is stored, since then there is nobody else's session to protect.
+ * Refresh tokens this tab rotated, old to new. A rotation keeps the session it
+ * renews, and this is the only proof of that when the tokens name no account.
+ * Bounded: a claim only ever looks a few rotations back.
+ */
+const rotations = new Map<string, string>();
+const MAX_ROTATIONS = 16;
+
+const noteRotation = (from: string, to: string): void => {
+  if (from === to) return;
+  rotations.set(from, to);
+  if (rotations.size > MAX_ROTATIONS) {
+    const oldest = rotations.keys().next().value;
+    if (oldest !== undefined) rotations.delete(oldest);
+  }
+};
+
+/** True when `stored` was reached from `claimed` through this tab's own rotations. */
+const rotatedFrom = (claimed: string | null, stored: string): boolean => {
+  let token = claimed;
+  for (let step = 0; token !== null && step < MAX_ROTATIONS; step += 1) {
+    token = rotations.get(token) ?? null;
+    if (token === stored) return true;
+  }
+  return false;
+};
+
+/**
+ * True while the stored session is the one `claim` was taken from. It is when
+ * any of these holds:
+ *
+ *  - nothing is stored (there is nobody else's session to protect);
+ *  - the refresh token is the claimed one;
+ *  - the refresh token is one this tab's own refresh rotated the claimed one
+ *    into. Needed when the claim names no account (a refresh token with no
+ *    readable access token): the first authenticated call then rotates the
+ *    tokens, and without this the logout that made the call no longer
+ *    recognised its own session and left it signed in;
+ *  - the stored tokens name the claimed account (a rotation made elsewhere).
+ *
+ * Anything else is treated as someone else's session, including the one case
+ * that cannot be told apart: a claim with no account id whose tokens were
+ * replaced from another tab. That is either the same account's rotation there
+ * or a different account's sign-in, and ending a session on a guess would
+ * sign a stranger out, so it is left alone. A sign-in never matches the
+ * rotation rule: its refresh token did not come out of the claimed one.
  */
 export const sessionStillHeldBy = (claim: SessionClaim): boolean => {
   const refreshToken = getRefreshToken();
   if (refreshToken === null && getAccessToken() === null) return true;
   if (refreshToken !== null && refreshToken === claim.refreshToken) return true;
-  return claim.userId !== null && getSessionUserId() === claim.userId;
+  if (refreshToken !== null && rotatedFrom(claim.refreshToken, refreshToken)) return true;
+  return claim.userId !== null && storedUserId() === claim.userId;
 };
 
 /**
@@ -369,7 +421,11 @@ class ApiClient {
         }
         // No await between this check and the write.
         if (superseded()) throw new RefreshSupersededError();
-        setTokens(tokens.accessToken, tokens.refreshToken);
+        noteRotation(refreshToken, tokens.refreshToken);
+        storeTokens(tokens.accessToken, tokens.refreshToken);
+        // Not an own write: it renewed whatever was stored, which is another
+        // account's when its sign-in elsewhere has not reached this tab yet.
+        noteOwnSessionRefresh();
       } catch (error) {
         if (error instanceof ApiError || error instanceof RefreshSupersededError) throw error;
         // The request itself failed (network). Same rule: only our own session.

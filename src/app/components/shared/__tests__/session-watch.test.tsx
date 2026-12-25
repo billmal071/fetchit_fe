@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import { SessionWatch } from '../session-watch';
 
 /** An unsigned JWT-shaped token whose payload names `sub`. */
@@ -97,6 +97,42 @@ describe('SessionWatch', () => {
     document.dispatchEvent(new Event('visibilitychange'));
 
     expect(navigate).toHaveBeenCalledWith('/onboarding');
+  });
+
+  describe('a push teardown a logout left unfinished', () => {
+    const unsubscribe = jest.fn().mockResolvedValue(true);
+    beforeEach(() => {
+      unsubscribe.mockClear();
+      Object.defineProperty(navigator, 'serviceWorker', {
+        value: {
+          getRegistration: jest.fn().mockResolvedValue({
+            pushManager: { getSubscription: jest.fn().mockResolvedValue({ unsubscribe }) },
+          }),
+        },
+        configurable: true,
+      });
+      (window as unknown as Record<string, unknown>).PushManager = class {};
+      (window as unknown as Record<string, unknown>).Notification = class {};
+    });
+    afterEach(() => {
+      delete (navigator as unknown as Record<string, unknown>).serviceWorker;
+      delete (window as unknown as Record<string, unknown>).PushManager;
+      delete (window as unknown as Record<string, unknown>).Notification;
+    });
+
+    it('is finished on the next page load, wherever that is (here: the onboarding picker)', async () => {
+      window.history.replaceState(null, '', '/onboarding');
+      localStorage.setItem('push:cleanup', '1');
+      mount();
+      await waitFor(() => expect(unsubscribe).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(localStorage.getItem('push:cleanup')).toBeNull());
+    });
+
+    it('touches nothing when no cleanup is pending', async () => {
+      mount();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(unsubscribe).not.toHaveBeenCalled();
+    });
   });
 
   it('stops listening when unmounted', () => {
