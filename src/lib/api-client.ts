@@ -75,6 +75,18 @@ export class SessionChangedError extends ApiError {
   }
 }
 
+/**
+ * A token refresh whose credentials were replaced in storage (another sign-in,
+ * here or in another tab) before its response arrived. Its result was dropped
+ * and storage was left alone. Never leaves this module.
+ */
+class RefreshSupersededError extends Error {
+  constructor() {
+    super('Token refresh superseded');
+    this.name = 'RefreshSupersededError';
+  }
+}
+
 const TOKEN_KEYS = {
   ACCESS_TOKEN: 'accessToken',
   REFRESH_TOKEN: 'refreshToken',
@@ -201,6 +213,44 @@ const sessionMovedOn = (startedAs: string | null): boolean => {
   return current !== null && current !== startedAs;
 };
 
+/**
+ * The credentials a piece of work installed or started under, so it can tell
+ * later whether the stored session is still its own. Storage is shared with
+ * every tab, so "later" includes a sign-in that happened somewhere else.
+ */
+export interface SessionClaim {
+  refreshToken: string | null;
+  userId: string | null;
+}
+
+export const claimSession = (): SessionClaim => ({
+  refreshToken: getRefreshToken(),
+  userId: getSessionUserId(),
+});
+
+/**
+ * True while the stored session is the one `claim` was taken from: the same
+ * refresh token, or (after a rotation) the same account. Also true when nothing
+ * is stored, since then there is nobody else's session to protect.
+ */
+export const sessionStillHeldBy = (claim: SessionClaim): boolean => {
+  const refreshToken = getRefreshToken();
+  if (refreshToken === null && getAccessToken() === null) return true;
+  if (refreshToken !== null && refreshToken === claim.refreshToken) return true;
+  return claim.userId !== null && getSessionUserId() === claim.userId;
+};
+
+/**
+ * `clearTokens`, but only for the session `claim` was taken from. A failed
+ * sign-in or a logout that finishes after another account signed in must not
+ * sign that account out. Returns whether the credentials were cleared.
+ */
+export const clearTokensIfHeldBy = (claim: SessionClaim): boolean => {
+  if (!sessionStillHeldBy(claim)) return false;
+  clearTokens();
+  return true;
+};
+
 class ApiClient {
   private baseUrl: string;
   private isRefreshing = false;
@@ -217,11 +267,24 @@ class ApiClient {
 
     this.isRefreshing = true;
     this.refreshPromise = (async () => {
+      // The refresh token this attempt sent, once it has read one.
+      let sent: string | null = null;
       try {
         const refreshToken = getRefreshToken();
         if (!refreshToken) {
           throw new ApiError('No refresh token available', 401, 'Unauthorized');
         }
+        // This refresh speaks for the session that holds `refreshToken`. If the
+        // stored one is different when the response lands, someone else signed
+        // in meanwhile: neither install this result over their tokens nor clear
+        // them because it failed. Compared on the refresh token, so it also
+        // holds when the access token names no account.
+        sent = refreshToken;
+        const superseded = (): boolean => getRefreshToken() !== refreshToken;
+        const endOwnSession = (): void => {
+          if (superseded()) throw new RefreshSupersededError();
+          clearTokens();
+        };
 
         const response = await fetch(`${this.baseUrl}/auth/refresh`, {
           method: 'POST',
@@ -235,12 +298,12 @@ class ApiClient {
         try {
           responseData = await response.json();
         } catch {
-          clearTokens();
+          endOwnSession();
           throw new ApiError('Invalid response from server', response.status, 'Bad Response');
         }
 
         if (!response.ok) {
-          clearTokens();
+          endOwnSession();
           const errorResponse = responseData as ApiErrorResponse;
           throw new ApiError(
             errorResponse.message || 'Token refresh failed',
@@ -258,16 +321,18 @@ class ApiClient {
         const successResponse = responseData as ApiSuccessResponse<RefreshTokenResponse>;
         const tokens = successResponse.data?.tokens;
         if (!tokens?.accessToken || !tokens?.refreshToken) {
-          clearTokens();
+          endOwnSession();
           throw new ApiError('Malformed refresh response', 401, 'Refresh Failed');
         }
+        // No await between this check and the write.
+        if (superseded()) throw new RefreshSupersededError();
         setTokens(tokens.accessToken, tokens.refreshToken);
       } catch (error) {
-        if (!(error instanceof ApiError)) {
-          clearTokens();
-          throw new ApiError('Token refresh failed', 401, 'Refresh Failed');
-        }
-        throw error;
+        if (error instanceof ApiError || error instanceof RefreshSupersededError) throw error;
+        // The request itself failed (network). Same rule: only our own session.
+        if (sent !== null && getRefreshToken() !== sent) throw new RefreshSupersededError();
+        clearTokens();
+        throw new ApiError('Token refresh failed', 401, 'Refresh Failed');
       } finally {
         this.isRefreshing = false;
         this.refreshPromise = null;
@@ -350,6 +415,17 @@ class ApiClient {
         try {
           await this.refreshAccessToken();
         } catch (refreshError) {
+          // The stored credentials were replaced while the refresh was in
+          // flight, and its result was dropped. Whoever holds the session now
+          // has a healthy one: do not end it.
+          if (refreshError instanceof RefreshSupersededError && getRefreshToken() !== null) {
+            // Same account, newer tokens (another tab refreshed or signed in
+            // again): send once more with those.
+            if (startedAs !== null && getSessionUserId() === startedAs) {
+              return this.request<T>(method, endpoint, data, config, retryCount + 1);
+            }
+            throw new SessionChangedError(endpoint);
+          }
           // An account suspended mid-session fails here, at refresh — say so
           // on the login page rather than calling it an expired session.
           const suspended =

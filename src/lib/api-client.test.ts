@@ -111,9 +111,17 @@ describe('apiClient 401 retry across a session change', () => {
   /**
    * First hit on any non-refresh endpoint 401s, later ones succeed.
    * `onFirst401` / `onRefresh` run while that response is "in flight", which is
-   * where another account signs in.
+   * where another account signs in. `onRefresh` runs after the refresh request
+   * was sent (so it carries the outgoing account's refresh token) and before
+   * its response resolves; `refreshResponse` replaces that response.
    */
-  const mockApi = (hooks: { onFirst401?: () => void; onRefresh?: () => void } = {}) => {
+  const mockApi = (
+    hooks: {
+      onFirst401?: () => void;
+      onRefresh?: () => void;
+      refreshResponse?: () => Response | Promise<Response>;
+    } = {}
+  ) => {
     calls = [];
     let sends = 0;
     global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -122,6 +130,7 @@ describe('apiClient 401 retry across a session change', () => {
       calls.push({ url, method: init?.method, auth });
       if (url.includes('/auth/refresh')) {
         hooks.onRefresh?.();
+        if (hooks.refreshResponse) return hooks.refreshResponse();
         const sent = JSON.parse(String(init?.body)) as { refreshToken: string };
         // The API rotates the session the refresh token belongs to.
         const sub = sent.refreshToken.replace('refresh-', '');
@@ -201,28 +210,125 @@ describe('apiClient 401 retry across a session change', () => {
     }
   );
 
-  it('does not replay a mutation when the account changes during the refresh itself', async () => {
-    // The refresh response lands as user-b's (the sign-in swapped the stored
-    // refresh token just before it was read), so the retry would go out as b.
-    let swapped = false;
-    const realGetItem = Storage.prototype.getItem;
-    jest.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key) {
-      if (key === 'refreshToken' && !swapped) {
-        swapped = true;
-        setTokens(tokenFor('user-b'), 'refresh-user-b');
-      }
-      return realGetItem.call(this, key);
-    });
-    mockApi();
+  const signInAsB = () => setTokens(tokenFor('user-b'), 'refresh-user-b');
+  const expectUserBUntouched = () => {
+    expect(localStorage.getItem('accessToken')).toBe(tokenFor('user-b'));
+    expect(localStorage.getItem('refreshToken')).toBe('refresh-user-b');
+    expect(document.cookie).toContain(`accessToken=${tokenFor('user-b')}`);
+  };
+
+  it('drops a refresh response that lands after another account signed in', async () => {
+    // user-a's refresh is already on the wire when user-b signs in, and the
+    // API answers it with user-a's rotated tokens.
+    mockApi({ onRefresh: signInAsB });
 
     await expect(apiClient.patch('/handyman/profile', { bio: 'mine' })).rejects.toBeInstanceOf(
       SessionChangedError
     );
 
-    expect(sendsTo('/auth/refresh')).toHaveLength(1);
+    const refreshes = sendsTo('/auth/refresh');
+    expect(refreshes).toHaveLength(1);
     expect(sendsTo('/handyman/profile')).toHaveLength(1);
-    // user-b stays signed in.
-    expect(localStorage.getItem('refreshToken')).toBe('refresh-user-b');
+    expect(calls.some((call) => call.auth === `Bearer ${tokenFor('user-b')}`)).toBe(false);
+    // user-a's tokens were not written over user-b's.
+    expectUserBUntouched();
+  });
+
+  it('drops that response too when the outgoing access token names no account', async () => {
+    localStorage.setItem('accessToken', 'opaque-token');
+    mockApi({ onRefresh: signInAsB });
+
+    await expect(apiClient.get('/handyman/profile')).rejects.toBeInstanceOf(SessionChangedError);
+
+    expect(sendsTo('/handyman/profile')).toHaveLength(1);
+    expectUserBUntouched();
+  });
+
+  it.each([
+    [
+      'is refused',
+      () => json(401, { success: false, statusCode: 401, message: 'Invalid refresh token' }),
+    ],
+    ['is malformed', () => ok({})],
+    [
+      'is not JSON',
+      () =>
+        ({
+          ok: false,
+          status: 502,
+          json: async () => {
+            throw new Error('not json');
+          },
+        }) as unknown as Response,
+    ],
+    [
+      'never arrives',
+      () => {
+        throw new TypeError('Failed to fetch');
+      },
+    ],
+  ] as const)(
+    "keeps the next account's session when the outgoing refresh %s",
+    async (_case, refreshResponse) => {
+      mockApi({ onRefresh: signInAsB, refreshResponse });
+
+      await expect(apiClient.patch('/handyman/profile', { bio: 'mine' })).rejects.toBeInstanceOf(
+        SessionChangedError
+      );
+
+      expect(sendsTo('/handyman/profile')).toHaveLength(1);
+      // Not cleared, not ended: user-b stays signed in.
+      expectUserBUntouched();
+    }
+  );
+
+  it('still ends the session when its own refresh is refused', async () => {
+    mockApi({
+      refreshResponse: () =>
+        json(401, { success: false, statusCode: 401, message: 'Invalid refresh token' }),
+    });
+
+    const error = (await apiClient
+      .patch('/handyman/profile', { bio: 'mine' })
+      .catch((caught: unknown) => caught)) as ApiError;
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).not.toBeInstanceOf(SessionChangedError);
+    expect(localStorage.getItem('accessToken')).toBeNull();
+    expect(localStorage.getItem('refreshToken')).toBeNull();
+  });
+
+  it('retries with the stored tokens when the same account was refreshed elsewhere', async () => {
+    // Another tab rotated this account's tokens first, so this refresh loses.
+    const rotated = tokenFor('user-a', 'other-tab');
+    mockApi({
+      onRefresh: () => setTokens(rotated, 'refresh-user-a-2'),
+      refreshResponse: () =>
+        json(401, { success: false, statusCode: 401, message: 'Invalid refresh token' }),
+    });
+
+    await expect(apiClient.patch('/handyman/profile', { bio: 'mine' })).resolves.toMatchObject({
+      data: { id: 'saved' },
+    });
+
+    const sends = sendsTo('/handyman/profile');
+    expect(sends).toHaveLength(2);
+    expect(sends[1].auth).toBe(`Bearer ${rotated}`);
+    expect(localStorage.getItem('refreshToken')).toBe('refresh-user-a-2');
+  });
+
+  it('does not bring a session back when it was signed out during the refresh', async () => {
+    mockApi({ onRefresh: () => clearTokens() });
+
+    const error = (await apiClient
+      .patch('/handyman/profile', { bio: 'mine' })
+      .catch((caught: unknown) => caught)) as ApiError;
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).not.toBeInstanceOf(SessionChangedError);
+    expect(sendsTo('/handyman/profile')).toHaveLength(1);
+    expect(localStorage.getItem('accessToken')).toBeNull();
+    expect(localStorage.getItem('refreshToken')).toBeNull();
   });
 
   it('still ends the session when it was signed out, not handed to another account', async () => {
