@@ -89,10 +89,11 @@ export function onPushRemoved(listener: () => void): () => void {
 let enabling = 0;
 
 /**
- * Hold back this tab's own recovery while its enable() runs: the owner is
- * named only once the backend accepted the endpoint, so until then a token
- * refresh here would find an unmarked subscription. enable() re-checks
- * everything itself before naming the owner. Returns the release.
+ * Hold back this tab's own ownership check while its enable() runs: the owner
+ * is named only once the backend accepted the endpoint, so until then a token
+ * refresh here would find an unmarked subscription. A pending removal is not
+ * held back. enable() re-checks everything itself before naming the owner.
+ * Returns the release.
  */
 export function holdPushRecovery(): () => void {
   enabling += 1;
@@ -107,29 +108,57 @@ const currentSubscription = async (): Promise<PushSubscription | null> => {
 };
 
 /**
- * Remove this browser's push subscription, whoever made it. Unconditional and
- * idempotent, unless `only` names an endpoint: the Turn off switch passes the
- * one it looked at, so a replacement made since is left alone. Needs no network or credentials (once the browser unsubscribes,
+ * SESSION removal: remove this browser's push subscription, whoever made it.
+ * For a session end, an account change, and recovery. Unconditional and
+ * idempotent. Needs no network or credentials (once the browser unsubscribes,
  * the push service rejects the endpoint and the backend drops the row on its
  * next send). The removal is begun synchronously, before the first await, and
  * the flag is cleared only once a fresh lookup confirms no subscription is
  * left. Any failure leaves the flag for the next page load
  * (`recoverPushSubscription`). Never throws; resolves true when confirmed gone.
  */
-export async function removePushSubscription(only?: string): Promise<boolean> {
+export async function removePushSubscription(): Promise<boolean> {
   const mark = beginPushRemoval();
-  const targeted = (subscription: PushSubscription | null): subscription is PushSubscription =>
-    subscription !== null && (only === undefined || subscription.endpoint === only);
   try {
     const found = isPushSupported() ? await currentSubscription() : null;
-    if (targeted(found)) {
+    if (found) {
       await found.unsubscribe();
-      if (targeted(await currentSubscription())) return false;
+      if (await currentSubscription()) return false;
     }
-    // Again: an enable() elsewhere may have named an owner for what was just
-    // removed. Not when a replacement was left alone: that marker is its own.
-    if (found === null || targeted(found)) remove(PUSH_OWNER_KEY);
+    // Again: an enable() elsewhere may have named an owner for what was just removed.
+    remove(PUSH_OWNER_KEY);
     if (read(PUSH_CLEANUP_KEY) === mark) remove(PUSH_CLEANUP_KEY);
+    removalListeners.forEach((listener) => listener());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * TARGETED removal: remove the one subscription a user action looked at or
+ * made (Turn off, the rollback of a failed enable), and nothing else. It
+ * looks first: when the browser holds anything other than `endpoint`, it
+ * changes nothing, neither the owner marker nor the pending flag, which then
+ * belong to a different subscription or to a session removal. On a match it
+ * flags the removal like a session removal does, but never overwrites or
+ * clears a flag it did not write. Never throws; resolves true when `endpoint`
+ * is not, or is no longer, what the browser holds.
+ */
+export async function removePushSubscriptionAt(endpoint: string): Promise<boolean> {
+  try {
+    const found = isPushSupported() ? await currentSubscription() : null;
+    if (found?.endpoint !== endpoint) return true;
+    // Same tick as the lookup: the marker and the flag are about this endpoint.
+    let mark: string | null = null;
+    if (!isPushCleanupPending()) mark = beginPushRemoval();
+    else remove(PUSH_OWNER_KEY);
+    await found.unsubscribe();
+    const left = await currentSubscription();
+    if (left?.endpoint === endpoint) return false;
+    // Again, as a session removal does; not when another subscription is there now.
+    if (left === null) remove(PUSH_OWNER_KEY);
+    if (mark !== null && read(PUSH_CLEANUP_KEY) === mark) remove(PUSH_CLEANUP_KEY);
     removalListeners.forEach((listener) => listener());
     return true;
   } catch {
@@ -143,16 +172,22 @@ export async function removePushSubscription(only?: string): Promise<boolean> {
  * subscription that is not provably the signed-in user's (no owner marker, a
  * marker naming someone else, or nobody signed in). It does not wait for an
  * enable() in flight in another tab; that enable() notices and reports a
- * failure. Never throws.
+ * failure. This tab's own enable() holds back only the ownership check: a
+ * pending removal is always finished, and the enable() then fails its verify.
+ * Never throws.
  */
 export async function recoverPushSubscription(signedInUserId: () => string | null): Promise<void> {
-  if (enabling > 0) return;
   try {
     if (!isPushCleanupPending()) {
+      if (enabling > 0) return;
       if (!isPushSupported() || !(await currentSubscription())) return;
       // Re-read after the await, and decide in the same tick.
       const userId = signedInUserId();
-      if (userId !== null && getPushOwner() === userId && !isPushCleanupPending()) return;
+      if (
+        !isPushCleanupPending() &&
+        (enabling > 0 || (userId !== null && getPushOwner() === userId))
+      )
+        return;
     }
   } catch {
     // Cannot tell what this browser holds: leave the flag so the next load retries.

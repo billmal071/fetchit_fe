@@ -3,9 +3,11 @@ import {
   PUSH_OWNER_KEY,
   endPushSession,
   getPushOwner,
+  holdPushRecovery,
   isPushCleanupPending,
   recoverPushSubscription,
   removePushSubscription,
+  removePushSubscriptionAt,
   setPushOwner,
 } from './push-session';
 import {
@@ -82,24 +84,6 @@ describe('removePushSubscription', () => {
     expect(isPushCleanupPending()).toBe(false);
   });
 
-  it('given an endpoint, leaves a different subscription and its owner alone', async () => {
-    const replacement = await browser.subscribe();
-    const removing = removePushSubscription('https://push/gone');
-    setPushOwner('user-2'); // the replacement's enable names its owner meanwhile
-    await expect(removing).resolves.toBe(true);
-    expect(browser.current).toBe(replacement);
-    expect(getPushOwner()).toBe('user-2');
-    expect(isPushCleanupPending()).toBe(false);
-  });
-
-  it('given the endpoint the browser holds, removes it', async () => {
-    const subscription = await browser.subscribe();
-    setPushOwner('user-1');
-    await expect(removePushSubscription(subscription.endpoint)).resolves.toBe(true);
-    expect(browser.current).toBeNull();
-    expect(getPushOwner()).toBeNull();
-  });
-
   it('is idempotent: nothing to remove still settles the flag', async () => {
     await expect(removePushSubscription()).resolves.toBe(true);
     await expect(removePushSubscription()).resolves.toBe(true);
@@ -156,6 +140,86 @@ describe('removePushSubscription', () => {
     await expect(removing).resolves.toBe(true);
 
     expect(isPushCleanupPending()).toBe(true);
+  });
+});
+
+describe('removePushSubscriptionAt (one endpoint, for a user action)', () => {
+  it('removes the endpoint the browser holds, with its owner marker and its own flag', async () => {
+    const subscription = await browser.subscribe();
+    setPushOwner('user-1');
+    const removing = removePushSubscriptionAt(subscription.endpoint);
+    // It looks first: nothing is written before the lookup answered.
+    expect(isPushCleanupPending()).toBe(false);
+    expect(getPushOwner()).toBe('user-1');
+    await expect(removing).resolves.toBe(true);
+    expect(browser.current).toBeNull();
+    expect(getPushOwner()).toBeNull();
+    expect(isPushCleanupPending()).toBe(false);
+  });
+
+  it('keeps the owner marker a replacement already had when it was called', async () => {
+    const replacement = await browser.subscribe();
+    setPushOwner('user-2'); // the replacement finished enabling before this call
+
+    await expect(removePushSubscriptionAt('https://push/gone')).resolves.toBe(true);
+
+    expect(browser.current).toBe(replacement);
+    expect(browser.unsubscribes).toBe(0);
+    expect(getPushOwner()).toBe('user-2');
+    expect(isPushCleanupPending()).toBe(false);
+    // So the next recovery keeps it.
+    await recoverPushSubscription(() => 'user-2');
+    expect(browser.current).toBe(replacement);
+  });
+
+  it('neither overwrites nor clears a pending session cleanup when the browser holds a different endpoint', async () => {
+    const live = await browser.subscribe();
+    localStorage.setItem(PUSH_CLEANUP_KEY, 'session-end'); // an interrupted session-end removal
+
+    const removing = removePushSubscriptionAt('https://push/older');
+    expect(localStorage.getItem(PUSH_CLEANUP_KEY)).toBe('session-end');
+    await expect(removing).resolves.toBe(true);
+
+    expect(localStorage.getItem(PUSH_CLEANUP_KEY)).toBe('session-end');
+    expect(browser.current).toBe(live);
+    // The session-end removal is still owed, and recovery still does it.
+    await recoverPushSubscription(() => 'user-1');
+    expect(browser.current).toBeNull();
+    expect(isPushCleanupPending()).toBe(false);
+  });
+
+  it('removes its endpoint but leaves a flag it did not write', async () => {
+    const subscription = await browser.subscribe();
+    localStorage.setItem(PUSH_CLEANUP_KEY, 'session-end');
+
+    await expect(removePushSubscriptionAt(subscription.endpoint)).resolves.toBe(true);
+
+    expect(browser.current).toBeNull();
+    expect(localStorage.getItem(PUSH_CLEANUP_KEY)).toBe('session-end');
+  });
+
+  it('changes nothing when the browser holds no subscription', async () => {
+    setPushOwner('user-1');
+    await expect(removePushSubscriptionAt('https://push/gone')).resolves.toBe(true);
+    expect(getPushOwner()).toBe('user-1');
+    expect(isPushCleanupPending()).toBe(false);
+  });
+
+  it('leaves its flag for recovery when unsubscribe rejects', async () => {
+    const subscription = await browser.subscribe();
+    browser.failUnsubscribe = true;
+    await expect(removePushSubscriptionAt(subscription.endpoint)).resolves.toBe(false);
+    expect(browser.current).toBe(subscription);
+    expect(isPushCleanupPending()).toBe(true);
+  });
+
+  it('reports failure, and writes nothing, when it cannot look', async () => {
+    const subscription = await browser.subscribe();
+    setPushOwner('user-1');
+    browser.failLookup = true;
+    await expect(removePushSubscriptionAt(subscription.endpoint)).resolves.toBe(false);
+    expect(getPushOwner()).toBe('user-1');
+    expect(isPushCleanupPending()).toBe(false);
   });
 });
 
@@ -269,6 +333,36 @@ describe('recoverPushSubscription (every page load)', () => {
     await recoverPushSubscription(() => 'user-1');
     expect(browser.unsubscribes).toBe(0);
     expect(isPushCleanupPending()).toBe(false);
+  });
+});
+
+describe('recoverPushSubscription while this tab is enabling', () => {
+  it('still finishes a pending removal: the hold only covers the ownership check', async () => {
+    await browser.subscribe();
+    const release = holdPushRecovery();
+    // A session end whose removal the browser refused, during the enable's POST.
+    browser.failUnsubscribe = true;
+    endPushSession();
+    await settle();
+    expect(browser.current).not.toBeNull();
+    expect(isPushCleanupPending()).toBe(true);
+
+    browser.failUnsubscribe = false;
+    await recoverPushSubscription(() => null);
+
+    expect(browser.current).toBeNull();
+    expect(isPushCleanupPending()).toBe(false);
+    release();
+  });
+
+  it('leaves the not yet owned subscription of the enable alone when nothing is pending', async () => {
+    const subscription = await browser.subscribe();
+    const release = holdPushRecovery();
+    await recoverPushSubscription(() => 'user-1');
+    expect(browser.current).toBe(subscription);
+    release();
+    await recoverPushSubscription(() => 'user-1');
+    expect(browser.current).toBeNull();
   });
 });
 

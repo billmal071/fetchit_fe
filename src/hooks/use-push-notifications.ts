@@ -13,6 +13,7 @@ import {
   isPushCleanupPending,
   onPushRemoved,
   removePushSubscription,
+  removePushSubscriptionAt,
   setPushOwner,
 } from '@/lib/push-session';
 import {
@@ -167,8 +168,9 @@ export function usePushNotifications() {
    * tabs while this runs (a logout or recovery there may remove it), so the
    * owner marker is written, and success reported, only after the backend
    * accepted the endpoint and a re-read shows it is still the browser's and
-   * this user is still signed in. Anything else is a failed enable: remove,
-   * and ask to try again.
+   * this user is still signed in. Anything else is a failed enable: remove
+   * the subscription this attempt used (not one another tab made since), and
+   * ask to try again.
    */
   const enable = useCallback(async () => {
     const publicKey = config.data?.publicKey;
@@ -191,9 +193,10 @@ export function usePushNotifications() {
       }
       const registration = await navigator.serviceWorker.register(SERVICE_WORKER_URL);
       await navigator.serviceWorker.ready;
-      // This tab's own recovery (a token refresh during the POST) stays out
-      // until the owner is named or the attempt is cleaned up.
+      // This tab's own ownership check (a token refresh during the POST) stays
+      // out until the owner is named or the attempt is cleaned up.
       const release = holdPushRecovery();
+      let attempted: string | undefined;
       try {
         let subscription = await registration.pushManager.getSubscription();
         // Only this user's own subscription is reused; anything else goes first.
@@ -205,6 +208,7 @@ export function usePushNotifications() {
           userVisibleOnly: true,
           applicationServerKey: urlBase64ToUint8Array(publicKey),
         });
+        attempted = subscription.endpoint;
         // No await between this check and the request reading its token: the
         // endpoint is only ever registered as this user.
         if (readStoredSession().userId !== userId) throw new Error(RETRY_MESSAGE);
@@ -221,7 +225,10 @@ export function usePushNotifications() {
           throw new Error(RETRY_MESSAGE);
         }
       } catch (error) {
-        await removePushSubscription();
+        // Only what this attempt used. If that cannot be confirmed gone, it is
+        // an unowned subscription like any other: remove whatever is there.
+        if (attempted && !(await removePushSubscriptionAt(attempted)))
+          await removePushSubscription();
         setBrowserState('unsubscribed');
         throw error;
       } finally {
@@ -242,15 +249,15 @@ export function usePushNotifications() {
     try {
       const registration = await navigator.serviceWorker.getRegistration(SERVICE_WORKER_URL);
       const endpoint = (await registration?.pushManager.getSubscription())?.endpoint;
-      // The browser half never waits for the server half and does not depend
-      // on it; it removes the subscription this click looked at, not a
-      // replacement. The DELETE is best effort: an endpoint the browser
-      // dropped is dead at the push service whatever the backend still holds.
-      const forgetting = endpoint
-        ? pushService.unsubscribe(endpoint).catch(() => undefined)
-        : undefined;
-      const [removed] = await Promise.all([removePushSubscription(endpoint), forgetting]);
-      if (!removed) throw new Error('Could not turn off browser notifications.');
+      // Only the subscription this click looked at: with none, there is
+      // nothing in the browser for it to remove. The DELETE is best effort and
+      // nothing waits for it: an endpoint the browser dropped is dead at the
+      // push service whatever the backend still holds.
+      if (endpoint) {
+        void pushService.unsubscribe(endpoint).catch(() => undefined);
+        if (!(await removePushSubscriptionAt(endpoint)))
+          throw new Error('Could not turn off browser notifications.');
+      }
       setBrowserState('unsubscribed');
       toast.success('Browser notifications turned off');
     } catch (error) {
