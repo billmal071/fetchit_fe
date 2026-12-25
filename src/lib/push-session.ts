@@ -47,6 +47,15 @@ export const PUSH_ENABLING_KEY = 'push:enabling';
 const ENABLE_LEASE_MS = 2 * 60 * 1000;
 
 /**
+ * How often a tab re-stamps its lease while its enable() is in flight. Rule: an
+ * expired lease means the enabling tab is gone, never that it is slow. A
+ * permission prompt or a registration request can outlast ENABLE_LEASE_MS, and
+ * recovery in another tab must not take the subscription from under it. Well
+ * under the lease so a background tab's throttled timers (one a minute) keep up.
+ */
+const ENABLE_LEASE_RENEW_MS = 30 * 1000;
+
+/**
  * The user whose enable() is in flight. enable() takes several async steps
  * (permission, registration, a POST) before it records the owner, and the
  * ownership guard must not drop the subscription it is binding in the meantime.
@@ -58,9 +67,9 @@ let enablingFor: string | null = null;
 /** Random per-tab token, so a tab only ever removes the lease it wrote. */
 const TAB_TOKEN = `t${Math.random().toString(36).slice(2, 10)}`;
 let ownLease: string | null = null;
+let leaseRenewal: ReturnType<typeof setInterval> | null = null;
 
-export function beginPushEnable(userId: string): void {
-  enablingFor = userId;
+function writeLease(userId: string): void {
   try {
     ownLease = `${userId}:${Date.now()}:${TAB_TOKEN}`;
     localStorage.setItem(PUSH_ENABLING_KEY, ownLease);
@@ -69,8 +78,31 @@ export function beginPushEnable(userId: string): void {
   }
 }
 
+function stopLeaseRenewal(): void {
+  if (leaseRenewal !== null) clearInterval(leaseRenewal);
+  leaseRenewal = null;
+}
+
+export function beginPushEnable(userId: string): void {
+  enablingFor = userId;
+  writeLease(userId);
+  stopLeaseRenewal();
+  leaseRenewal = setInterval(() => {
+    try {
+      // Re-stamp our own lease, or take the slot back once nobody holds it.
+      // Another tab's live lease is left alone: it protects the endpoint too.
+      const shared = localStorage.getItem(PUSH_ENABLING_KEY);
+      if (shared !== ownLease && leaseHolder() !== null) return;
+    } catch {
+      return;
+    }
+    writeLease(userId);
+  }, ENABLE_LEASE_RENEW_MS);
+}
+
 export function endPushEnable(): void {
   enablingFor = null;
+  stopLeaseRenewal();
   const mine = ownLease;
   ownLease = null;
   try {
@@ -164,9 +196,14 @@ export async function waitForPushGuardDrop(): Promise<void> {
  * The browser half of a logout's push teardown: unsubscribe `subscription`
  * unless the endpoint is claimed (see `isPushEndpointClaimed`). It is a local
  * operation on an endpoint the outgoing account registered, so it needs no
- * credentials and runs whoever is signed in by now. Settles the pending
- * cleanup flag either way; a rejected unsubscribe leaves the flag for the
- * next page load and rethrows.
+ * credentials and runs whoever is signed in by now.
+ *
+ * The pending cleanup flag is cleared once the job is settled for good: the
+ * subscription was removed, or a successor owns it (owner marker recorded). An
+ * enable() in flight only postpones the removal. It is not ownership yet, so
+ * the flag stays: if that enable fails, the next page load still finishes the
+ * cleanup; if it succeeds, it clears the flag itself. A rejected unsubscribe
+ * also leaves the flag for the next page load, and rethrows.
  */
 export async function dropPushSubscriptionUnlessClaimed(
   subscription: Pick<PushSubscription, 'unsubscribe'>
@@ -180,6 +217,8 @@ export async function dropPushSubscriptionUnlessClaimed(
     } finally {
       if (guardDrop === dropping) guardDrop = null;
     }
+  } else if (getPushOwner() === null) {
+    return; // held back by an enable in flight only: decided once it settles
   }
   clearPushCleanupPending();
 }

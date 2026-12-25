@@ -7,6 +7,7 @@ import { getApiErrorMessage, type ApiError } from '@/lib/api-client';
 import { useCurrentUser } from '@/hooks/use-user';
 import {
   beginPushEnable,
+  clearPushCleanupPending,
   clearPushOwner,
   endPushEnable,
   getPushOwner,
@@ -158,7 +159,18 @@ export function usePushNotifications() {
           await subscription.unsubscribe().catch(() => undefined);
         throw error;
       }
+      // The registration request can outlive what protects the subscription
+      // from another tab's cleanup (e.g. this tab was suspended and its lease
+      // ran out). Only report success for a subscription that is still there;
+      // no await between this check passing and the owner being recorded.
+      const current = await registration.pushManager.getSubscription();
+      if (current?.endpoint !== subscription.endpoint) {
+        setBrowserState('unsubscribed');
+        throw new Error('Could not enable browser notifications. Please try again.');
+      }
       setPushOwner(userId);
+      // Ownership is recorded: an interrupted logout's cleanup has nothing left to remove.
+      clearPushCleanupPending();
       setBrowserState('subscribed');
       toast.success('Browser notifications enabled');
     } catch (error) {

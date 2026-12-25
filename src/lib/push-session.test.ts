@@ -123,6 +123,42 @@ describe('push enable lease ownership', () => {
   });
 });
 
+describe('push enable lease renewal', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    endPushEnable();
+    jest.useRealTimers();
+  });
+
+  it('stays live for as long as the enable is in flight, and stops when it ends', () => {
+    beginPushEnable('u1');
+    // Far past the two-minute lease, e.g. a permission prompt left open.
+    jest.advanceTimersByTime(10 * 60 * 1000);
+    expect(isPushEnableInProgress('u1')).toBe(true);
+    const stamped = Number(localStorage.getItem(PUSH_ENABLING_KEY)?.split(':')[1]);
+    expect(Date.now() - stamped).toBeLessThan(60 * 1000);
+
+    endPushEnable();
+    expect(localStorage.getItem(PUSH_ENABLING_KEY)).toBeNull();
+    jest.advanceTimersByTime(10 * 60 * 1000);
+    expect(localStorage.getItem(PUSH_ENABLING_KEY)).toBeNull();
+  });
+
+  it('leaves another tab live lease alone, and takes the slot back once it is gone', () => {
+    beginPushEnable('u1');
+    const other = `u1:${Date.now() + 60 * 1000}:tother1`;
+    localStorage.setItem(PUSH_ENABLING_KEY, other);
+    jest.advanceTimersByTime(60 * 1000);
+    expect(localStorage.getItem(PUSH_ENABLING_KEY)).toBe(other);
+
+    localStorage.removeItem(PUSH_ENABLING_KEY); // that tab finished
+    jest.advanceTimersByTime(60 * 1000);
+    expect(localStorage.getItem(PUSH_ENABLING_KEY)).not.toBeNull();
+    endPushEnable();
+    expect(localStorage.getItem(PUSH_ENABLING_KEY)).toBeNull();
+  });
+});
+
 describe('isPushEndpointClaimed', () => {
   afterEach(() => endPushEnable());
 
@@ -168,6 +204,36 @@ describe('finishPendingPushCleanup', () => {
     await finishPendingPushCleanup();
     expect(unsubscribe).not.toHaveBeenCalled();
     expect(getPushOwner()).toBe('user-b');
+    expect(localStorage.getItem(PUSH_CLEANUP_KEY)).toBeNull();
+  });
+
+  it('keeps the flag while only an enable in flight holds the subscription, then finishes if that enable fails', async () => {
+    const { unsubscribe } = setupBrowser();
+    markPushCleanupPending();
+    beginPushEnable('user-b');
+    await finishPendingPushCleanup();
+    expect(unsubscribe).not.toHaveBeenCalled();
+    expect(localStorage.getItem(PUSH_CLEANUP_KEY)).toBe('1');
+
+    // The enable failed: it recorded no owner and released its lease.
+    endPushEnable();
+    await finishPendingPushCleanup();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(PUSH_CLEANUP_KEY)).toBeNull();
+  });
+
+  it('keeps the flag under another tab lease, and clears it once that enable recorded its owner', async () => {
+    const { unsubscribe } = setupBrowser();
+    markPushCleanupPending();
+    localStorage.setItem(PUSH_ENABLING_KEY, `user-b:${Date.now()}:tother1`);
+    await finishPendingPushCleanup();
+    expect(unsubscribe).not.toHaveBeenCalled();
+    expect(localStorage.getItem(PUSH_CLEANUP_KEY)).toBe('1');
+
+    setPushOwner('user-b');
+    localStorage.removeItem(PUSH_ENABLING_KEY);
+    await finishPendingPushCleanup();
+    expect(unsubscribe).not.toHaveBeenCalled();
     expect(localStorage.getItem(PUSH_CLEANUP_KEY)).toBeNull();
   });
 

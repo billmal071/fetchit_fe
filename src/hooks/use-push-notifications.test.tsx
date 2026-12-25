@@ -8,7 +8,9 @@ import { usePushNotifications } from './use-push-notifications';
 import { pushService } from '@/lib/push';
 import {
   getPushOwner,
+  isPushCleanupPending,
   isPushEnableInProgress,
+  markPushCleanupPending,
   setPushGuardDrop,
   setPushOwner,
 } from '@/lib/push-session';
@@ -49,9 +51,14 @@ function makeSub(endpoint = 'https://push/e1') {
 
 function setupBrowser(opts: { existing?: ReturnType<typeof makeSub> | null; permission?: string }) {
   const created = makeSub('https://push/new');
+  const getSubscription = jest.fn().mockResolvedValue(opts.existing ?? null);
   const pushManager = {
-    getSubscription: jest.fn().mockResolvedValue(opts.existing ?? null),
-    subscribe: jest.fn().mockResolvedValue(created),
+    getSubscription,
+    // Like the browser: once subscribed, the subscription is what lookups return.
+    subscribe: jest.fn().mockImplementation(async () => {
+      getSubscription.mockResolvedValue(created);
+      return created;
+    }),
   };
   Object.defineProperty(navigator, 'serviceWorker', {
     value: {
@@ -224,13 +231,54 @@ describe('usePushNotifications', () => {
     expect(result.current.status).toBe('subscribed');
   });
 
+  it.each([
+    ['is gone', null],
+    ['was replaced by another one', makeSub('https://push/other')],
+  ])(
+    'enable() reports failure and records no owner when the subscription %s after the POST',
+    async (_case, after) => {
+      const { pushManager } = setupBrowser({ existing: null });
+      const { result } = renderHook(() => usePushNotifications(), { wrapper });
+      await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
+      // Another tab's cleanup removed it while the registration request was pending.
+      svc.subscribe.mockImplementation(async () => {
+        pushManager.getSubscription.mockResolvedValue(after);
+      });
+      markPushCleanupPending();
+      await act(async () => {
+        await result.current.enable();
+      });
+      expect(svc.subscribe).toHaveBeenCalledTimes(1);
+      expect(getPushOwner()).toBeNull();
+      expect(result.current.status).toBe('unsubscribed');
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      expect(isPushEnableInProgress('u1')).toBe(false);
+      // The interrupted cleanup is still owed.
+      expect(isPushCleanupPending()).toBe(true);
+    }
+  );
+
+  it('enable() settles a pending logout cleanup once it owns the subscription', async () => {
+    setupBrowser({ existing: null });
+    const { result } = renderHook(() => usePushNotifications(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
+    markPushCleanupPending();
+    await act(async () => {
+      await result.current.enable();
+    });
+    expect(getPushOwner()).toBe('u1');
+    expect(isPushCleanupPending()).toBe(false);
+  });
+
   it('enable() marks itself in progress for the whole flow, and clears the mark after', async () => {
     setupBrowser({ existing: null });
     const { result } = renderHook(() => usePushNotifications(), { wrapper });
     await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
 
+    // First call only: once subscribed, the hook re-POSTs to rebind (not part of enable()).
     let duringPost = false;
-    svc.subscribe.mockImplementation(async () => {
+    svc.subscribe.mockImplementationOnce(async () => {
       duringPost = isPushEnableInProgress('u1');
     });
     await act(async () => {
