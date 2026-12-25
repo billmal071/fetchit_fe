@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,6 +21,12 @@ interface ReasonDialogProps {
   placeholder?: string;
   /** Longest reason the API accepts; the textarea stops there. */
   maxLength?: number;
+  /**
+   * Identifies what the reason is being written about (e.g. the version on screen). A draft
+   * left behind by Cancel is dropped when the dialog reopens under a different key, so a
+   * reason written for one version is never offered for another.
+   */
+  draftKey?: string;
   /** Resolves when the request succeeds; the dialog closes then, and stays open on failure. */
   onConfirm: (reason: string) => Promise<unknown>;
 }
@@ -36,12 +42,24 @@ export function ReasonDialog({
   confirmLabel,
   placeholder = 'Explain what needs to change…',
   maxLength,
+  draftKey,
   onConfirm,
 }: ReasonDialogProps) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const trimmed = reason.trim();
+  // The key the current draft was opened under.
+  const draftKeyAtOpen = useRef(draftKey);
+
+  const handleOpenChange = (next: boolean) => {
+    if (isSubmitting) return;
+    if (next) {
+      if (draftKeyAtOpen.current !== draftKey) setReason('');
+      draftKeyAtOpen.current = draftKey;
+    }
+    setOpen(next);
+  };
 
   const handleConfirm = async () => {
     if (!trimmed) return;
@@ -58,7 +76,7 @@ export function ReasonDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !isSubmitting && setOpen(next)}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent>
         <DialogHeader>

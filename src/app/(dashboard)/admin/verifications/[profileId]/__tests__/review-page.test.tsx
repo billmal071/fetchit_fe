@@ -103,5 +103,80 @@ describe('admin handyman review page', () => {
     await waitFor(() =>
       expect(service.rejectHandyman).toHaveBeenCalledWith('p1', { reason: 'blurry', reviewedUpdatedAt: V1 })
     );
+    // The reason was written for a version that is gone: say so and close the dialog.
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/changed since you opened it/i))
+    );
+    await waitFor(() => expect(screen.queryByText('Reject verification')).not.toBeInTheDocument());
+  });
+
+  const openDecisionReject = async () => {
+    // The last "Reject" is the decision card's; earlier ones belong to document rows.
+    const rejectButtons = screen.getAllByRole('button', { name: 'Reject' });
+    await userEvent.click(rejectButtons[rejectButtons.length - 1]);
+    return screen.findByLabelText('Reason');
+  };
+
+  it('drops a cancelled reject reason when the dialog reopens on a newer version', async () => {
+    service.rejectHandyman.mockResolvedValue(profile(V2));
+    const client = renderPage();
+    await screen.findByRole('button', { name: 'Approve handyman' });
+    await userEvent.type(await openDecisionReject(), 'blurry');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    service.getHandymanForReview.mockResolvedValue(profile(V2));
+    await client.invalidateQueries();
+    await waitFor(() => expect(service.getHandymanForReview).toHaveBeenCalledTimes(2));
+
+    const reasonField = await openDecisionReject();
+    expect(reasonField).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Reject handyman' })).toBeDisabled();
+    await userEvent.type(reasonField, 'expired id');
+    await userEvent.click(screen.getByRole('button', { name: 'Reject handyman' }));
+    await waitFor(() =>
+      expect(service.rejectHandyman).toHaveBeenCalledWith('p1', {
+        reason: 'expired id',
+        reviewedUpdatedAt: V2,
+      })
+    );
+  });
+
+  it('keeps a cancelled reject reason while the version is unchanged', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: 'Approve handyman' });
+    await userEvent.type(await openDecisionReject(), 'blurry');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await openDecisionReject()).toHaveValue('blurry');
+  });
+
+  it('drops a cancelled document reject reason when the dialog reopens on a newer version', async () => {
+    const client = renderPage();
+    await screen.findByRole('button', { name: 'Approve handyman' });
+    await userEvent.click(screen.getAllByRole('button', { name: 'Reject' })[0]);
+    await userEvent.type(await screen.findByLabelText('Reason'), 'blurry');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    service.getHandymanForReview.mockResolvedValue(profile(V2));
+    await client.invalidateQueries();
+    await waitFor(() => expect(service.getHandymanForReview).toHaveBeenCalledTimes(2));
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Reject' })[0]);
+    expect(await screen.findByLabelText('Reason')).toHaveValue('');
+  });
+
+  it('sends the version a document review produced on the next decision', async () => {
+    service.reviewDocument.mockImplementation(async () => {
+      // The review bumps the profile version; the reload that follows returns it.
+      service.getHandymanForReview.mockResolvedValue(profile(V2));
+      return {} as never;
+    });
+    service.approveHandyman.mockResolvedValue(profile(V2));
+    renderPage();
+    const buttons = await screen.findAllByRole('button', { name: /^Approve$/ });
+    await userEvent.click(buttons[0]);
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Document approved.'));
+    await userEvent.click(screen.getByRole('button', { name: 'Approve handyman' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+    await waitFor(() =>
+      expect(service.approveHandyman).toHaveBeenCalledWith('p1', { reviewedUpdatedAt: V2 })
+    );
   });
 });

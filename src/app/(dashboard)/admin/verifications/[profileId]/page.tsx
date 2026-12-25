@@ -32,6 +32,7 @@ const DOCUMENT_LABELS: Record<DocumentType, string> = {
 };
 
 const STALE_MESSAGE = 'This submission changed since you opened it. Review it again.';
+const NO_VERSION_MESSAGE = 'Could not tell which version you reviewed. Reload the page and try again.';
 
 const IMAGE_FILE = /\.(png|jpe?g|webp|gif|avif)(\?|$)/i;
 
@@ -55,6 +56,8 @@ interface DocumentRowProps {
   onApprove: () => void;
   /** Called when the reject dialog opens, so the decision binds to the version on screen. */
   onOpenReject: () => void;
+  /** The profile version on screen; a reject reason drafted for another version is dropped. */
+  version?: string;
   onReject: (reason: string) => Promise<unknown>;
 }
 
@@ -64,6 +67,7 @@ function DocumentRow({
   isBusy,
   onApprove,
   onOpenReject,
+  version,
   onReject,
 }: DocumentRowProps) {
   const label = DOCUMENT_LABELS[document.type] ?? document.type;
@@ -167,6 +171,7 @@ function DocumentRow({
             description="The handyman sees this reason and can upload a replacement."
             confirmLabel="Reject document"
             placeholder="e.g. The photo is blurry. Please upload a clear image."
+            draftKey={version}
             onConfirm={onReject}
           />
         </div>
@@ -204,9 +209,18 @@ export default function AdminHandymanReviewPage() {
     await reviewQuery.refetch();
   };
 
+  /** No captured version means the decision can't be bound to what was reviewed: say so, send nothing. */
+  const refuseWithoutVersion = () => {
+    toast.error(NO_VERSION_MESSAGE);
+    return new Error(NO_VERSION_MESSAGE);
+  };
+
   const handleApprove = async () => {
     const version = decisionVersion.current;
-    if (!version) return;
+    if (!version) {
+      refuseWithoutVersion();
+      return;
+    }
     try {
       await approve.mutateAsync({ reviewedUpdatedAt: version });
       toast.success('Handyman approved. They have been notified by email.');
@@ -219,7 +233,8 @@ export default function AdminHandymanReviewPage() {
 
   const handleReject = async (reason: string) => {
     const version = decisionVersion.current;
-    if (!version) return;
+    // Thrown so the dialog stays open instead of closing as if the rejection went through.
+    if (!version) throw refuseWithoutVersion();
     try {
       await reject.mutateAsync({ reason, reviewedUpdatedAt: version });
       toast.success('Handyman rejected. They can fix the issues and resubmit.');
@@ -241,7 +256,7 @@ export default function AdminHandymanReviewPage() {
     rejectionReason?: string
   ) => {
     const version = decisionVersion.current;
-    if (!version) return;
+    if (!version) throw refuseWithoutVersion();
     try {
       await reviewDocument.mutateAsync({
         documentId,
@@ -358,6 +373,7 @@ export default function AdminHandymanReviewPage() {
                         void handleDocument(document.id, 'APPROVED').catch(() => {});
                       }}
                       onOpenReject={captureVersion}
+                      version={reviewedUpdatedAt}
                       onReject={(reason) => handleDocument(document.id, 'REJECTED', reason)}
                     />
                   ))}
@@ -387,6 +403,7 @@ export default function AdminHandymanReviewPage() {
                       description="Tell the handyman what to fix. They can update their documents and resubmit."
                       confirmLabel="Reject handyman"
                       placeholder="e.g. Your ID has expired. Please upload a valid government ID."
+                      draftKey={reviewedUpdatedAt}
                       onConfirm={handleReject}
                     />
                     <ConfirmAction

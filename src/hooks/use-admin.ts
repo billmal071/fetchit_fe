@@ -181,9 +181,10 @@ export function useReviewDocument(profileId: string) {
   >({
     mutationFn: ({ documentId, ...payload }) =>
       adminService.reviewDocument(profileId, documentId, payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: adminKeys.review(profileId) });
-    },
+    // Every document review changes the profile's version. Returned so the mutation stays
+    // pending until the review is reloaded: the next decision then carries the new version
+    // instead of being refused (409) for the one this review just replaced.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: adminKeys.review(profileId) }),
   });
 }
 
