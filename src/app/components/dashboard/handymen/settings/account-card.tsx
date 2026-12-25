@@ -32,6 +32,7 @@ export function AccountCard() {
   // The phone the draft was seeded from, and whether the user has edited it.
   const [seededPhone, setSeededPhone] = useState('');
   const [phoneTouched, setPhoneTouched] = useState(false);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
@@ -42,6 +43,7 @@ export function AccountCard() {
     setPhone(user?.phone ?? '');
     setSeededPhone(user?.phone ?? '');
     setPhoneTouched(false);
+    setPhoneError(null);
     setIsEditing(true);
   };
 
@@ -61,15 +63,16 @@ export function AccountCard() {
     // phone field is omitted entirely. Local 080… becomes +234….
     const apiPhone = phoneTouched ? toApiPhone(phone) : undefined;
     if (apiPhone === null) {
-      toast.error('Enter a valid phone number, e.g. 08012345678 or +2348012345678');
+      setPhoneError('Enter a valid phone number, e.g. 08012345678 or +2348012345678');
       return;
     }
     // A handyman's phone is how customers on an assigned job arrange the visit,
     // so a saved number can be changed but not removed.
     if (phoneTouched && seededPhone && apiPhone === undefined) {
-      toast.error('Customers use your phone number to arrange visits, so it can’t be removed');
+      setPhoneError('Customers use your phone number to arrange visits, so it can’t be removed');
       return;
     }
+    setPhoneError(null);
 
     try {
       await updateUser.mutateAsync({
@@ -194,9 +197,18 @@ export function AccountCard() {
                 onChange={(event) => {
                   setPhone(event.target.value);
                   setPhoneTouched(true);
+                  setPhoneError(null);
                 }}
                 placeholder="+2348012345678"
+                aria-invalid={phoneError ? true : undefined}
+                aria-describedby={phoneError ? 'account-phone-error' : undefined}
+                aria-errormessage={phoneError ? 'account-phone-error' : undefined}
               />
+              {phoneError && (
+                <p id="account-phone-error" role="alert" className="text-xs text-destructive">
+                  {phoneError}
+                </p>
+              )}
             </div>
           </div>
 

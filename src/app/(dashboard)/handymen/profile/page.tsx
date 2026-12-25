@@ -167,7 +167,12 @@ export default function HandymanProfilePage() {
               </p>
             </div>
             <div>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+              <form
+                onSubmit={form.handleSubmit(onSubmit, () =>
+                  toast.error('Please fix the highlighted fields')
+                )}
+                className="space-y-6"
+              >
                 <div className="space-y-2">
               <Label htmlFor="bio">Professional Bio</Label>
               <textarea
@@ -250,8 +255,15 @@ export default function HandymanProfilePage() {
             </div>
 
             <div className="space-y-3">
-              <Label>Service Categories</Label>
-              <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mt-2">
+              <Label id="service-categories-label">Service Categories</Label>
+              <div
+                role="group"
+                aria-labelledby="service-categories-label"
+                aria-invalid={form.formState.errors.categoryIds ? true : undefined}
+                aria-describedby={form.formState.errors.categoryIds ? 'service-categories-error' : undefined}
+                aria-errormessage={form.formState.errors.categoryIds ? 'service-categories-error' : undefined}
+                className="grid grid-cols-2 lg:grid-cols-3 gap-3 mt-2"
+              >
                 {availableCategories.length === 0 ? (
                   <div className="col-span-full text-sm text-subtle py-2 italic">
                     No categories available from server.
@@ -282,7 +294,12 @@ export default function HandymanProfilePage() {
                 )}
               </div>
               {form.formState.errors.categoryIds && (
-                <p className="text-sm text-destructive">{form.formState.errors.categoryIds.message}</p>
+                <p id="service-categories-error" role="alert" className="text-sm text-destructive">
+                  {/* Per-item (uuid) failures nest under the array and carry no top-level message. */}
+                  {form.formState.errors.categoryIds.message ??
+                    form.formState.errors.categoryIds.root?.message ??
+                    'Select at least one valid category'}
+                </p>
               )}
             </div>
 
