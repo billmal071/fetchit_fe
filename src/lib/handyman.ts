@@ -1,5 +1,5 @@
 import { apiClient } from './api-client';
-import { toNumber } from './handyman-adapters';
+import { toNumber, toServiceCategories } from './handyman-adapters';
 import { assertValid } from './uploads';
 import type { ApiSuccessResponse } from '@/types/auth';
 import type {
@@ -30,10 +30,18 @@ function toQuery(params: Record<string, string | number | undefined>): Record<st
  * `hourlyRate` is a Prisma Decimal, which the API serialises as a string
  * ("5000.00"). The profile form validates it as a number, so a profile loaded
  * straight from the API could never be saved. Coerce it on the way in.
+ *
+ * `categories` are join rows on the wire and the API never sends `categoryIds`;
+ * unwrap them and derive the ids. An empty list is still an answer ("none") and
+ * yields empty ids; only when the response omits `categories` (a PATCH without
+ * `categoryIds`) do both stay absent, so the cache merge keeps its own.
  */
 function normaliseProfile(profile: HandymanProfile): HandymanProfile {
   if (!profile) return profile;
-  return { ...profile, hourlyRate: toNumber(profile.hourlyRate) };
+  const normalised = { ...profile, hourlyRate: toNumber(profile.hourlyRate) };
+  const categories = toServiceCategories(profile.categories);
+  if (!categories) return normalised;
+  return { ...normalised, categories, categoryIds: categories.map((category) => category.id) };
 }
 
 /**

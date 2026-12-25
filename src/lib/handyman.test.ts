@@ -133,3 +133,67 @@ describe('getApiErrorMessage', () => {
     expect(getApiErrorMessage({ nope: true }, 'Could not submit')).toBe('Could not submit');
   });
 });
+
+describe('handymanService profile categories (wire shape)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem('accessToken', 'test-access');
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  // Prisma `include: { categories: { include: { category: true } } }` — join
+  // rows, no `categoryIds`. This is what GET/PATCH/complete actually return.
+  const joinRows = [
+    {
+      handymanProfileId: 'hp',
+      categoryId: 'c1',
+      category: { id: 'c1', name: 'Plumbing', slug: 'plumbing' },
+    },
+    {
+      handymanProfileId: 'hp',
+      categoryId: 'c2',
+      category: { id: 'c2', name: 'Electrical', slug: 'electrical' },
+    },
+  ];
+
+  it.each([
+    ['getProfile', () => handymanService.getProfile()],
+    ['updateProfile', () => handymanService.updateProfile({ categoryIds: ['c1', 'c2'] })],
+  ] as const)('%s unwraps join rows and derives categoryIds', async (_name, call) => {
+    captureFetch({
+      success: true,
+      data: { id: 'hp', hourlyRate: '5000.00', categories: joinRows },
+    });
+    const profile = await call();
+    expect(profile.categories).toEqual([
+      { id: 'c1', name: 'Plumbing', slug: 'plumbing' },
+      { id: 'c2', name: 'Electrical', slug: 'electrical' },
+    ]);
+    expect(profile.categoryIds).toEqual(['c1', 'c2']);
+    expect(profile.hourlyRate).toBe(5000);
+  });
+
+  it('keeps an empty categories list as present-but-empty, not absent', async () => {
+    captureFetch({ success: true, data: { id: 'hp', categories: [] } });
+    const profile = await handymanService.updateProfile({ bio: 'x' });
+    expect(profile.categories).toEqual([]);
+    expect(profile.categoryIds).toEqual([]);
+  });
+
+  it('leaves categories absent when the response omits them', async () => {
+    captureFetch({ success: true, data: { id: 'hp', bio: 'x' } });
+    const profile = await handymanService.updateProfile({ bio: 'x' });
+    expect(profile).not.toHaveProperty('categories');
+    expect(profile).not.toHaveProperty('categoryIds');
+  });
+
+  it('keeps response categoryIds when the response carries no join rows', async () => {
+    captureFetch({ success: true, data: { id: 'hp', categoryIds: ['c1'] } });
+    const profile = await handymanService.getProfile();
+    expect(profile.categoryIds).toEqual(['c1']);
+    expect(profile).not.toHaveProperty('categories');
+  });
+});

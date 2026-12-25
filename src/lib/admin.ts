@@ -1,7 +1,7 @@
 import { apiClient } from './api-client';
-import { toNumber } from './handyman-adapters';
+import { toNumber, toServiceCategories } from './handyman-adapters';
 import type { ApiSuccessResponse } from '@/types/auth';
-import type { PaginatedResponse, ServiceCategory } from '@/types/handyman';
+import type { PaginatedResponse } from '@/types/handyman';
 import type {
   AdminHandymanDocument,
   AdminShopperApplication,
@@ -23,9 +23,7 @@ const BASE = '/admin/handyman-verification';
  */
 function normaliseProfile(profile: AdminHandymanProfile): AdminHandymanProfile {
   if (!profile) return profile;
-  const categories = (profile.categories as unknown as Array<ServiceCategory | { category?: ServiceCategory }> | undefined)
-    ?.map((entry) => ('category' in entry && entry.category ? entry.category : (entry as ServiceCategory)))
-    .filter((category): category is ServiceCategory => Boolean(category?.id));
+  const categories = toServiceCategories(profile.categories);
   return { ...profile, categories, hourlyRate: toNumber(profile.hourlyRate) };
 }
 
