@@ -1,6 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, waitFor } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { SessionWatch } from '../session-watch';
+import { setTokens } from '@/lib/api-client';
+import {
+  installFakePushBrowser,
+  settle,
+  type FakePushBrowser,
+} from '@/test-utils/fake-push-browser';
 
 /** An unsigned JWT-shaped token whose payload names `sub`. */
 const tokenFor = (sub: string, tag = 'a') => `h.${btoa(JSON.stringify({ sub, tag }))}.s`;
@@ -99,39 +105,93 @@ describe('SessionWatch', () => {
     expect(navigate).toHaveBeenCalledWith('/onboarding');
   });
 
-  describe('a push teardown a logout left unfinished', () => {
-    const unsubscribe = jest.fn().mockResolvedValue(true);
-    beforeEach(() => {
-      unsubscribe.mockClear();
-      Object.defineProperty(navigator, 'serviceWorker', {
-        value: {
-          getRegistration: jest.fn().mockResolvedValue({
-            pushManager: { getSubscription: jest.fn().mockResolvedValue({ unsubscribe }) },
-          }),
-        },
-        configurable: true,
-      });
-      (window as unknown as Record<string, unknown>).PushManager = class {};
-      (window as unknown as Record<string, unknown>).Notification = class {};
+  describe('the browser push subscription', () => {
+    let browser: FakePushBrowser;
+    beforeEach(async () => {
+      browser = installFakePushBrowser();
+      await browser.subscribe();
+      localStorage.setItem('push:owner', 'user-a');
     });
-    afterEach(() => {
-      delete (navigator as unknown as Record<string, unknown>).serviceWorker;
-      delete (window as unknown as Record<string, unknown>).PushManager;
-      delete (window as unknown as Record<string, unknown>).Notification;
+    afterEach(() => browser.uninstall());
+
+    const loaded = async () => {
+      const view = mount();
+      await act(settle);
+      return view;
+    };
+
+    it('is kept on load when its marker names the signed-in account (bare id, as older builds wrote it)', async () => {
+      await loaded();
+      expect(browser.current).not.toBeNull();
+      expect(browser.unsubscribes).toBe(0);
+      expect(localStorage.getItem('push:owner')).toBe('user-a');
     });
 
-    it('is finished on the next page load, wherever that is (here: the onboarding picker)', async () => {
+    it('is removed on load when its marker names a different account', async () => {
+      localStorage.setItem('push:owner', 'user-b');
+      await loaded();
+      expect(browser.current).toBeNull();
+    });
+
+    it('is removed on load when it has no marker', async () => {
+      localStorage.removeItem('push:owner');
+      await loaded();
+      expect(browser.current).toBeNull();
+    });
+
+    it('is removed on load when nobody is signed in', async () => {
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('refreshToken');
+      await loaded();
+      expect(browser.current).toBeNull();
+    });
+
+    it('is removed on the next page load after an unfinished removal, wherever that is (here: the onboarding picker)', async () => {
       window.history.replaceState(null, '', '/onboarding');
       localStorage.setItem('push:cleanup', '1');
-      mount();
-      await waitFor(() => expect(unsubscribe).toHaveBeenCalledTimes(1));
-      await waitFor(() => expect(localStorage.getItem('push:cleanup')).toBeNull());
+      await loaded();
+      expect(browser.current).toBeNull();
+      expect(localStorage.getItem('push:cleanup')).toBeNull();
     });
 
-    it('touches nothing when no cleanup is pending', async () => {
-      mount();
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(unsubscribe).not.toHaveBeenCalled();
+    it('is removed when another account takes over in another tab', async () => {
+      await loaded();
+      otherTab.signIn('user-b');
+      await act(settle);
+      expect(browser.current).toBeNull();
+      expect(localStorage.getItem('push:owner')).toBeNull();
+    });
+
+    it('is removed when another account signs in from this tab', async () => {
+      window.history.replaceState(null, '', '/login');
+      await loaded();
+      act(() => setTokens(tokenFor('user-b'), 'refresh-user-b-a'));
+      await act(settle);
+      expect(browser.current).toBeNull();
+    });
+
+    it('is removed when the session is signed out in another tab', async () => {
+      await loaded();
+      otherTab.signOut();
+      await act(settle);
+      expect(browser.current).toBeNull();
+    });
+
+    it('is re-checked when the tab becomes visible', async () => {
+      await loaded();
+      // A removal another tab flagged and could not finish, while this one was hidden.
+      localStorage.setItem('push:cleanup', '1');
+      document.dispatchEvent(new Event('visibilitychange'));
+      await act(settle);
+      expect(browser.current).toBeNull();
+      expect(localStorage.getItem('push:cleanup')).toBeNull();
+    });
+
+    it('survives a token rotation of the same account', async () => {
+      await loaded();
+      otherTab.signIn('user-a', 'rotated');
+      await act(settle);
+      expect(browser.current).not.toBeNull();
     });
   });
 

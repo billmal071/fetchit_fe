@@ -2,74 +2,59 @@
  * Regression: the browser push subscription belongs to the user who made it
  * and must not outlive that user's session on a shared browser.
  */
-import { clearTokens } from './api-client';
-import { getPushOwner, setPushOwner, endPushSession } from './push-session';
+import { clearTokens, readStoredSession, setTokens } from './api-client';
+import { getPushOwner, isPushCleanupPending, setPushOwner } from './push-session';
+import {
+  installFakePushBrowser,
+  settle,
+  tokenFor,
+  type FakePushBrowser,
+} from '@/test-utils/fake-push-browser';
 
-jest.mock('./push-session', () => {
-  const actual = jest.requireActual('./push-session');
-  return { ...actual, endPushSession: jest.fn(actual.endPushSession) };
-});
+let browser: FakePushBrowser;
 
-function setupBrowser() {
-  let subscription: { unsubscribe: jest.Mock } | null = null;
-  const unsubscribe = jest.fn(async () => {
-    subscription = null;
-    return true;
-  });
-  const pushManager = {
-    getSubscription: jest.fn(async () => subscription),
-    subscribe: jest.fn(async () => {
-      subscription = { unsubscribe };
-      return subscription;
-    }),
-  };
-  Object.defineProperty(navigator, 'serviceWorker', {
-    value: { getRegistration: jest.fn(async () => ({ pushManager })) },
-    configurable: true,
-  });
-  (window as unknown as Record<string, unknown>).PushManager = class {};
-  (window as unknown as Record<string, unknown>).Notification = class {};
-  return { pushManager, unsubscribe };
-}
-
-afterEach(() => {
-  jest.restoreAllMocks();
+beforeEach(() => {
   localStorage.clear();
-  delete (navigator as unknown as Record<string, unknown>).serviceWorker;
-  delete (window as unknown as Record<string, unknown>).PushManager;
-  delete (window as unknown as Record<string, unknown>).Notification;
+  browser = installFakePushBrowser();
 });
 
-describe('clearTokens', () => {
-  it('ends the push session', () => {
-    const spy = endPushSession as jest.Mock;
-    spy.mockClear();
-    clearTokens();
-    expect(spy).toHaveBeenCalledTimes(1);
-  });
+afterEach(() => browser.uninstall());
 
-  it('clears the push owner', () => {
+describe('clearTokens (logout, expiry, a failed refresh)', () => {
+  it('begins the push removal in the same tick as the tokens go', async () => {
+    setTokens(tokenFor('a'), 'refresh-a');
+    await browser.subscribe();
     setPushOwner('a');
+
     clearTokens();
+
+    expect(readStoredSession().present).toBe(false);
+    expect(isPushCleanupPending()).toBe(true);
     expect(getPushOwner()).toBeNull();
   });
-});
 
-describe('A enables, A session expires, B logs in', () => {
-  it('leaves no browser subscription behind', async () => {
-    const { pushManager } = setupBrowser();
-    // A enables push
-    await pushManager.subscribe();
+  it('A enables, A session expires, B logs in: no browser subscription is left behind', async () => {
+    setTokens(tokenFor('a'), 'refresh-a');
+    await browser.subscribe();
     setPushOwner('a');
-    expect(await pushManager.getSubscription()).not.toBeNull();
 
-    // A's session expires: refresh failure / endSession path calls clearTokens
     clearTokens();
-    await new Promise((r) => setTimeout(r, 0));
+    await settle();
+    setTokens(tokenFor('b'), 'refresh-b');
 
-    // B logs in on the same browser
-    expect(await pushManager.getSubscription()).toBeNull();
+    expect(browser.current).toBeNull();
     expect(getPushOwner()).toBeNull();
-    endPushSession(); // idempotent
+    expect(isPushCleanupPending()).toBe(false);
+  });
+
+  it('keeps the flag for the next page load when the browser refuses to unsubscribe', async () => {
+    await browser.subscribe();
+    setPushOwner('a');
+    browser.failUnsubscribe = true;
+
+    expect(() => clearTokens()).not.toThrow();
+    await settle();
+
+    expect(isPushCleanupPending()).toBe(true);
   });
 });

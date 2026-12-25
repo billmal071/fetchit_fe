@@ -7,11 +7,17 @@ import { toast } from 'sonner';
 import { usePushNotifications } from './use-push-notifications';
 import { pushService } from '@/lib/push';
 import {
+  PUSH_OWNER_KEY,
   getPushOwner,
-  isPushEnableInProgress,
-  setPushGuardDrop,
+  isPushCleanupPending,
   setPushOwner,
 } from '@/lib/push-session';
+import {
+  installFakePushBrowser,
+  settle,
+  storeSessionFor,
+  type FakePushBrowser,
+} from '@/test-utils/fake-push-browser';
 
 const mockUser: { data: { id: string } | undefined; isLoading: boolean } = {
   data: { id: 'u1' },
@@ -33,264 +39,435 @@ jest.mock('@/lib/push', () => {
 });
 
 const svc = pushService as unknown as Record<'getConfig' | 'subscribe' | 'unsubscribe', jest.Mock>;
+const RETRY = 'Could not enable browser notifications. Please try again.';
+
+/** Another tab: separate copies of the modules, same storage and browser. */
+function otherTab() {
+  let tab!: { clearTokens: () => void; recoverPushSubscription: (u: () => string | null) => Promise<void> };
+  jest.isolateModules(() => {
+    const { clearTokens } = jest.requireActual('@/lib/api-client');
+    const { recoverPushSubscription } = jest.requireActual('@/lib/push-session');
+    tab = { clearTokens, recoverPushSubscription };
+  });
+  return tab;
+}
 
 function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
-function makeSub(endpoint = 'https://push/e1') {
+let browser: FakePushBrowser;
+
+/** Mount the hook for u1 and wait until it has inspected the browser. */
+async function mountHook() {
+  const view = renderHook(() => usePushNotifications(), { wrapper });
+  await waitFor(() => expect(view.result.current.status).not.toBe('loading'));
+  return view;
+}
+
+/** Start enable() and stop inside the backend POST; `finish` lets the POST answer. */
+async function enableUntilPost(result: { current: ReturnType<typeof usePushNotifications> }) {
+  let answer!: () => void;
+  svc.subscribe.mockImplementation(() => new Promise<void>((resolve) => (answer = resolve)));
+  let enabling!: Promise<void>;
+  act(() => {
+    enabling = result.current.enable();
+  });
+  await waitFor(() => expect(svc.subscribe).toHaveBeenCalledTimes(1));
+  const registered = browser.current!;
   return {
-    endpoint,
-    getKey: () => new Uint8Array([1]).buffer,
-    unsubscribe: jest.fn().mockResolvedValue(true),
+    registered,
+    finish: async () => {
+      await act(async () => {
+        answer();
+        await enabling;
+      });
+    },
   };
 }
 
-function setupBrowser(opts: { existing?: ReturnType<typeof makeSub> | null; permission?: string }) {
-  const created = makeSub('https://push/new');
-  const pushManager = {
-    getSubscription: jest.fn().mockResolvedValue(opts.existing ?? null),
-    subscribe: jest.fn().mockResolvedValue(created),
-  };
-  Object.defineProperty(navigator, 'serviceWorker', {
-    value: {
-      getRegistration: jest.fn().mockResolvedValue({ pushManager }),
-      register: jest.fn().mockResolvedValue({ pushManager }),
-      ready: Promise.resolve({}),
-    },
-    configurable: true,
-  });
-  (window as unknown as Record<string, unknown>).PushManager = class {};
-  (window as unknown as Record<string, unknown>).Notification = Object.assign(class {}, {
-    permission: opts.permission ?? 'granted',
-    requestPermission: jest.fn().mockResolvedValue('granted'),
-  });
-  return { created, pushManager };
-}
+const expectFailedEnable = (): void => {
+  expect(toast.success).not.toHaveBeenCalled();
+  expect(toast.error).toHaveBeenCalledWith(RETRY);
+  expect(browser.current).toBeNull();
+  expect(getPushOwner()).toBeNull();
+};
 
 describe('usePushNotifications', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     localStorage.clear();
+    storeSessionFor('u1');
+    browser = installFakePushBrowser();
     mockUser.data = { id: 'u1' };
     mockUser.isLoading = false;
-    svc.subscribe.mockResolvedValue(undefined);
+    svc.subscribe.mockReset().mockResolvedValue(undefined);
+    svc.unsubscribe.mockReset().mockResolvedValue(undefined);
     svc.getConfig.mockResolvedValue({ enabled: true, publicKey: 'AQID' });
   });
   afterEach(() => {
-    delete (navigator as unknown as Record<string, unknown>).serviceWorker;
-    delete (window as unknown as Record<string, unknown>).PushManager;
-    delete (window as unknown as Record<string, unknown>).Notification;
+    jest.restoreAllMocks();
+    browser.uninstall();
   });
 
-  it('re-POSTs an existing subscription once so the server rebinds it', async () => {
-    setPushOwner('u1');
-    setupBrowser({ existing: makeSub() });
-    const { result, rerender } = renderHook(() => usePushNotifications(), { wrapper });
-    await waitFor(() => expect(svc.subscribe).toHaveBeenCalledTimes(1));
-    expect(svc.subscribe.mock.calls[0][0].endpoint).toBe('https://push/e1');
-    rerender();
-    await waitFor(() => expect(result.current.status).toBe('subscribed'));
-    expect(svc.subscribe).toHaveBeenCalledTimes(1);
-  });
+  describe('an existing subscription', () => {
+    it('is re-POSTed once so the server rebinds it', async () => {
+      await browser.subscribe();
+      setPushOwner('u1');
+      const { result, rerender } = renderHook(() => usePushNotifications(), { wrapper });
+      await waitFor(() => expect(svc.subscribe).toHaveBeenCalledTimes(1));
+      expect(svc.subscribe.mock.calls[0][0].endpoint).toBe('https://push/e1');
+      rerender();
+      await waitFor(() => expect(result.current.status).toBe('subscribed'));
+      expect(svc.subscribe).toHaveBeenCalledTimes(1);
+    });
 
-  it('swallows rebind errors', async () => {
-    setPushOwner('u1');
-    setupBrowser({ existing: makeSub() });
-    svc.subscribe.mockRejectedValue(new Error('boom'));
-    const { result } = renderHook(() => usePushNotifications(), { wrapper });
-    await waitFor(() => expect(svc.subscribe).toHaveBeenCalled());
-    expect(result.current.status).toBe('subscribed');
-  });
+    it('swallows rebind errors', async () => {
+      await browser.subscribe();
+      setPushOwner('u1');
+      svc.subscribe.mockRejectedValue(new Error('boom'));
+      const { result } = renderHook(() => usePushNotifications(), { wrapper });
+      await waitFor(() => expect(svc.subscribe).toHaveBeenCalled());
+      expect(result.current.status).toBe('subscribed');
+    });
 
-  it('does not rebind when permission is not granted', async () => {
-    setPushOwner('u1');
-    setupBrowser({ existing: makeSub(), permission: 'default' });
-    const { result } = renderHook(() => usePushNotifications(), { wrapper });
-    await waitFor(() => expect(result.current.status).toBe('subscribed'));
-    expect(svc.subscribe).not.toHaveBeenCalled();
-  });
+    it('is not rebound when permission is not granted', async () => {
+      await browser.subscribe();
+      setPushOwner('u1');
+      browser.permission = 'default';
+      const { result } = await mountHook();
+      expect(result.current.status).toBe('subscribed');
+      expect(svc.subscribe).not.toHaveBeenCalled();
+    });
 
-  it.each([
-    ['the config call fails', () => svc.getConfig.mockRejectedValue(new Error('x'))],
-    [
-      'the server reports enabled:false',
-      () => svc.getConfig.mockResolvedValue({ enabled: false, publicKey: null }),
-    ],
-  ])('stays "subscribed" (toggle renders) when %s', async (_n, arrange) => {
-    arrange();
-    setPushOwner('u1');
-    setupBrowser({ existing: makeSub() });
-    const { result } = renderHook(() => usePushNotifications(), { wrapper });
-    await waitFor(() => expect(result.current.status).toBe('subscribed'));
-    expect(svc.subscribe).not.toHaveBeenCalled();
+    it.each([
+      ['the config call fails', () => svc.getConfig.mockRejectedValue(new Error('x'))],
+      [
+        'the server reports enabled:false',
+        () => svc.getConfig.mockResolvedValue({ enabled: false, publicKey: null }),
+      ],
+    ])('stays "subscribed" (toggle renders) when %s', async (_n, arrange) => {
+      arrange();
+      await browser.subscribe();
+      setPushOwner('u1');
+      const { result } = renderHook(() => usePushNotifications(), { wrapper });
+      await waitFor(() => expect(result.current.status).toBe('subscribed'));
+      expect(svc.subscribe).not.toHaveBeenCalled();
+    });
+
+    it('counts as this user’s when an older build wrote the marker as a bare id', async () => {
+      await browser.subscribe();
+      localStorage.setItem(PUSH_OWNER_KEY, 'u1');
+      const { result } = await mountHook();
+      expect(result.current.status).toBe('subscribed');
+    });
+
+    it.each([
+      ['its marker names someone else', () => setPushOwner('other')],
+      ['it has no marker', () => undefined],
+      [
+        'a removal is pending',
+        () => {
+          setPushOwner('u1');
+          localStorage.setItem('push:cleanup', '1');
+        },
+      ],
+      [
+        'another account holds the session',
+        () => {
+          setPushOwner('u1');
+          storeSessionFor('u2');
+        },
+      ],
+    ])('is neither shown as subscribed nor rebound when %s', async (_n, arrange) => {
+      await browser.subscribe();
+      arrange();
+      const { result } = await mountHook();
+      expect(result.current.status).toBe('unsubscribed');
+      await settle();
+      expect(svc.subscribe).not.toHaveBeenCalled();
+    });
+
+    it('is not rebound when the session changes hands before the POST', async () => {
+      await browser.subscribe();
+      setPushOwner('u1');
+      // Config is still loading, so the rebind waits; the handover happens first.
+      let config!: (value: unknown) => void;
+      svc.getConfig.mockReturnValue(new Promise((resolve) => (config = resolve)));
+      const { result } = renderHook(() => usePushNotifications(), { wrapper });
+      await waitFor(() => expect(result.current.status).toBe('subscribed'));
+      storeSessionFor('u2');
+      await act(async () => {
+        config({ enabled: true, publicKey: 'AQID' });
+        // The query notifies on a timer; give the rebind effect time to run.
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(svc.getConfig).toHaveBeenCalledTimes(1);
+      expect(svc.subscribe).not.toHaveBeenCalled();
+    });
   });
 
   it('is disabled-by-server when not subscribed and push is off', async () => {
     svc.getConfig.mockResolvedValue({ enabled: false, publicKey: null });
-    setupBrowser({ existing: null });
     const { result } = renderHook(() => usePushNotifications(), { wrapper });
     await waitFor(() => expect(result.current.status).toBe('disabled-by-server'));
   });
 
-  it('enable(): unsubscribes a subscription it created when the POST fails', async () => {
-    const { created } = setupBrowser({ existing: null });
-    const { result } = renderHook(() => usePushNotifications(), { wrapper });
-    await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
-    svc.subscribe.mockRejectedValue(new Error('nope'));
-    await act(async () => {
-      await result.current.enable();
-    });
-    expect(created.unsubscribe).toHaveBeenCalled();
-  });
-
-  it('enable(): keeps a reused subscription when the POST fails', async () => {
-    setPushOwner('u1');
-    const existing = makeSub();
-    setupBrowser({ existing });
-    svc.getConfig.mockResolvedValue({ enabled: true, publicKey: 'AQID' });
-    // Make the mount-time inspection see no subscription, but enable() find one.
-    const { result } = renderHook(() => usePushNotifications(), { wrapper });
-    await waitFor(() => expect(svc.subscribe).toHaveBeenCalled()); // rebind
-    svc.subscribe.mockRejectedValue(new Error('nope'));
-    await act(async () => {
-      await result.current.enable();
-    });
-    expect(existing.unsubscribe).not.toHaveBeenCalled();
-  });
-
-  it('enable(): unsubscribes a reused subscription owned by another user when the POST fails', async () => {
-    setPushOwner('a');
-    const existing = makeSub();
-    setupBrowser({ existing });
-    const { result } = renderHook(() => usePushNotifications(), { wrapper });
-    await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
-    svc.subscribe.mockRejectedValue(new Error('nope'));
-    await act(async () => {
-      await result.current.enable();
-    });
-    expect(existing.unsubscribe).toHaveBeenCalled();
-  });
-
-  it('enable(): waits for an in-flight guard drop before looking up the subscription', async () => {
-    const { pushManager, created } = setupBrowser({ existing: null });
-    const { result } = renderHook(() => usePushNotifications(), { wrapper });
-    await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
-    let finish: () => void = () => {};
-    setPushGuardDrop(new Promise<void>((r) => (finish = r)));
-    pushManager.getSubscription.mockClear();
-    let done = false;
-    let p: Promise<void> = Promise.resolve();
-    await act(async () => {
-      p = result.current.enable().then(() => {
-        done = true;
+  describe('enable()', () => {
+    it('subscribes, names the owner before the POST, and reports success after verifying', async () => {
+      const { result } = await mountHook();
+      svc.subscribe.mockImplementation(async () => {
+        expect(getPushOwner()).toBe('u1');
       });
-      await new Promise((r) => setTimeout(r, 10));
+      await act(async () => {
+        await result.current.enable();
+      });
+      expect(svc.subscribe.mock.calls[0][0].endpoint).toBe(browser.current?.endpoint);
+      expect(getPushOwner()).toBe('u1');
+      expect(isPushCleanupPending()).toBe(false);
+      expect(result.current.status).toBe('subscribed');
+      expect(toast.success).toHaveBeenCalledTimes(1);
+      expect(toast.error).not.toHaveBeenCalled();
     });
-    expect(pushManager.getSubscription).not.toHaveBeenCalled();
-    expect(done).toBe(false);
-    await act(async () => {
-      finish();
-      await p;
+
+    it('reuses a subscription this user already owns', async () => {
+      const own = await browser.subscribe();
+      setPushOwner('u1');
+      const { result } = await mountHook();
+      svc.subscribe.mockClear();
+      await act(async () => {
+        await result.current.enable();
+      });
+      expect(browser.current).toBe(own);
+      expect(svc.subscribe.mock.calls[0][0].endpoint).toBe(own.endpoint);
+      expect(result.current.status).toBe('subscribed');
     });
-    expect(pushManager.getSubscription).toHaveBeenCalled();
-    expect(created.unsubscribe).not.toHaveBeenCalled();
+
+    it.each([
+      ['owned by someone else', () => setPushOwner('other')],
+      ['with no recorded owner', () => undefined],
+    ])('never adopts a subscription %s: it is removed and a new one made', async (_n, arrange) => {
+      const foreign = await browser.subscribe();
+      arrange();
+      const { result } = await mountHook();
+      await act(async () => {
+        await result.current.enable();
+      });
+      expect(browser.unsubscribes).toBe(1);
+      expect(browser.current).not.toBe(foreign);
+      expect(svc.subscribe.mock.calls[0][0].endpoint).toBe(browser.current?.endpoint);
+      expect(svc.subscribe.mock.calls[0][0].endpoint).not.toBe(foreign.endpoint);
+      expect(getPushOwner()).toBe('u1');
+      expect(result.current.status).toBe('subscribed');
+    });
+
+    it('finishes a pending removal first, and fails when it cannot', async () => {
+      await browser.subscribe();
+      setPushOwner('u1');
+      localStorage.setItem('push:cleanup', '1');
+      browser.failUnsubscribe = true;
+      const { result } = await mountHook();
+      await act(async () => {
+        await result.current.enable();
+      });
+      expect(svc.subscribe).not.toHaveBeenCalled();
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith(RETRY);
+      expect(result.current.status).toBe('unsubscribed');
+      expect(isPushCleanupPending()).toBe(true);
+    });
+
+    it('removes the subscription and reports the error when the POST fails', async () => {
+      const { result } = await mountHook();
+      svc.subscribe.mockRejectedValue(new Error('server down'));
+      await act(async () => {
+        await result.current.enable();
+      });
+      expect(toast.error).toHaveBeenCalledWith('server down');
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(browser.current).toBeNull();
+      expect(getPushOwner()).toBeNull();
+      expect(result.current.status).toBe('unsubscribed');
+    });
+
+    it('also removes a reused subscription when the POST fails', async () => {
+      await browser.subscribe();
+      setPushOwner('u1');
+      svc.subscribe.mockRejectedValue(new Error('server down'));
+      const { result } = await mountHook();
+      await act(async () => {
+        await result.current.enable();
+      });
+      expect(browser.current).toBeNull();
+      expect(result.current.status).toBe('unsubscribed');
+    });
+
+    it('fails without registering anything when the owner marker cannot be written', async () => {
+      const { result } = await mountHook();
+      const setItem = Storage.prototype.setItem;
+      jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k, v) {
+        if (k === PUSH_OWNER_KEY) throw new Error('quota');
+        setItem.call(this, k, v);
+      });
+      await act(async () => {
+        await result.current.enable();
+      });
+      expect(svc.subscribe).not.toHaveBeenCalled();
+      expectFailedEnable();
+      expect(result.current.status).toBe('unsubscribed');
+    });
+
+    it('fails without registering anything when the session is no longer this user’s', async () => {
+      const { result } = await mountHook();
+      storeSessionFor('u2'); // another account signed in elsewhere; this tab is stale
+      await act(async () => {
+        await result.current.enable();
+      });
+      expect(svc.subscribe).not.toHaveBeenCalled();
+      expectFailedEnable();
+    });
+
+    describe('verify-after-write: while the POST was in flight', () => {
+      it.each([
+        ['another account took the session', () => storeSessionFor('u2')],
+        [
+          'the session ended',
+          () => {
+            localStorage.removeItem('accessToken');
+            localStorage.removeItem('refreshToken');
+          },
+        ],
+        ['a removal was flagged', () => localStorage.setItem('push:cleanup', '1')],
+        ['the owner marker was cleared', () => localStorage.removeItem(PUSH_OWNER_KEY)],
+        ['the owner marker was rewritten', () => localStorage.setItem(PUSH_OWNER_KEY, 'u2')],
+        ['the browser subscription was removed', () => (browser.current = null)],
+        ['the browser subscription was replaced', () => browser.subscribe()],
+      ])('%s: the enable fails and nothing is left behind', async (_n, interfere) => {
+        const { result } = await mountHook();
+        const { finish } = await enableUntilPost(result);
+        await interfere();
+        await finish();
+        expectFailedEnable();
+        expect(isPushCleanupPending()).toBe(false);
+        expect(result.current.status).toBe('unsubscribed');
+      });
+
+      it('keeps the removal flagged when the failed enable cannot remove its subscription', async () => {
+        const { result } = await mountHook();
+        const { finish } = await enableUntilPost(result);
+        localStorage.removeItem(PUSH_OWNER_KEY);
+        browser.failUnsubscribe = true;
+        await finish();
+        expect(toast.success).not.toHaveBeenCalled();
+        expect(result.current.status).toBe('unsubscribed');
+        expect(isPushCleanupPending()).toBe(true);
+      });
+    });
+
+    describe('two tabs', () => {
+      it('logout in tab A while tab B is mid-enable: B ends not subscribed and nothing is left', async () => {
+        const { result } = await mountHook();
+        const { finish } = await enableUntilPost(result);
+
+        otherTab().clearTokens(); // tab A: the session ends
+        await settle();
+        await finish();
+
+        expectFailedEnable();
+        expect(result.current.status).toBe('unsubscribed');
+        expect(isPushCleanupPending()).toBe(false);
+      });
+
+      it('logout in tab A that the browser refuses, while tab B is mid-enable: the next load removes it', async () => {
+        const { result } = await mountHook();
+        const { finish } = await enableUntilPost(result);
+
+        browser.failUnsubscribe = true;
+        otherTab().clearTokens();
+        await settle();
+        await finish();
+
+        // B did not report success, and the outgoing account's subscription is flagged.
+        expect(toast.success).not.toHaveBeenCalled();
+        expect(result.current.status).toBe('unsubscribed');
+        expect(browser.current).not.toBeNull();
+        expect(isPushCleanupPending()).toBe(true);
+
+        // Next page load, next account.
+        browser.failUnsubscribe = false;
+        storeSessionFor('u2');
+        await otherTab().recoverPushSubscription(() => 'u2');
+        expect(browser.current).toBeNull();
+        expect(isPushCleanupPending()).toBe(false);
+      });
+
+      it('a recovery in tab A during tab B’s POST leaves B’s owned subscription alone', async () => {
+        const { result } = await mountHook();
+        const { registered, finish } = await enableUntilPost(result);
+
+        await otherTab().recoverPushSubscription(() => 'u1');
+        await finish();
+
+        expect(browser.current).toBe(registered);
+        expect(result.current.status).toBe('subscribed');
+      });
+    });
+
+    it('does not subscribe when the user is unknown', async () => {
+      mockUser.data = undefined;
+      const { result } = await mountHook();
+      await act(async () => {
+        await result.current.enable();
+      });
+      expect(browser.current).toBeNull();
+      expect(svc.subscribe).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalled();
+    });
+
+    it('does not subscribe when permission is refused', async () => {
+      browser.permission = 'denied';
+      const { result } = await mountHook();
+      await act(async () => {
+        await result.current.enable();
+      });
+      expect(browser.current).toBeNull();
+      expect(result.current.status).toBe('denied');
+    });
   });
 
-  it('never adopts a subscription owned by someone else', async () => {
-    setPushOwner('other');
-    setupBrowser({ existing: makeSub() });
-    const { result } = renderHook(() => usePushNotifications(), { wrapper });
-    await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
-    expect(svc.subscribe).not.toHaveBeenCalled();
-  });
-
-  it('does not adopt a subscription with no recorded owner', async () => {
-    setupBrowser({ existing: makeSub() });
-    const { result } = renderHook(() => usePushNotifications(), { wrapper });
-    await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
-    expect(svc.subscribe).not.toHaveBeenCalled();
-  });
-
-  it('enable() records the current user as owner after the POST succeeds', async () => {
-    setupBrowser({ existing: null });
-    const { result } = renderHook(() => usePushNotifications(), { wrapper });
-    await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
-    await act(async () => {
-      await result.current.enable();
-    });
-    expect(getPushOwner()).toBe('u1');
-    expect(result.current.status).toBe('subscribed');
-  });
-
-  it('enable() marks itself in progress for the whole flow, and clears the mark after', async () => {
-    setupBrowser({ existing: null });
-    const { result } = renderHook(() => usePushNotifications(), { wrapper });
-    await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
-
-    let duringPost = false;
-    svc.subscribe.mockImplementation(async () => {
-      duringPost = isPushEnableInProgress('u1');
-    });
-    await act(async () => {
-      await result.current.enable();
+  describe('disable()', () => {
+    it('tells the server, removes the subscription and clears the owner', async () => {
+      const own = await browser.subscribe();
+      setPushOwner('u1');
+      const { result } = renderHook(() => usePushNotifications(), { wrapper });
+      await waitFor(() => expect(result.current.status).toBe('subscribed'));
+      await act(async () => {
+        await result.current.disable();
+      });
+      expect(svc.unsubscribe).toHaveBeenCalledWith(own.endpoint);
+      expect(browser.current).toBeNull();
+      expect(getPushOwner()).toBeNull();
+      expect(result.current.status).toBe('unsubscribed');
+      expect(toast.success).toHaveBeenCalledWith('Browser notifications turned off');
     });
 
-    expect(duringPost).toBe(true);
-    expect(isPushEnableInProgress('u1')).toBe(false);
-  });
-
-  it('enable() clears the in-progress mark when it fails', async () => {
-    setupBrowser({ existing: null });
-    const { result } = renderHook(() => usePushNotifications(), { wrapper });
-    await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
-    svc.subscribe.mockRejectedValue(new Error('nope'));
-    await act(async () => {
-      await result.current.enable();
+    it('reports a failure and keeps the removal flagged when the browser refuses', async () => {
+      await browser.subscribe();
+      setPushOwner('u1');
+      const { result } = renderHook(() => usePushNotifications(), { wrapper });
+      await waitFor(() => expect(result.current.status).toBe('subscribed'));
+      browser.failUnsubscribe = true;
+      await act(async () => {
+        await result.current.disable();
+      });
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith('Could not turn off browser notifications.');
+      expect(isPushCleanupPending()).toBe(true);
     });
-    expect(isPushEnableInProgress('u1')).toBe(false);
-  });
-
-  it('enable() does not set the owner when the POST fails', async () => {
-    setupBrowser({ existing: null });
-    const { result } = renderHook(() => usePushNotifications(), { wrapper });
-    await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
-    svc.subscribe.mockRejectedValue(new Error('nope'));
-    await act(async () => {
-      await result.current.enable();
-    });
-    expect(getPushOwner()).toBeNull();
-  });
-
-  it('enable() does not subscribe when the user is unknown', async () => {
-    mockUser.data = undefined;
-    const { pushManager } = setupBrowser({ existing: null });
-    const { result } = renderHook(() => usePushNotifications(), { wrapper });
-    await waitFor(() => expect(result.current.status).toBe('unsubscribed'));
-    await act(async () => {
-      await result.current.enable();
-    });
-    expect(pushManager.subscribe).not.toHaveBeenCalled();
-    expect(svc.subscribe).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalled();
-  });
-
-  it('disable() clears the owner', async () => {
-    setPushOwner('u1');
-    setupBrowser({ existing: makeSub() });
-    svc.unsubscribe.mockResolvedValue(undefined);
-    const { result } = renderHook(() => usePushNotifications(), { wrapper });
-    await waitFor(() => expect(result.current.status).toBe('subscribed'));
-    await act(async () => {
-      await result.current.disable();
-    });
-    expect(getPushOwner()).toBeNull();
-    expect(result.current.status).toBe('unsubscribed');
   });
 
   it('hydrates without a mismatch: server renders unsupported, then updates after mount', async () => {
-    setupBrowser({ existing: null });
     const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     const container = document.createElement('div');
     document.body.appendChild(container);
