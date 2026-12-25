@@ -6,8 +6,12 @@ import { toast } from 'sonner';
 import { getApiErrorMessage, readStoredSession, type ApiError } from '@/lib/api-client';
 import { useCurrentUser } from '@/hooks/use-user';
 import {
+  PUSH_CLEANUP_KEY,
+  PUSH_OWNER_KEY,
   getPushOwner,
+  holdPushRecovery,
   isPushCleanupPending,
+  onPushRemoved,
   removePushSubscription,
   setPushOwner,
 } from '@/lib/push-session';
@@ -88,6 +92,35 @@ export function usePushNotifications() {
     };
   }, [supported, userPending, userId]);
 
+  // A removal confirmed in this tab (recovery, a session end), or the marker or
+  // flag changing in another, may have taken the subscription away: re-read,
+  // and only ever move from on to off. A subscription still ours stays on.
+  useEffect(() => {
+    if (!supported) return;
+    let cancelled = false;
+    const recheck = async () => {
+      try {
+        const registration = await navigator.serviceWorker.getRegistration(SERVICE_WORKER_URL);
+        const existing = await registration?.pushManager.getSubscription();
+        if (existing && ownsPushSubscription(userId)) return;
+      } catch {
+        // cannot tell: leave the switch as it is
+        return;
+      }
+      if (!cancelled) setBrowserState((state) => (state === 'subscribed' ? 'unsubscribed' : state));
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === PUSH_OWNER_KEY || event.key === PUSH_CLEANUP_KEY) void recheck();
+    };
+    const stop = onPushRemoved(() => void recheck());
+    window.addEventListener('storage', onStorage);
+    return () => {
+      cancelled = true;
+      stop();
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [supported, userId]);
+
   // The browser may hold a subscription from a previous session on this
   // device. Re-POST it once per mount so the server rebinds the endpoint to the
   // user who is logged in now. Idempotent server-side; errors are swallowed.
@@ -130,10 +163,12 @@ export function usePushNotifications() {
   /**
    * Must be called from a user click: it is what triggers the permission prompt.
    *
-   * Verify-after-write: nothing protects the subscription while this runs (a
-   * logout or recovery in any tab may remove it), so it only reports success
-   * after re-reading that the subscription it registered is still this
-   * user's. Anything else is a failed enable: remove, and ask to try again.
+   * Verify, then name the owner: nothing protects the subscription from other
+   * tabs while this runs (a logout or recovery there may remove it), so the
+   * owner marker is written, and success reported, only after the backend
+   * accepted the endpoint and a re-read shows it is still the browser's and
+   * this user is still signed in. Anything else is a failed enable: remove,
+   * and ask to try again.
    */
   const enable = useCallback(async () => {
     const publicKey = config.data?.publicKey;
@@ -156,6 +191,9 @@ export function usePushNotifications() {
       }
       const registration = await navigator.serviceWorker.register(SERVICE_WORKER_URL);
       await navigator.serviceWorker.ready;
+      // This tab's own recovery (a token refresh during the POST) stays out
+      // until the owner is named or the attempt is cleaned up.
+      const release = holdPushRecovery();
       try {
         let subscription = await registration.pushManager.getSubscription();
         // Only this user's own subscription is reused; anything else goes first.
@@ -167,22 +205,27 @@ export function usePushNotifications() {
           userVisibleOnly: true,
           applicationServerKey: urlBase64ToUint8Array(publicKey),
         });
-        // The marker goes first, so a recovery during the POST sees an owned
-        // subscription. No await between the checks and the request reading
-        // its token: the endpoint is only ever registered as this user.
-        if (readStoredSession().userId !== userId || !setPushOwner(userId)) {
-          throw new Error(RETRY_MESSAGE);
-        }
+        // No await between this check and the request reading its token: the
+        // endpoint is only ever registered as this user.
+        if (readStoredSession().userId !== userId) throw new Error(RETRY_MESSAGE);
         await pushService.subscribe(subscriptionToBody(subscription, navigator.userAgent));
         const current = await registration.pushManager.getSubscription();
-        // No await between these re-reads and reporting success.
-        if (current?.endpoint !== subscription.endpoint || !ownsPushSubscription(userId)) {
+        // No await between these re-reads, naming the owner and reporting
+        // success. Until here no other tab has seen this as anyone's.
+        if (
+          current?.endpoint !== subscription.endpoint ||
+          readStoredSession().userId !== userId ||
+          isPushCleanupPending() ||
+          !setPushOwner(userId)
+        ) {
           throw new Error(RETRY_MESSAGE);
         }
       } catch (error) {
         await removePushSubscription();
         setBrowserState('unsubscribed');
         throw error;
+      } finally {
+        release();
       }
       setBrowserState('subscribed');
       toast.success('Browser notifications enabled');
@@ -198,11 +241,16 @@ export function usePushNotifications() {
     setBusy(true);
     try {
       const registration = await navigator.serviceWorker.getRegistration(SERVICE_WORKER_URL);
-      const subscription = await registration?.pushManager.getSubscription();
-      if (subscription) await pushService.unsubscribe(subscription.endpoint);
-      if (!(await removePushSubscription())) {
-        throw new Error('Could not turn off browser notifications.');
-      }
+      const endpoint = (await registration?.pushManager.getSubscription())?.endpoint;
+      // The browser half never waits for the server half and does not depend
+      // on it; it removes the subscription this click looked at, not a
+      // replacement. The DELETE is best effort: an endpoint the browser
+      // dropped is dead at the push service whatever the backend still holds.
+      const forgetting = endpoint
+        ? pushService.unsubscribe(endpoint).catch(() => undefined)
+        : undefined;
+      const [removed] = await Promise.all([removePushSubscription(endpoint), forgetting]);
+      if (!removed) throw new Error('Could not turn off browser notifications.');
       setBrowserState('unsubscribed');
       toast.success('Browser notifications turned off');
     } catch (error) {

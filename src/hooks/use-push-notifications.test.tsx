@@ -10,6 +10,7 @@ import {
   PUSH_OWNER_KEY,
   getPushOwner,
   isPushCleanupPending,
+  recoverPushSubscription,
   setPushOwner,
 } from '@/lib/push-session';
 import {
@@ -215,14 +216,18 @@ describe('usePushNotifications', () => {
   });
 
   describe('enable()', () => {
-    it('subscribes, names the owner before the POST, and reports success after verifying', async () => {
+    it('subscribes, and names the owner only once the POST succeeded and it has verified', async () => {
       const { result } = await mountHook();
-      svc.subscribe.mockImplementation(async () => {
-        expect(getPushOwner()).toBe('u1');
+      let ownerDuringPost: string | null = 'unset';
+      // Once: the later once-per-mount rebind POSTs the same endpoint again.
+      svc.subscribe.mockImplementationOnce(async () => {
+        ownerDuringPost = getPushOwner();
       });
       await act(async () => {
         await result.current.enable();
       });
+      // Another tab of this account must not see a registration that is not acknowledged yet.
+      expect(ownerDuringPost).toBeNull();
       expect(svc.subscribe.mock.calls[0][0].endpoint).toBe(browser.current?.endpoint);
       expect(getPushOwner()).toBe('u1');
       expect(isPushCleanupPending()).toBe(false);
@@ -303,7 +308,7 @@ describe('usePushNotifications', () => {
       expect(result.current.status).toBe('unsubscribed');
     });
 
-    it('fails without registering anything when the owner marker cannot be written', async () => {
+    it('fails and removes the subscription when the owner marker cannot be written', async () => {
       const { result } = await mountHook();
       const setItem = Storage.prototype.setItem;
       jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k, v) {
@@ -313,7 +318,6 @@ describe('usePushNotifications', () => {
       await act(async () => {
         await result.current.enable();
       });
-      expect(svc.subscribe).not.toHaveBeenCalled();
       expectFailedEnable();
       expect(result.current.status).toBe('unsubscribed');
     });
@@ -339,8 +343,6 @@ describe('usePushNotifications', () => {
           },
         ],
         ['a removal was flagged', () => localStorage.setItem('push:cleanup', '1')],
-        ['the owner marker was cleared', () => localStorage.removeItem(PUSH_OWNER_KEY)],
-        ['the owner marker was rewritten', () => localStorage.setItem(PUSH_OWNER_KEY, 'u2')],
         ['the browser subscription was removed', () => (browser.current = null)],
         ['the browser subscription was replaced', () => browser.subscribe()],
       ])('%s: the enable fails and nothing is left behind', async (_n, interfere) => {
@@ -356,7 +358,7 @@ describe('usePushNotifications', () => {
       it('keeps the removal flagged when the failed enable cannot remove its subscription', async () => {
         const { result } = await mountHook();
         const { finish } = await enableUntilPost(result);
-        localStorage.removeItem(PUSH_OWNER_KEY);
+        storeSessionFor('u2');
         browser.failUnsubscribe = true;
         await finish();
         expect(toast.success).not.toHaveBeenCalled();
@@ -402,15 +404,35 @@ describe('usePushNotifications', () => {
         expect(isPushCleanupPending()).toBe(false);
       });
 
-      it('a recovery in tab A during tab B’s POST leaves B’s owned subscription alone', async () => {
+      it('a recovery in tab A during tab B’s POST removes the not yet owned subscription: B’s enable fails', async () => {
         const { result } = await mountHook();
-        const { registered, finish } = await enableUntilPost(result);
+        const { finish } = await enableUntilPost(result);
 
         await otherTab().recoverPushSubscription(() => 'u1');
         await finish();
 
+        expectFailedEnable();
+        expect(result.current.status).toBe('unsubscribed');
+      });
+
+      it('a recovery in the enabling tab itself during the POST (a token refresh) is held back', async () => {
+        const { result } = await mountHook();
+        const { registered, finish } = await enableUntilPost(result);
+
+        await recoverPushSubscription(() => 'u1');
         expect(browser.current).toBe(registered);
+        await finish();
+
+        expect(browser.current).toBe(registered);
+        expect(getPushOwner()).toBe('u1');
         expect(result.current.status).toBe('subscribed');
+
+        // Only while the enable runs: afterwards this tab recovers as usual.
+        storeSessionFor('u2');
+        await act(async () => {
+          await recoverPushSubscription(() => 'u2');
+        });
+        expect(browser.current).toBeNull();
       });
     });
 
@@ -452,6 +474,71 @@ describe('usePushNotifications', () => {
       expect(toast.success).toHaveBeenCalledWith('Browser notifications turned off');
     });
 
+    it('removes the browser subscription even when the server DELETE fails', async () => {
+      await browser.subscribe();
+      setPushOwner('u1');
+      svc.unsubscribe.mockRejectedValue(new Error('server down'));
+      const { result } = renderHook(() => usePushNotifications(), { wrapper });
+      await waitFor(() => expect(result.current.status).toBe('subscribed'));
+      await act(async () => {
+        await result.current.disable();
+      });
+      expect(browser.current).toBeNull();
+      expect(getPushOwner()).toBeNull();
+      expect(isPushCleanupPending()).toBe(false);
+      expect(result.current.status).toBe('unsubscribed');
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(toast.success).toHaveBeenCalledWith('Browser notifications turned off');
+    });
+
+    it('does not wait for the server DELETE before removing the browser subscription', async () => {
+      await browser.subscribe();
+      setPushOwner('u1');
+      let answer!: () => void;
+      svc.unsubscribe.mockImplementation(() => new Promise<void>((resolve) => (answer = resolve)));
+      const { result } = renderHook(() => usePushNotifications(), { wrapper });
+      await waitFor(() => expect(result.current.status).toBe('subscribed'));
+      let disabling!: Promise<void>;
+      act(() => {
+        disabling = result.current.disable();
+      });
+      await waitFor(() => expect(browser.current).toBeNull());
+      await act(async () => {
+        answer();
+        await disabling;
+      });
+      expect(result.current.status).toBe('unsubscribed');
+    });
+
+    it('leaves alone a replacement that appeared after it looked: it removes only the endpoint it saw', async () => {
+      const old = await browser.subscribe();
+      setPushOwner('u1');
+      const { result } = renderHook(() => usePushNotifications(), { wrapper });
+      await waitFor(() => expect(result.current.status).toBe('subscribed'));
+      // Between this click's lookup and its removal, the old subscription is
+      // cleaned up elsewhere and a successor enables a new one.
+      const lookupsBefore = browser.lookups;
+      const getRegistration = navigator.serviceWorker.getRegistration.bind(navigator.serviceWorker);
+      let replacement: unknown;
+      jest.spyOn(navigator.serviceWorker, 'getRegistration').mockImplementation(async (...args) => {
+        if (browser.lookups === lookupsBefore + 1 && !replacement) {
+          replacement = await browser.subscribe();
+          storeSessionFor('u2');
+          setPushOwner('u2');
+        }
+        return getRegistration(...args);
+      });
+      await act(async () => {
+        await result.current.disable();
+      });
+      expect(svc.unsubscribe).toHaveBeenCalledWith(old.endpoint);
+      expect(browser.current).toBe(replacement);
+      expect(browser.unsubscribes).toBe(0);
+      expect(getPushOwner()).toBe('u2');
+      expect(isPushCleanupPending()).toBe(false);
+      expect(toast.success).toHaveBeenCalledWith('Browser notifications turned off');
+    });
+
     it('reports a failure and keeps the removal flagged when the browser refuses', async () => {
       await browser.subscribe();
       setPushOwner('u1');
@@ -464,6 +551,51 @@ describe('usePushNotifications', () => {
       expect(toast.success).not.toHaveBeenCalled();
       expect(toast.error).toHaveBeenCalledWith('Could not turn off browser notifications.');
       expect(isPushCleanupPending()).toBe(true);
+    });
+  });
+
+  describe('a removal made elsewhere while the switch is mounted', () => {
+    const mountSubscribed = async () => {
+      await browser.subscribe();
+      setPushOwner('u1');
+      const view = renderHook(() => usePushNotifications(), { wrapper });
+      await waitFor(() => expect(view.result.current.status).toBe('subscribed'));
+      return view;
+    };
+
+    it('turns the switch off when this tab’s recovery removes the subscription', async () => {
+      const { result } = await mountSubscribed();
+      // A removal that was flagged and not finished; the next visibility check finishes it.
+      localStorage.setItem('push:cleanup', '1');
+      await act(async () => {
+        await recoverPushSubscription(() => 'u1');
+        await settle();
+      });
+      expect(browser.current).toBeNull();
+      expect(result.current.status).toBe('unsubscribed');
+    });
+
+    it('keeps the switch on when recovery keeps the subscription', async () => {
+      const { result } = await mountSubscribed();
+      await act(async () => {
+        await recoverPushSubscription(() => 'u1');
+        // an unrelated removal notice must not flip a subscription that is still ours
+        window.dispatchEvent(new StorageEvent('storage', { key: PUSH_OWNER_KEY }));
+        await settle();
+      });
+      expect(browser.current).not.toBeNull();
+      expect(result.current.status).toBe('subscribed');
+    });
+
+    it('turns the switch off when another tab removes the subscription', async () => {
+      const { result } = await mountSubscribed();
+      await act(async () => {
+        await otherTab().recoverPushSubscription(() => null); // nobody signed in, as that tab sees it
+        window.dispatchEvent(new StorageEvent('storage', { key: PUSH_OWNER_KEY }));
+        await settle();
+      });
+      expect(browser.current).toBeNull();
+      expect(result.current.status).toBe('unsubscribed');
     });
   });
 

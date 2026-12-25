@@ -82,6 +82,24 @@ describe('removePushSubscription', () => {
     expect(isPushCleanupPending()).toBe(false);
   });
 
+  it('given an endpoint, leaves a different subscription and its owner alone', async () => {
+    const replacement = await browser.subscribe();
+    const removing = removePushSubscription('https://push/gone');
+    setPushOwner('user-2'); // the replacement's enable names its owner meanwhile
+    await expect(removing).resolves.toBe(true);
+    expect(browser.current).toBe(replacement);
+    expect(getPushOwner()).toBe('user-2');
+    expect(isPushCleanupPending()).toBe(false);
+  });
+
+  it('given the endpoint the browser holds, removes it', async () => {
+    const subscription = await browser.subscribe();
+    setPushOwner('user-1');
+    await expect(removePushSubscription(subscription.endpoint)).resolves.toBe(true);
+    expect(browser.current).toBeNull();
+    expect(getPushOwner()).toBeNull();
+  });
+
   it('is idempotent: nothing to remove still settles the flag', async () => {
     await expect(removePushSubscription()).resolves.toBe(true);
     await expect(removePushSubscription()).resolves.toBe(true);
