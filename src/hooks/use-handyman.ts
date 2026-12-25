@@ -9,7 +9,9 @@ import {
   type UseQueryOptions,
 } from '@tanstack/react-query';
 import { handymanService } from '@/lib/handyman';
-import type { ApiError } from '@/lib/api-client';
+import { getSessionUserId, type ApiError } from '@/lib/api-client';
+import { userKeys } from '@/hooks/use-user';
+import type { User } from '@/types/auth';
 import type {
   ApplyPayload,
   AssignedRequestParams,
@@ -155,35 +157,105 @@ export function useBrowseRequests(
 /* -------------------------------------------------------------------------- */
 
 /**
- * PATCH /profile, POST /profile/complete and POST /documents/submit return the bare profile row, without the
- * `user`/`documents` relations GET /profile includes. Merge the returned fields into the
- * cached profile (same id only) so the saved values and status show at once without
- * dropping those relations, then refetch in the background for the full record. Neither
- * refetch is awaited: a slow or failed one must not hold the form's Save button.
+ * Id of the account the session belongs to. The token's user id comes first so
+ * ownership is known even while /users/me is pending or failed; the cached
+ * account is the fallback for a token that carries no readable id.
  */
-function installProfileResponse(queryClient: QueryClient, response: HandymanProfile) {
-  queryClient.setQueryData<HandymanProfile>(handymanKeys.profile(), (cached) => {
-    if (!cached) return response;
-    return cached.id === response.id ? { ...cached, ...response } : cached;
+function cachedUserId(queryClient: QueryClient): string | undefined {
+  return getSessionUserId() ?? queryClient.getQueryData<User>(userKeys.me)?.id;
+}
+
+/**
+ * True while the session still belongs to `owner`. The token alone is not
+ * enough: a refresh started by the outgoing account can reinstall its token
+ * after a successor signed in, so a cached account that names someone else
+ * also vetoes the write.
+ */
+function ownsProfileCache(queryClient: QueryClient, owner?: string): boolean {
+  if (!owner || cachedUserId(queryClient) !== owner) return false;
+  const cached = queryClient.getQueryData<User>(userKeys.me)?.id;
+  return cached === undefined || cached === owner;
+}
+
+/**
+ * Writes a PATCH/complete response into the cached profile before the refetch
+ * lands, so an editor mounted in that window shows the saved values and the
+ * next save sees the confirmed status. The responses omit `user` and
+ * `documents`, so merge rather than replace, but only into a cached profile
+ * with the same `userId` as the saved record. The API returns `categories` only
+ * when the request carried `categoryIds`. A response that carries them is
+ * authoritative, an empty list included: the server says there are none. Only
+ * when the response omits them are the accepted input's `categoryIds` merged
+ * instead (categories derived from what is already cached), so a remounted
+ * editor never reverts to the old set.
+ */
+function mergeSavedProfile(
+  queryClient: QueryClient,
+  saved: HandymanProfile,
+  input?: { categoryIds?: string[] }
+) {
+  if (!saved) return;
+  const { categories, categoryIds, ...rest } = saved;
+  queryClient.setQueryData<HandymanProfile>(handymanKeys.profile(), (old) => {
+    // No cached profile (initial GET failed): record the saved one so the
+    // confirmed status survives even if the invalidation GET also fails.
+    // Same for a cached profile that is not this record's: the key is shared
+    // by every account, so the tab can still hold the previous account's
+    // profile, and its `user` and `documents` must not be carried over.
+    if (!old || old.userId !== saved.userId) return saved;
+    if (categories) {
+      const ids = categoryIds ?? categories.map((category) => category.id);
+      return { ...old, ...rest, categories, categoryIds: ids };
+    }
+    const accepted = input?.categoryIds;
+    if (accepted?.length) {
+      const known = [
+        ...(old.categories ?? []),
+        ...(queryClient.getQueryData<ServiceCategory[]>(handymanKeys.categories) ?? []),
+      ];
+      return {
+        ...old,
+        ...rest,
+        categoryIds: accepted,
+        categories: accepted
+          .map((id) => known.find((category) => category.id === id))
+          .filter((category): category is ServiceCategory => Boolean(category)),
+      };
+    }
+    return { ...old, ...rest };
   });
-  queryClient.invalidateQueries({ queryKey: handymanKeys.profile() });
-  queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
+}
+
+/**
+ * Profile saves can resolve after sign-out/sign-in. Capture the signed-in user
+ * when the save starts and only write to or invalidate the cache if that
+ * account still owns it, so two accounts' data never mix in one browser session.
+ */
+function useProfileSave<TVars extends { categoryIds?: string[] }>(
+  mutationFn: (data: TVars) => Promise<HandymanProfile>
+) {
+  const queryClient = useQueryClient();
+  return useMutation<HandymanProfile, ApiError, TVars, { userId?: string }>({
+    mutationFn,
+    onMutate: () => ({ userId: cachedUserId(queryClient) }),
+    onSuccess: (saved, vars, context) => {
+      // A save that no longer owns the session touches nothing: an invalidation
+      // would refetch under whatever token is installed now, and a refresh by
+      // the outgoing account can have reinstalled its token over the successor.
+      if (!ownsProfileCache(queryClient, context?.userId)) return;
+      mergeSavedProfile(queryClient, saved, vars);
+      queryClient.invalidateQueries({ queryKey: handymanKeys.profile() });
+      queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
+    },
+  });
 }
 
 export function useUpdateProfile() {
-  const queryClient = useQueryClient();
-  return useMutation<HandymanProfile, ApiError, UpdateProfilePayload>({
-    mutationFn: (data) => handymanService.updateProfile(data),
-    onSuccess: (profile) => installProfileResponse(queryClient, profile),
-  });
+  return useProfileSave<UpdateProfilePayload>((data) => handymanService.updateProfile(data));
 }
 
 export function useCompleteProfile() {
-  const queryClient = useQueryClient();
-  return useMutation<HandymanProfile, ApiError, CompleteProfilePayload>({
-    mutationFn: (data) => handymanService.completeProfile(data),
-    onSuccess: (profile) => installProfileResponse(queryClient, profile),
-  });
+  return useProfileSave<CompleteProfilePayload>((data) => handymanService.completeProfile(data));
 }
 
 export function useUploadDocument() {
@@ -210,9 +282,10 @@ export function useSubmitDocuments() {
   const queryClient = useQueryClient();
   return useMutation<HandymanProfile, ApiError, void>({
     mutationFn: () => handymanService.submitDocuments(),
-    onSuccess: (profile) => {
-      // Verification status gates the whole dashboard, so it is refreshed too.
-      installProfileResponse(queryClient, profile);
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: handymanKeys.profile() });
+      // Verification status gates the whole dashboard, so refresh it too.
+      queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
       queryClient.invalidateQueries({ queryKey: handymanKeys.documents() });
     },
   });

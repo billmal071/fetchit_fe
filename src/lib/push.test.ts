@@ -126,6 +126,7 @@ describe('pushService', () => {
 describe('teardownPushSubscription', () => {
   const originalFetch2 = global.fetch;
   afterEach(() => {
+    localStorage.clear();
     global.fetch = originalFetch2;
     delete (navigator as unknown as Record<string, unknown>).serviceWorker;
     delete (window as unknown as Record<string, unknown>).PushManager;
@@ -176,6 +177,93 @@ describe('teardownPushSubscription', () => {
     const { unsubscribe } = setup(false);
     await expect(teardownPushSubscription()).resolves.toBeUndefined();
     expect(unsubscribe).toHaveBeenCalled();
+  });
+
+  it('sends no DELETE but still unsubscribes the browser once another account owns the session', async () => {
+    const { unsubscribe, fetchMock } = setup(true);
+    // The successor signed in before the ownership check and has not enabled push.
+    await teardownPushSubscription(3000, () => false);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('push:cleanup')).toBeNull();
+  });
+
+  it('leaves the browser subscription alone once the successor adopted the endpoint', async () => {
+    localStorage.setItem('push:owner', 'user-a');
+    const { unsubscribe, fetchMock } = setup(true);
+    // user-b signs in and enables push (reusing this subscription) mid-teardown.
+    await teardownPushSubscription(3000, () => {
+      localStorage.setItem('push:owner', 'user-b');
+      return false;
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(unsubscribe).not.toHaveBeenCalled();
+    expect(localStorage.getItem('push:owner')).toBe('user-b');
+    expect(localStorage.getItem('push:cleanup')).toBeNull();
+  });
+
+  it('leaves the browser subscription alone while the successor is enabling push', async () => {
+    const { unsubscribe } = setup(true);
+    await teardownPushSubscription(3000, () => {
+      localStorage.setItem('push:enabling', `user-b:${Date.now()}:tabc123`);
+      return false;
+    });
+    expect(unsubscribe).not.toHaveBeenCalled();
+  });
+
+  it('still unsubscribes when the session changes hands during the DELETE', async () => {
+    const { unsubscribe, fetchMock } = setup(true);
+    // Owned when the DELETE is sent, taken over before it returns.
+    const stillOwned = jest.fn(() => fetchMock.mock.calls.length === 0);
+    await teardownPushSubscription(3000, stillOwned);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  describe('a DELETE that outlives the timeout', () => {
+    const slowDelete = async () => {
+      const { unsubscribe, fetchMock } = setup(true);
+      let finishDelete!: () => void;
+      fetchMock.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishDelete = () =>
+              resolve({ ok: true, status: 200, text: async () => JSON.stringify({ success: true }) });
+          }) as never
+      );
+      await teardownPushSubscription(5, () => true);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      // Logout already returned, with the browser half still owed.
+      expect(unsubscribe).not.toHaveBeenCalled();
+      expect(localStorage.getItem('push:cleanup')).toBe('1');
+      const finish = async () => {
+        finishDelete();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      };
+      return { unsubscribe, finish };
+    };
+
+    it('finishes the browser unsubscribe when nobody adopted the endpoint', async () => {
+      const { unsubscribe, finish } = await slowDelete();
+      await finish();
+      expect(unsubscribe).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem('push:cleanup')).toBeNull();
+    });
+
+    it('keeps the subscription the next account adopted in the meantime', async () => {
+      const { unsubscribe, finish } = await slowDelete();
+      localStorage.setItem('push:owner', 'user-b');
+      await finish();
+      expect(unsubscribe).not.toHaveBeenCalled();
+      expect(localStorage.getItem('push:cleanup')).toBeNull();
+    });
+  });
+
+  it('leaves the cleanup flag for the next page load when the browser unsubscribe fails', async () => {
+    const { unsubscribe } = setup(true);
+    unsubscribe.mockRejectedValueOnce(new Error('InvalidStateError'));
+    await expect(teardownPushSubscription()).resolves.toBeUndefined();
+    expect(localStorage.getItem('push:cleanup')).toBe('1');
   });
 
   it('is a no-op when push is unsupported', async () => {

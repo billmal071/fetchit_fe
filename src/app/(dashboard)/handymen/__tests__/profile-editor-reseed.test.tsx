@@ -70,27 +70,27 @@ describe('handyman profile editor', () => {
     expect(screen.getByLabelText(/hourly rate/i)).toHaveValue(7000);
   });
 
-  it('closes the editor after saving even while the dashboard refetch is stalled', async () => {
+  it('keeps an open draft when a newer record arrives, then takes it once the editor closes', async () => {
     const user = userEvent.setup();
-    renderPage();
+    const client = renderPage();
     await user.click(await screen.findByRole('button', { name: /edit profile/i }));
-
-    service.getDashboard.mockImplementation(() => new Promise<never>(() => {}));
-    service.getProfile.mockImplementation(() => new Promise<never>(() => {}));
-    service.updateProfile.mockResolvedValue({
-      id: 'hp-1',
-      hourlyRate: 6000,
-      updatedAt: '2026-01-02T00:00:00.000Z',
-    } as never);
 
     const rate = screen.getByLabelText(/hourly rate/i);
     await user.clear(rate);
     await user.type(rate, '6000');
-    await user.click(screen.getByRole('button', { name: /complete profile/i }));
 
-    // Save did not wait on the dashboard: the editor closed and the view shows the saved rate.
-    expect(await screen.findByRole('button', { name: /edit profile/i })).toBeEnabled();
-    expect(service.updateProfile).toHaveBeenCalledWith(expect.objectContaining({ hourlyRate: 6000 }));
-    expect(service.getDashboard).toHaveBeenCalledTimes(2);
+    // A background refetch lands mid-edit with a record changed elsewhere.
+    act(() => {
+      client.setQueryData(handymanKeys.profile(), {
+        ...PROFILE,
+        hourlyRate: 7000,
+        updatedAt: '2026-01-02T00:00:00.000Z',
+      });
+    });
+    expect(screen.getByLabelText(/hourly rate/i)).toHaveValue(6000);
+
+    await user.click(screen.getByRole('button', { name: /cancel/i }));
+    await user.click(await screen.findByRole('button', { name: /edit profile/i }));
+    expect(screen.getByLabelText(/hourly rate/i)).toHaveValue(7000);
   });
 });

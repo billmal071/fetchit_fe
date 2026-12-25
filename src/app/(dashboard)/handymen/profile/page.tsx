@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -67,11 +67,19 @@ export default function HandymanProfilePage() {
     },
   });
 
-  // Seed the form when the profile lands and whenever the stored record changes
-  // (a save or a refetch that brings a newer updatedAt), so the draft never
-  // carries values older than the server's.
+  // Seed the form when the profile lands, and again when the stored record
+  // changes (a save here, or a refetch that brings a newer updatedAt), so the
+  // view and a reopened editor never show values older than the server's. A
+  // newer record that arrives while the editor is open waits until it closes:
+  // a background refetch must not stomp edits in progress.
+  const seededVersion = useRef<string | null>(null);
   useEffect(() => {
     if (!profile) return;
+    const version = `${profile.id}:${profile.updatedAt ?? ''}`;
+    if (seededVersion.current === version) return;
+    const sameRecord = seededVersion.current?.startsWith(`${profile.id}:`) ?? false;
+    if (isEditing && sameRecord) return;
+    seededVersion.current = version;
     form.reset({
       bio: profile.bio ?? '',
       location: profile.location ?? '',
@@ -82,7 +90,7 @@ export default function HandymanProfilePage() {
       categoryIds: profile.categoryIds ?? profile.categories?.map((c) => c.id) ?? [],
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.id, profile?.updatedAt]);
+  }, [profile?.id, profile?.updatedAt, isEditing]);
 
   useEffect(() => {
     if (profileQuery.isError) toast.error('Failed to load your profile');
