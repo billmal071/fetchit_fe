@@ -32,8 +32,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   if (!confirmed && user && fetchStatus === 'idle' && !isError) setConfirmed(true);
   const isChecking = !user || !confirmed || isRejected;
   const isAdmin = user?.role?.toUpperCase() === UserRole.ADMIN;
-  // The shell survives a transient re-check failure, but sensitive documents
-  // only open while the latest role check has succeeded and none is pending.
+  // The latest re-check failed without an answer (e.g. a 5xx) after an earlier
+  // one confirmed the role. The account may have been demoted since, so the
+  // shell stays but the page (applicant contact details, review notes) is
+  // withheld until a check succeeds. A re-check that is merely in flight after
+  // a success keeps the page; `isError` stays set while a retry is in flight.
+  const isUnverified = confirmed && isError && !isRejected;
+  // Sensitive documents are stricter still: they only open while the latest
+  // role check has succeeded and none is pending.
   const access = {
     isVerified: confirmed && isAdmin && !isError && fetchStatus === 'idle',
     isError,
@@ -90,7 +96,23 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <TopNav profileHref="/admin" searchPlaceholder="Search handymen..." />
         <main className="flex-1 pb-24 md:pb-8">
           <div className="mb-safe mx-auto w-full max-w-6xl p-4 md:p-6">
-            <AdminAccessProvider value={access}>{children}</AdminAccessProvider>
+            {isUnverified ? (
+              <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+                <p role="alert" className="text-sm">
+                  Couldn&apos;t verify your access. Check your connection and try again.
+                </p>
+                <button
+                  type="button"
+                  onClick={access.retry}
+                  disabled={fetchStatus === 'fetching'}
+                  className="bg-brand rounded-md px-4 py-2 text-sm text-white disabled:opacity-60"
+                >
+                  {fetchStatus === 'fetching' ? 'Checking…' : 'Retry'}
+                </button>
+              </div>
+            ) : (
+              <AdminAccessProvider value={access}>{children}</AdminAccessProvider>
+            )}
           </div>
         </main>
       </div>

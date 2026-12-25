@@ -87,27 +87,36 @@ describe('Admin handyman review documents and the role check', () => {
     expect(docLinks()).toHaveLength(6);
   });
 
-  it('hides the document links when a role re-check fails, and restores them on success', () => {
+  it('hides the applicant and the document links when a role re-check fails, and restores them on success', () => {
     userQuery = ok();
     const { rerender } = render(ui());
     expect(docLinks()).toHaveLength(6);
+    expect(screen.getByText('Ada')).toBeInTheDocument();
+    expect(screen.getByText(/ada@example\.com/)).toBeInTheDocument();
 
-    // Transient failure: the shell stays, the documents do not.
+    // Transient failure: the shell stays; the applicant's details and the
+    // documents do not.
     userQuery = { ...ok(), isError: true, error: { statusCode: 503 } };
     rerender(ui());
-    expect(screen.getByText('Ada')).toBeInTheDocument();
+    expect(screen.queryByText('Ada')).not.toBeInTheDocument();
+    expect(screen.queryByText(/ada@example\.com/)).not.toBeInTheDocument();
     expect(docLinks()).toHaveLength(0);
     expect(screen.queryByText('id.pdf')).not.toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole('button', { name: /retry/i })[0]);
+    expect(screen.getByRole('alert')).toHaveTextContent(/couldn't verify your access/i);
+    expect(replace).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(refetch).toHaveBeenCalledTimes(1);
 
     // Retry in flight: still hidden.
     userQuery = { ...ok(), isError: true, error: { statusCode: 503 }, fetchStatus: 'fetching' };
     rerender(ui());
+    expect(screen.queryByText('Ada')).not.toBeInTheDocument();
     expect(docLinks()).toHaveLength(0);
 
     userQuery = ok();
     rerender(ui());
+    expect(screen.getByText('Ada')).toBeInTheDocument();
+    expect(screen.getByText(/ada@example\.com/)).toBeInTheDocument();
     expect(docLinks()).toHaveLength(6);
   });
 

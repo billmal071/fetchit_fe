@@ -5,7 +5,7 @@ import { createContext, useContext } from 'react';
 export interface AdminAccess {
   /** The latest admin role check succeeded and no re-check is in flight. */
   isVerified: boolean;
-  /** The latest role re-check failed (e.g. a 5xx while the shell stays open). */
+  /** The latest role re-check failed (e.g. a 5xx); the layout withholds the page meanwhile. */
   isError: boolean;
   retry: () => void;
 }
@@ -20,9 +20,10 @@ const AdminAccessContext = createContext<AdminAccess>({
 export const AdminAccessProvider = AdminAccessContext.Provider;
 
 /**
- * Role-check state from the admin layout. The shell stays open through a
- * transient re-check failure, so sensitive content (KYC document links) must
- * read this and stay unusable until a check succeeds.
+ * Role-check state from the admin layout. After a failed re-check the layout
+ * keeps the shell but withholds the page until a check succeeds; while a
+ * re-check is merely in flight the page stays, so content that must not be
+ * used on a stale check (KYC document links) reads `isVerified` here.
  */
 export function useAdminAccess(): AdminAccess {
   return useContext(AdminAccessContext);

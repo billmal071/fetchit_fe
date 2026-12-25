@@ -18,6 +18,15 @@ const admin = { id: '1', role: 'ADMIN' };
 // A fresh element per render: rerender() with the identical element lets React
 // bail out, so the hook would never re-read the reassigned `query`.
 const ui = () => <AdminLayout>content</AdminLayout>;
+// A page with the kind of applicant details an admin review screen shows.
+const page = () => (
+  <AdminLayout>
+    <p>ada@example.com</p>
+    <p>+2348012345678</p>
+    <p>Lagos, Nigeria</p>
+    <p>Reason: blurry ID</p>
+  </AdminLayout>
+);
 const refetch = jest.fn();
 
 beforeEach(() => {
@@ -48,13 +57,57 @@ describe('AdminLayout guard', () => {
     expect(screen.getByText('content')).toBeInTheDocument();
   });
 
-  it('keeps a valid admin on a transient refetch error', () => {
+  it('keeps the shell but withholds the page when a later role re-check fails', () => {
     query = { data: admin, fetchStatus: 'idle', isError: false, error: null, refetch };
-    const { rerender } = render(ui());
+    const { rerender } = render(page());
+    expect(screen.getByText('ada@example.com')).toBeInTheDocument();
+
     query = { data: admin, fetchStatus: 'idle', isError: true, error: { statusCode: 503 }, refetch };
-    rerender(ui());
-    expect(screen.getByText('content')).toBeInTheDocument();
+    rerender(page());
+    // Shell and navigation stay; nobody is sent away on a transient failure.
+    expect(screen.getByRole('navigation')).toBeInTheDocument();
+    expect(screen.getByRole('banner')).toBeInTheDocument();
     expect(replace).not.toHaveBeenCalled();
+    expect(removeQueries).not.toHaveBeenCalled();
+    // Already-loaded applicant details are not shown on an unverified role.
+    expect(screen.queryByText('ada@example.com')).not.toBeInTheDocument();
+    expect(screen.queryByText('+2348012345678')).not.toBeInTheDocument();
+    expect(screen.queryByText('Lagos, Nigeria')).not.toBeInTheDocument();
+    expect(screen.queryByText('Reason: blurry ID')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/couldn't verify your access/i);
+
+    fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the page withheld while the retry is in flight, and restores it on success', () => {
+    query = { data: admin, fetchStatus: 'idle', isError: false, error: null, refetch };
+    const { rerender } = render(page());
+    query = { data: admin, fetchStatus: 'idle', isError: true, error: { statusCode: 503 }, refetch };
+    rerender(page());
+
+    // TanStack keeps the error state while the failed query refetches.
+    query = { data: admin, fetchStatus: 'fetching', isError: true, error: { statusCode: 503 }, refetch };
+    rerender(page());
+    expect(screen.queryByText('ada@example.com')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /checking/i })).toBeDisabled();
+
+    query = { data: admin, fetchStatus: 'idle', isError: false, error: null, refetch };
+    rerender(page());
+    expect(screen.getByText('ada@example.com')).toBeInTheDocument();
+    expect(screen.getByText('Reason: blurry ID')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('sends a demoted admin away when the retried check answers', () => {
+    query = { data: admin, fetchStatus: 'idle', isError: false, error: null, refetch };
+    const { rerender } = render(page());
+    query = { data: admin, fetchStatus: 'idle', isError: true, error: { statusCode: 503 }, refetch };
+    rerender(page());
+    query = { data: { id: '1', role: 'CUSTOMER' }, fetchStatus: 'idle', isError: false, error: null, refetch };
+    rerender(page());
+    expect(screen.queryByText('ada@example.com')).not.toBeInTheDocument();
+    expect(replace).toHaveBeenCalledWith(expect.not.stringMatching(/login/));
   });
 
   it.each([401, 403])('redirects to /login on %i', (statusCode) => {
