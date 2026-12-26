@@ -22,6 +22,15 @@ export interface FakePushBrowser {
   lookups: number;
   unsubscribes: number;
   permission: string;
+  /** Notifications on display; `close()` takes one off the list. */
+  shown: { title: string; close: () => void }[];
+  /** Put a notification on display, as the worker does for a push. */
+  show: (title: string) => void;
+  /** Make `getNotifications()` reject, or (when set) wait for this first. */
+  failNotifications: boolean;
+  holdNotifications: Promise<unknown> | null;
+  /** A browser without `registration.getNotifications`. */
+  noNotificationList: boolean;
   /** What a tab's `pushManager.subscribe()` does. */
   subscribe: () => Promise<FakePushSubscription>;
   uninstall: () => void;
@@ -38,6 +47,19 @@ export function installFakePushBrowser(): FakePushBrowser {
     lookups: 0,
     unsubscribes: 0,
     permission: 'granted',
+    shown: [],
+    show(title) {
+      const notification = {
+        title,
+        close: () => {
+          browser.shown = browser.shown.filter((other) => other !== notification);
+        },
+      };
+      browser.shown.push(notification);
+    },
+    failNotifications: false,
+    holdNotifications: null,
+    noNotificationList: false,
     async subscribe() {
       created += 1;
       const subscription: FakePushSubscription = {
@@ -69,6 +91,14 @@ export function installFakePushBrowser(): FakePushBrowser {
         return browser.current;
       },
       subscribe: () => browser.subscribe(),
+    },
+    get getNotifications() {
+      if (browser.noNotificationList) return undefined;
+      return async () => {
+        await browser.holdNotifications;
+        if (browser.failNotifications) throw new Error('getNotifications failed');
+        return [...browser.shown];
+      };
     },
   };
   Object.defineProperty(navigator, 'serviceWorker', {

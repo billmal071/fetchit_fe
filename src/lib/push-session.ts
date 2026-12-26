@@ -55,6 +55,15 @@ export function setPushOwner(userId: string): boolean {
 }
 
 /**
+ * Drop the owner marker when it names `userId` and the browser was just seen
+ * to hold no subscription: a marker with nothing behind it would make the next
+ * endpoint look owned in other tabs before its registration succeeded.
+ */
+export function forgetPushOwner(userId: string): void {
+  if (getPushOwner() === userId) remove(PUSH_OWNER_KEY);
+}
+
+/**
  * Start a removal, synchronously: set the pending flag and drop the owner
  * marker, so from this tick on no tab treats the subscription as anyone's.
  * Returns the flag value written. Each removal writes its own value and clears
@@ -108,9 +117,33 @@ const currentSubscription = async (): Promise<PushSubscription | null> => {
 };
 
 /**
+ * Close every notification this origin is still showing. They were delivered
+ * to the session that is ending and stay readable in the notification tray
+ * (and through `getNotifications()`) after it, by whoever uses the device
+ * next. Best effort: nothing waits for it and it never throws.
+ */
+async function closeShownNotifications(): Promise<void> {
+  try {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const registration = await navigator.serviceWorker.getRegistration(SERVICE_WORKER_URL);
+    if (typeof registration?.getNotifications !== 'function') return;
+    for (const notification of await registration.getNotifications()) {
+      try {
+        notification.close();
+      } catch {
+        // keep closing the rest
+      }
+    }
+  } catch {
+    // best effort
+  }
+}
+
+/**
  * SESSION removal: remove this browser's push subscription, whoever made it.
  * For a session end, an account change, and recovery. Unconditional and
- * idempotent. Needs no network or credentials (once the browser unsubscribes,
+ * idempotent. It also closes the notifications already on display, which a
+ * targeted removal (the same user turning push off) does not. Needs no network or credentials (once the browser unsubscribes,
  * the push service rejects the endpoint and the backend drops the row on its
  * next send). The removal is begun synchronously, before the first await, and
  * the flag is cleared only once a fresh lookup confirms no subscription is
@@ -119,11 +152,15 @@ const currentSubscription = async (): Promise<PushSubscription | null> => {
  */
 export async function removePushSubscription(): Promise<boolean> {
   const mark = beginPushRemoval();
+  // Not awaited: a browser that fails or stalls here must not hold up the unsubscribe.
+  void closeShownNotifications();
   try {
     const found = isPushSupported() ? await currentSubscription() : null;
     if (found) {
       await found.unsubscribe();
       if (await currentSubscription()) return false;
+      // Again: a push delivered while the unsubscribe was in flight.
+      void closeShownNotifications();
     }
     // Again: an enable() elsewhere may have named an owner for what was just removed.
     remove(PUSH_OWNER_KEY);

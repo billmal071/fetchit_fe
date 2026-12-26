@@ -143,6 +143,118 @@ describe('removePushSubscription', () => {
   });
 });
 
+describe('removePushSubscription: notifications already on display', () => {
+  it('closes them, so the next person on the device cannot read them', async () => {
+    await browser.subscribe();
+    browser.show('Job accepted');
+    browser.show('New message');
+
+    await expect(removePushSubscription()).resolves.toBe(true);
+    await settle();
+
+    expect(browser.shown).toEqual([]);
+  });
+
+  it('closes them when there is no subscription left to remove', async () => {
+    browser.show('Job accepted');
+
+    await expect(removePushSubscription()).resolves.toBe(true);
+    await settle();
+
+    expect(browser.shown).toEqual([]);
+  });
+
+  it('closes them even when the unsubscribe is refused', async () => {
+    await browser.subscribe();
+    browser.failUnsubscribe = true;
+    browser.show('Job accepted');
+
+    await expect(removePushSubscription()).resolves.toBe(false);
+    await settle();
+
+    expect(browser.shown).toEqual([]);
+  });
+
+  it('closes one delivered while the unsubscribe was in flight', async () => {
+    await browser.subscribe();
+    let release!: () => void;
+    browser.holdUnsubscribe = new Promise<void>((resolve) => (release = resolve));
+    const removing = removePushSubscription();
+    await settle();
+    browser.show('Arrived late');
+    release();
+
+    await expect(removing).resolves.toBe(true);
+    await settle();
+
+    expect(browser.shown).toEqual([]);
+  });
+
+  it.each([
+    ['rejects', (b: FakePushBrowser) => (b.failNotifications = true)],
+    ['never answers', (b: FakePushBrowser) => (b.holdNotifications = new Promise(() => undefined))],
+    ['is missing', (b: FakePushBrowser) => (b.noNotificationList = true)],
+  ])('still removes the subscription when getNotifications %s', async (_case, arrange) => {
+    await browser.subscribe();
+    setPushOwner('user-1');
+    browser.show('Job accepted');
+    arrange(browser);
+
+    await expect(removePushSubscription()).resolves.toBe(true);
+
+    expect(browser.current).toBeNull();
+    expect(isPushCleanupPending()).toBe(false);
+  });
+
+  it('closes the rest when one refuses to close', async () => {
+    browser.show('Stuck');
+    browser.shown[0].close = () => {
+      throw new Error('close failed');
+    };
+    browser.show('Job accepted');
+
+    await expect(removePushSubscription()).resolves.toBe(true);
+    await settle();
+
+    expect(browser.shown.map((n) => n.title)).toEqual(['Stuck']);
+  });
+
+  it('is done by recovery removing a subscription it cannot attribute', async () => {
+    await browser.subscribe();
+    setPushOwner('user-1');
+    browser.show('For user-1');
+
+    await recoverPushSubscription(() => 'user-2');
+    await settle();
+
+    expect(browser.current).toBeNull();
+    expect(browser.shown).toEqual([]);
+  });
+
+  it('is not done by recovery keeping the signed-in user’s subscription', async () => {
+    await browser.subscribe();
+    setPushOwner('user-1');
+    browser.show('For user-1');
+
+    await recoverPushSubscription(() => 'user-1');
+    await settle();
+
+    expect(browser.shown).toHaveLength(1);
+  });
+
+  it('is not done by a targeted removal: the same user is still signed in', async () => {
+    const own = await browser.subscribe();
+    setPushOwner('user-1');
+    browser.show('Job accepted');
+
+    await expect(removePushSubscriptionAt(own.endpoint)).resolves.toBe(true);
+    await settle();
+
+    expect(browser.current).toBeNull();
+    expect(browser.shown).toHaveLength(1);
+  });
+});
+
 describe('removePushSubscriptionAt (one endpoint, for a user action)', () => {
   it('removes the endpoint the browser holds, with its owner marker and its own flag', async () => {
     const subscription = await browser.subscribe();
