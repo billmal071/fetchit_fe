@@ -85,6 +85,8 @@ export interface SessionWatchDeps {
   /** Full-page navigation (`window.location.replace`); injectable for tests. */
   navigate: (path: string) => void;
   pathname: () => string;
+  /** Called on every signal, whatever the rule decides (the push subscription is re-checked on each). */
+  onSignal?: () => void;
 }
 
 export interface SessionWatch {
@@ -107,6 +109,7 @@ export function createSessionWatch(deps: SessionWatchDeps): SessionWatch {
   };
 
   const evaluate = (signal: Signal): void => {
+    deps.onSignal?.();
     if (leaving) return;
     const own = signal === 'own-write';
     const stored = deps.read();

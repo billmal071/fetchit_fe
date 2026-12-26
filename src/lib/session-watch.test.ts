@@ -53,6 +53,20 @@ afterEach(() => {
 });
 
 describe('session watch', () => {
+  it('reports every signal, whatever the rule decides', () => {
+    elsewhere.signIn('user-a');
+    const onSignal = jest.fn();
+    const watch = createSessionWatch({ ...started().deps, onSignal });
+    stops.push(watch.start());
+
+    watch.check(); // nothing changed
+    expect(onSignal).toHaveBeenCalledTimes(1);
+    setTokens(tokenFor('user-a', 'rotated'), 'refresh-2'); // this tab's own write
+    expect(onSignal).toHaveBeenCalledTimes(2);
+    clearTokens();
+    expect(onSignal).toHaveBeenCalledTimes(3);
+  });
+
   it('drops the cache and leaves once when another account signs in elsewhere', () => {
     elsewhere.signIn('user-a');
     const { deps, watch } = started();

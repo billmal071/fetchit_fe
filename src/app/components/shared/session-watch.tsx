@@ -3,10 +3,16 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { isSessionStorageKey, readStoredSession } from '@/lib/api-client';
-import { finishPendingPushCleanup } from '@/lib/push-session';
+import { recoverPushSubscription } from '@/lib/push-session';
 import { createSessionWatch } from '@/lib/session-watch';
 import { userKeys } from '@/hooks/use-user';
 import type { User } from '@/types/auth';
+
+// The browser's push subscription must belong to whoever the stored tokens
+// name; anything else is removed (see lib/push-session.ts).
+const recoverPush = (): void => {
+  void recoverPushSubscription(() => readStoredSession().userId);
+};
 
 // A full navigation, not the router: it unloads every mounted page and
 // in-flight callback that belonged to the previous account.
@@ -30,8 +36,13 @@ export function SessionWatch({ navigate = replaceLocation }: { navigate?: (path:
       },
       navigate,
       pathname: () => window.location.pathname,
+      // Sign-in, sign-out, handover or refresh, in this tab or another, and
+      // the catch-up checks below.
+      onSignal: recoverPush,
     });
     const stop = watch.start();
+    // Every page load, in every tab, signed in or not.
+    recoverPush();
 
     // Another tab wrote or removed the tokens.
     const onStorage = (event: StorageEvent) => {
@@ -56,13 +67,6 @@ export function SessionWatch({ navigate = replaceLocation }: { navigate?: (path:
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [queryClient, navigate]);
-
-  // A logout whose push teardown did not finish (tab closed, navigated, or the
-  // session handed over mid-way) left a flag behind. This component is on every
-  // page, including the ones without the dashboard's ownership guard.
-  useEffect(() => {
-    void finishPendingPushCleanup();
-  }, []);
 
   return null;
 }
