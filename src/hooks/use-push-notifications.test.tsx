@@ -590,7 +590,7 @@ describe('usePushNotifications', () => {
       expect(browser.current).toBeNull();
     });
 
-    it('with no subscription to look at, removes nothing: not one installed just after, nor its owner', async () => {
+    it('with no subscription to look at, removes nothing from the browser: not one installed just after', async () => {
       await browser.subscribe();
       setPushOwner('u1');
       const { result } = renderHook(() => usePushNotifications(), { wrapper });
@@ -611,7 +611,8 @@ describe('usePushNotifications', () => {
       expect(browser.lookups).toBe(lookupsBefore + 1);
       expect(browser.unsubscribes).toBe(0);
       expect(svc.unsubscribe).not.toHaveBeenCalled();
-      expect(getPushOwner()).toBe('u1');
+      // Only the marker goes: it named this user with nothing behind it.
+      expect(getPushOwner()).toBeNull();
       expect(isPushCleanupPending()).toBe(false);
       expect(result.current.status).toBe('unsubscribed');
       expect(toast.success).toHaveBeenCalledWith('Browser notifications turned off');
@@ -645,6 +646,82 @@ describe('usePushNotifications', () => {
       expect(isPushCleanupPending()).toBe(false);
       expect(toast.success).toHaveBeenCalledWith('Browser notifications turned off');
     });
+
+    it('with no subscription in the browser, clears a stale owner marker naming this user', async () => {
+      await browser.subscribe();
+      setPushOwner('u1');
+      const { result } = renderHook(() => usePushNotifications(), { wrapper });
+      await waitFor(() => expect(result.current.status).toBe('subscribed'));
+      // The browser dropped the subscription on its own; the marker stayed.
+      browser.current = null;
+      await act(async () => {
+        await result.current.disable();
+      });
+      expect(getPushOwner()).toBeNull();
+      expect(isPushCleanupPending()).toBe(false);
+      expect(svc.unsubscribe).not.toHaveBeenCalled();
+      expect(result.current.status).toBe('unsubscribed');
+      expect(toast.success).toHaveBeenCalledWith('Browser notifications turned off');
+      // A new endpoint appearing now (an enable in another tab, before its POST
+      // is answered) is not shown as on anywhere: nothing names an owner for it.
+      await browser.subscribe();
+      const fresh = renderHook(() => usePushNotifications(), { wrapper });
+      await waitFor(() => expect(fresh.result.current.status).toBe('unsubscribed'));
+    });
+
+    it('with no subscription in the browser, leaves a marker naming someone else', async () => {
+      await browser.subscribe();
+      setPushOwner('u1');
+      const { result } = renderHook(() => usePushNotifications(), { wrapper });
+      await waitFor(() => expect(result.current.status).toBe('subscribed'));
+      browser.current = null;
+      setPushOwner('u2');
+      await act(async () => {
+        await result.current.disable();
+      });
+      expect(getPushOwner()).toBe('u2');
+    });
+
+    it.each([
+      [
+        'the owner marker names another account',
+        () => setPushOwner('u2'),
+        'u2',
+      ],
+      [
+        'another account signed in from another tab and owns it',
+        () => {
+          storeSessionFor('u2');
+          setPushOwner('u2');
+        },
+        'u2',
+      ],
+      ['nobody is named as its owner yet', () => localStorage.removeItem(PUSH_OWNER_KEY), null],
+    ])(
+      'does nothing to the browser or the server when %s: it only stops showing as on',
+      async (_case, handOver, owner) => {
+        await browser.subscribe();
+        setPushOwner('u1');
+        const { result } = renderHook(() => usePushNotifications(), { wrapper });
+        await waitFor(() => expect(result.current.status).toBe('subscribed'));
+        // This tab still shows u1's switch as on (same-window storage writes
+        // fire no event); meanwhile the endpoint in the browser is a successor's.
+        const theirs = await browser.subscribe();
+        handOver();
+        await act(async () => {
+          await result.current.disable();
+        });
+        expect(svc.unsubscribe).not.toHaveBeenCalled();
+        expect(browser.current).toBe(theirs);
+        expect(browser.unsubscribes).toBe(0);
+        expect(getPushOwner()).toBe(owner);
+        expect(isPushCleanupPending()).toBe(false);
+        expect(result.current.status).toBe('unsubscribed');
+        expect(result.current.busy).toBe(false);
+        expect(toast.success).not.toHaveBeenCalled();
+        expect(toast.error).not.toHaveBeenCalled();
+      }
+    );
 
     it('reports a failure and keeps the removal flagged when the browser refuses', async () => {
       await browser.subscribe();

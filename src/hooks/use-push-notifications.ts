@@ -8,6 +8,7 @@ import { useCurrentUser } from '@/hooks/use-user';
 import {
   PUSH_CLEANUP_KEY,
   PUSH_OWNER_KEY,
+  forgetPushOwner,
   getPushOwner,
   holdPushRecovery,
   isPushCleanupPending,
@@ -249,14 +250,31 @@ export function usePushNotifications() {
     try {
       const registration = await navigator.serviceWorker.getRegistration(SERVICE_WORKER_URL);
       const endpoint = (await registration?.pushManager.getSubscription())?.endpoint;
-      // Only the subscription this click looked at: with none, there is
-      // nothing in the browser for it to remove. The DELETE is best effort and
-      // nothing waits for it: an endpoint the browser dropped is dead at the
-      // push service whatever the backend still holds.
+      // Who this click acts for: the account this tab shows, while the stored
+      // session is still theirs. Read after the lookup, with no await before
+      // the DELETE reads its token or the marker is touched.
+      const stored = readStoredSession().userId;
+      const actingFor = userId && stored === userId ? userId : null;
       if (endpoint) {
+        // Only a subscription whose owner marker names that account. One made
+        // by a successor (another account signed in from another tab), or one
+        // with no owner yet, is not this click's to turn off: nothing is sent
+        // and nothing removed, and the switch just stops showing it as on.
+        if (actingFor === null || getPushOwner() !== actingFor) {
+          setBrowserState(Notification.permission === 'denied' ? 'denied' : 'unsubscribed');
+          return;
+        }
+        // Only the subscription this click looked at. The DELETE is best
+        // effort and nothing waits for it: an endpoint the browser dropped is
+        // dead at the push service whatever the backend still holds.
         void pushService.unsubscribe(endpoint).catch(() => undefined);
         if (!(await removePushSubscriptionAt(endpoint)))
           throw new Error('Could not turn off browser notifications.');
+      } else if (actingFor !== null) {
+        // Nothing in the browser to remove. A marker still naming this user is
+        // stale: left behind, another tab would show the next endpoint as
+        // enabled before its POST succeeded.
+        forgetPushOwner(actingFor);
       }
       setBrowserState('unsubscribed');
       toast.success('Browser notifications turned off');
@@ -265,7 +283,7 @@ export function usePushNotifications() {
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [userId]);
 
   return { status, busy, enable, disable };
 }
