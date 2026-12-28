@@ -47,6 +47,19 @@ describe('clearTokens (logout, expiry, a failed refresh)', () => {
     expect(isPushCleanupPending()).toBe(false);
   });
 
+  it('closes the notifications A was shown, so B cannot read them', async () => {
+    setTokens(tokenFor('a'), 'refresh-a');
+    await browser.subscribe();
+    setPushOwner('a');
+    browser.show('A: your job was accepted');
+
+    clearTokens();
+    await settle();
+    setTokens(tokenFor('b'), 'refresh-b');
+
+    expect(browser.shown).toEqual([]);
+  });
+
   it('keeps the flag for the next page load when the browser refuses to unsubscribe', async () => {
     await browser.subscribe();
     setPushOwner('a');

@@ -40,9 +40,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   // null outside a superseded episode. A later refusal in the same episode has
   // a different count: the re-check ran and was refused too. That one settles
   // on a Retry panel instead of the spinner, and is not re-sent on its own.
+  // The episode ends only on a settled result that is not a refusal: without a
+  // cached account the re-check drops `error` while it is in flight, and that
+  // gap must not start a new episode (and a new automatic re-check).
   const [firstRefusal, setFirstRefusal] = useState<number | null>(null);
   if (isSuperseded && firstRefusal === null) setFirstRefusal(errorUpdateCount);
-  if (!isSuperseded && firstRefusal !== null) setFirstRefusal(null);
+  if (!isSuperseded && fetchStatus === 'idle' && firstRefusal !== null) setFirstRefusal(null);
   const isRefusedAgain =
     isSuperseded && fetchStatus === 'idle' && firstRefusal !== null && errorUpdateCount !== firstRefusal;
   const [confirmed, setConfirmed] = useState(false);
@@ -72,8 +75,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     // Re-verify as whoever is signed in now, once per episode. That read starts
     // under the new account, so it is only refused the same way if the session
     // changes again; then the Retry panel takes over (`isRefusedAgain`).
-    if (isSuperseded) void refetch();
-  }, [isSuperseded, refetch]);
+    // Only the episode's first refusal is re-sent: `isSuperseded` also rises
+    // again when a data-less re-check comes back refused.
+    if (isSuperseded && errorUpdateCount === firstRefusal) void refetch();
+  }, [isSuperseded, errorUpdateCount, firstRefusal, refetch]);
 
   useEffect(() => {
     if (isSuperseded) return;
