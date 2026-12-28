@@ -206,6 +206,20 @@ describe('removePushSubscription: notifications already on display', () => {
     expect(isPushCleanupPending()).toBe(false);
   });
 
+  it('leaves a successor’s notifications when the list answers after it enabled', async () => {
+    await browser.subscribe();
+    let release!: () => void;
+    browser.holdNotifications = new Promise<void>((resolve) => (release = resolve));
+    await expect(removePushSubscription()).resolves.toBe(true);
+    await browser.subscribe();
+    setPushOwner('user-2');
+    browser.show('For user-2');
+    release();
+    await settle();
+
+    expect(browser.shown.map((n) => n.title)).toEqual(['For user-2']);
+  });
+
   it('closes the rest when one refuses to close', async () => {
     browser.show('Stuck');
     browser.shown[0].close = () => {

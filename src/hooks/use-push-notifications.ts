@@ -70,6 +70,9 @@ export function usePushNotifications() {
   >('checking');
   const [busy, setBusy] = useState(false);
   const rebound = useRef(false);
+  // What a Turn off in this tab was allowed to remove and could not. The
+  // failed removal dropped the owner marker, so this is what lets a retry act.
+  const failedTurnOff = useRef<{ userId: string; endpoint: string } | null>(null);
 
   // Read-only inspection of existing state: never prompts for permission.
   useEffect(() => {
@@ -256,11 +259,18 @@ export function usePushNotifications() {
       const stored = readStoredSession().userId;
       const actingFor = userId && stored === userId ? userId : null;
       if (endpoint) {
+        const owner = getPushOwner();
+        // This click retries a removal of this very endpoint, and nobody has
+        // been named as an owner since.
+        const retry =
+          owner === null &&
+          failedTurnOff.current?.userId === actingFor &&
+          failedTurnOff.current?.endpoint === endpoint;
         // Only a subscription whose owner marker names that account. One made
         // by a successor (another account signed in from another tab), or one
         // with no owner yet, is not this click's to turn off: nothing is sent
         // and nothing removed, and the switch just stops showing it as on.
-        if (actingFor === null || getPushOwner() !== actingFor) {
+        if (actingFor === null || (owner !== actingFor && !retry)) {
           setBrowserState(Notification.permission === 'denied' ? 'denied' : 'unsubscribed');
           return;
         }
@@ -268,13 +278,18 @@ export function usePushNotifications() {
         // effort and nothing waits for it: an endpoint the browser dropped is
         // dead at the push service whatever the backend still holds.
         void pushService.unsubscribe(endpoint).catch(() => undefined);
-        if (!(await removePushSubscriptionAt(endpoint)))
+        if (!(await removePushSubscriptionAt(endpoint))) {
+          failedTurnOff.current = { userId: actingFor, endpoint };
           throw new Error('Could not turn off browser notifications.');
+        }
       } else if (actingFor !== null) {
         // Nothing in the browser to remove. A marker still naming this user is
         // stale: left behind, another tab would show the next endpoint as
-        // enabled before its POST succeeded.
-        forgetPushOwner(actingFor);
+        // enabled before its POST succeeded. Look again first: an enable in
+        // another tab may have committed since the lookup, under the same
+        // marker value.
+        const later = await registration?.pushManager.getSubscription();
+        if (!later) forgetPushOwner(actingFor);
       }
       setBrowserState('unsubscribed');
       toast.success('Browser notifications turned off');

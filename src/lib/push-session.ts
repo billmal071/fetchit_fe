@@ -120,14 +120,20 @@ const currentSubscription = async (): Promise<PushSubscription | null> => {
  * Close every notification this origin is still showing. They were delivered
  * to the session that is ending and stay readable in the notification tray
  * (and through `getNotifications()`) after it, by whoever uses the device
- * next. Best effort: nothing waits for it and it never throws.
+ * next. Best effort: nothing waits for it and it never throws. It closes
+ * nothing once an owner is recorded again: every removal drops the marker
+ * first, so a marker means a later enable() succeeded and the list may hold
+ * that account's notifications.
  */
 async function closeShownNotifications(): Promise<void> {
   try {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
     const registration = await navigator.serviceWorker.getRegistration(SERVICE_WORKER_URL);
     if (typeof registration?.getNotifications !== 'function') return;
-    for (const notification of await registration.getNotifications()) {
+    const shown = await registration.getNotifications();
+    // No await between this check and the closes.
+    if (getPushOwner() !== null) return;
+    for (const notification of shown) {
       try {
         notification.close();
       } catch {
