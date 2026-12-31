@@ -73,7 +73,7 @@ export default function OrderApprovalPage() {
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <p className="font-heading-sans break-words text-sm font-semibold text-strong">
+                        <p className="font-heading-sans wrap-anywhere text-sm font-semibold text-strong">
                           {approval.item?.name ?? TYPE_LABELS[approval.type] ?? approval.type}
                         </p>
                         <StateChip

@@ -113,7 +113,7 @@ export function ProfileView({
             ))}
           </div>
 
-          <p className="font-ui text-subtle flex items-center gap-1.5 text-xs">
+          <p className="font-ui text-subtle flex items-center gap-1.5 text-xs wrap-anywhere">
             <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden />
             {location || 'Location not set'}
           </p>

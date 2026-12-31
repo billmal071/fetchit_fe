@@ -37,7 +37,7 @@ export function CustomerRequestCard({ request }: CustomerRequestCardProps) {
             />
           </div>
 
-          <div className="font-ui mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-body">
+          <div className="font-ui mt-2 flex flex-wrap wrap-anywhere items-center gap-x-4 gap-y-1 text-[11px] text-body">
             {request.category?.name && <span>{request.category.name}</span>}
             {request.location && (
               <span className="inline-flex items-center gap-1">

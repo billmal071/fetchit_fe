@@ -155,7 +155,7 @@ function Fact({ label, value }: { label: string; value?: string }) {
   return (
     <div className="min-w-0">
       <dt className="font-ui text-[10px] font-medium text-subtle">{label}</dt>
-      <dd className="font-ui mt-1 break-words text-sm font-medium text-strong">{value || '—'}</dd>
+      <dd className="font-ui mt-1 wrap-anywhere text-sm font-medium text-strong">{value || '—'}</dd>
     </div>
   );
 }

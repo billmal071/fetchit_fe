@@ -56,7 +56,7 @@ export function RequestRow({
           <AvatarFallback>{initialsOf(user.name)}</AvatarFallback>
         </Avatar>
 
-        <p className="font-ui min-w-0 break-words text-sm text-body sm:text-base">
+        <p className="font-ui min-w-0 wrap-anywhere text-sm text-body sm:text-base">
           <span className="font-heading-sans font-semibold text-strong">{user.name}</span>
           <span aria-hidden className="mx-2 text-subtle">
             •

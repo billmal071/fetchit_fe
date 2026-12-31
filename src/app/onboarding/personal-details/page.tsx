@@ -323,7 +323,7 @@ function PersonalDetailsForm() {
               'Services & Pricing'
             }
           </h1>
-          <p className="text-subtle text-sm">
+          <p className="text-body text-sm">
             {currentStep === 1 ? 'Set your profile' :
              currentStep === 2 ? 'Verify your identity' : 
              'Set your service details'}
@@ -370,7 +370,7 @@ function PersonalDetailsForm() {
                     <Input id="address" value={formData.address} onChange={e => handleInputChange('address', e.target.value)} required />
                     <Home className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-subtle" />
                   </div>
-                  <p className="text-[10px] text-subtle">This is for admin records only*</p>
+                  <p className="text-[10px] text-body">This is for admin records only*</p>
                 </div>
               </div>
 
@@ -392,7 +392,7 @@ function PersonalDetailsForm() {
                 <input type="file" ref={fileInputRef} onChange={handleImageChange} accept="image/jpeg,image/png,image/webp" className="hidden" />
                 <div className="ml-6">
                   <h3 className="text-sm font-medium text-strong mb-1">Upload profile picture</h3>
-                  <p className="text-xs text-subtle">Use a clear face photo. This helps customers trust you.</p>
+                  <p className="text-xs text-body">Use a clear face photo. This helps customers trust you.</p>
                 </div>
               </div>
             </>
@@ -419,7 +419,7 @@ function PersonalDetailsForm() {
                   </div>
                   <input type="file" ref={certInputRef} onChange={handleCertChange} className="hidden" accept="application/pdf,image/jpeg,image/png,image/webp" />
                 </div>
-                <p className="text-[10px] text-subtle">e.g apprenticeship letter, training certificate, past job photo.</p>
+                <p className="text-[10px] text-body">e.g apprenticeship letter, training certificate, past job photo.</p>
               </div>
             </div>
           )}
@@ -471,7 +471,7 @@ function PersonalDetailsForm() {
                     required
                   />
                   {rateField.helper && (
-                    <p className="text-xs text-subtle">{rateField.helper}</p>
+                    <p className="text-xs text-body">{rateField.helper}</p>
                   )}
                 </div>
               </div>

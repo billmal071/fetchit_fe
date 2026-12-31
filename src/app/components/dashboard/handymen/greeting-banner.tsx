@@ -53,7 +53,7 @@ export function GreetingBanner({ name, status, onAction, isLoading }: GreetingBa
 
       <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
-          <h1 className="font-heading text-xl leading-tight font-bold text-white sm:text-2xl">
+          <h1 className="font-heading wrap-anywhere text-xl leading-tight font-bold text-white sm:text-2xl">
             {isLoading ? (
               <span className="inline-block h-7 w-56 max-w-full animate-pulse rounded-md bg-white/20 align-middle" />
             ) : (

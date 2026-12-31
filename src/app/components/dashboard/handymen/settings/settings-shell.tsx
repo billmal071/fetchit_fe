@@ -84,7 +84,7 @@ export function SettingsShell() {
                   onClick={() => setTab(item.id)}
                   aria-current={isActive ? 'page' : undefined}
                   className={cn(
-                    'font-ui shrink-0 rounded-xl border border-transparent px-4 py-3 text-left text-sm font-medium whitespace-nowrap transition-colors sm:py-3.5 lg:w-full lg:shrink lg:text-base lg:whitespace-normal',
+                    'font-ui max-w-full shrink-0 rounded-xl border border-transparent px-4 py-3 text-left text-sm font-medium transition-colors sm:py-3.5 lg:w-full lg:shrink lg:text-base',
                     'focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none',
                     isActive
                       ? 'border-b-4 border-b-[#6639CA] bg-brand/10 text-body lg:border-b lg:border-b-transparent lg:border-r-4 lg:border-r-[#6639CA]'

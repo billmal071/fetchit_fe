@@ -256,7 +256,7 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
   return (
     <div className="min-w-0 rounded-xl border border-hairline bg-surface-subtle px-4 py-3">
       <dt className="text-[11px] font-medium text-subtle">{label}</dt>
-      <dd className="mt-1 font-medium break-words text-strong">{children}</dd>
+      <dd className="mt-1 font-medium wrap-anywhere text-strong">{children}</dd>
     </div>
   );
 }
