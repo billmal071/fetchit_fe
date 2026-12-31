@@ -7,9 +7,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
+import { useQueryClient } from '@tanstack/react-query';
 import { handymanService } from '@/lib/handyman';
 import { validateUpload } from '@/lib/uploads';
-import { useServiceCategories } from '@/hooks/use-handyman';
+import { handymanKeys, useServiceCategories } from '@/hooks/use-handyman';
 import type { DocumentType } from '@/types/handyman';
 import { useCurrentUser } from '@/hooks/use-user';
 import { omitFields } from '@/lib/onboarding-draft';
@@ -52,6 +53,7 @@ function PersonalDetailsForm() {
   const searchParams = useSearchParams();
   const type = searchParams.get('type') || 'handyman';
   const userQuery = useCurrentUser();
+  const queryClient = useQueryClient();
   
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -269,6 +271,11 @@ function PersonalDetailsForm() {
     } catch (err: any) {
       toast.error(err?.message || 'Failed to submit. Please try again.');
     } finally {
+      // Also after a partial failure: the profile may already have advanced,
+      // and the dashboard would otherwise show the old status until it goes stale.
+      queryClient.invalidateQueries({ queryKey: handymanKeys.dashboard() });
+      queryClient.invalidateQueries({ queryKey: handymanKeys.profile() });
+      queryClient.invalidateQueries({ queryKey: handymanKeys.documents() });
       setIsSubmitting(false);
     }
   };

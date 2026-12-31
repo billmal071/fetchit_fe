@@ -13,7 +13,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
 import { ProfileView } from '@/app/components/dashboard/handymen/profile-view';
+import { ErrorState } from '@/app/components/dashboard/shell/error-state';
 import { selectDashboard, toNumber } from '@/lib/handyman-adapters';
+import { isFeatureDisabledError } from '@/lib/feature-flags';
 import {
   useCompleteProfile,
   useHandymanDashboard,
@@ -93,9 +95,8 @@ export default function HandymanProfilePage() {
   }, [profile?.id, profile?.updatedAt, isEditing]);
 
   useEffect(() => {
-    if (profileQuery.isError) toast.error('Failed to load your profile');
     if (categoriesQuery.isError) toast.error('Failed to load service categories');
-  }, [profileQuery.isError, categoriesQuery.isError]);
+  }, [categoriesQuery.isError]);
 
   const onSubmit = async (data: ProfileFormValues) => {
     // /profile/complete is the one-time transition out of UNVERIFIED; once the
@@ -138,6 +139,20 @@ export default function HandymanProfilePage() {
     );
   }
 
+  // An empty profile would read as "you have none", and saving it would overwrite one.
+  // A 404 is that case for real: the editor is how the first one gets created.
+  const profileMissing =
+    profileQuery.error?.statusCode === 404 && !isFeatureDisabledError(profileQuery.error);
+  if (profileQuery.isError && !profile && !profileMissing) {
+    return (
+      <ErrorState
+        title="We couldn’t load your profile"
+        error={profileQuery.error}
+        onRetry={() => profileQuery.refetch()}
+      />
+    );
+  }
+
   return (
     <div className="relative w-full">
       <button
@@ -162,7 +177,9 @@ export default function HandymanProfilePage() {
             categories={currentCategories
               .map((id) => availableCategories.find((c) => c.id === id))
               .filter((c): c is ServiceCategory => Boolean(c))}
-            jobsCompleted={dashboard.jobsCompleted}
+            jobsCompleted={
+              dashboardQuery.isError && !dashboardQuery.data ? undefined : dashboard.jobsCompleted
+            }
             rating={dashboard.rating}
             isStatsLoading={dashboardQuery.isLoading}
             onEdit={() => setIsEditing(true)}

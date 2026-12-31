@@ -10,6 +10,8 @@ import { RequestRow } from '@/app/components/dashboard/handymen/request-row';
 import { RequestDetailModal } from '@/app/components/dashboard/handymen/request-modal.detail';
 import { EmptyState } from '@/app/components/dashboard/handymen/empty-state';
 import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
+import { ErrorState } from '@/app/components/dashboard/shell/error-state';
+import { handymanBanner } from '@/lib/banner';
 import {
   useApplyToRequest,
   useBrowseRequests,
@@ -32,6 +34,7 @@ import {
   toUiRequests,
   wasAcceptanceNoticeSeen,
 } from '@/lib/handyman-adapters';
+import { isFeatureDisabledError } from '@/lib/feature-flags';
 import type { Request } from '@/types/dashboard';
 import type { ServiceRequest } from '@/types/handyman';
 
@@ -54,6 +57,7 @@ export default function DashboardPage() {
     isLoading: isDashboardLoading,
     isError: isDashboardError,
     error: dashboardError,
+    refetch: refetchDashboard,
   } = useHandymanDashboard();
 
   const dashboard = useMemo(() => selectDashboard(dashboardData), [dashboardData]);
@@ -154,18 +158,31 @@ export default function DashboardPage() {
     setSelectedRequest(null);
   };
 
-  const handleBannerAction = () => {
-    router.push('/onboarding/personal-details?type=handyman');
-  };
+  // Without the dashboard the status and totals are unknown, so claim neither.
+  // A 404 means no profile yet: the banner is the way into onboarding.
+  const profileMissing =
+    dashboardError?.statusCode === 404 && !isFeatureDisabledError(dashboardError);
+  if (isDashboardError && !dashboardData && !profileMissing) {
+    return (
+      <ErrorState
+        title="We couldn’t load your dashboard"
+        error={dashboardError}
+        onRetry={() => refetchDashboard()}
+      />
+    );
+  }
 
   return (
     <div className="w-full">
       <div className="flex flex-col gap-5 sm:gap-6">
         <GreetingBanner
           name={user?.username}
-          status={bannerStatus}
-          onAction={handleBannerAction}
-          isLoading={!user && isDashboardLoading}
+          content={handymanBanner(
+            dashboard.verificationStatus,
+            dashboard.profile?.rejectionReason
+          )}
+          onAction={(href) => router.push(href)}
+          isLoading={isDashboardLoading}
         />
 
         <SurfaceCard title="Overview">
@@ -191,12 +208,6 @@ export default function DashboardPage() {
               isLoading={isDashboardLoading}
             />
           </StatGrid>
-
-          {isDashboardError && (
-            <p className="font-ui text-xs text-destructive">
-              {dashboardError?.message ?? 'Could not load your stats.'}
-            </p>
-          )}
         </SurfaceCard>
 
         <SurfaceCard
@@ -237,7 +248,9 @@ export default function DashboardPage() {
                 message={
                   bannerStatus === 'pending'
                     ? 'Your verification is under review. Job requests unlock once it’s approved.'
-                    : 'Complete your profile to start getting discovered by customers.'
+                    : dashboard.verificationStatus === 'REJECTED'
+                      ? 'Job requests unlock once you resubmit your verification and it’s approved.'
+                      : 'Complete your profile to start getting discovered by customers.'
                 }
               />
             </div>

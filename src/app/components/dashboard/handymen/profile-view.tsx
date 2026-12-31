@@ -52,7 +52,8 @@ interface ProfileViewProps {
   hourlyRate?: number;
   yearsOfExperience?: number;
   categories: ServiceCategory[];
-  jobsCompleted: number;
+  /** Undefined when the count could not be loaded. */
+  jobsCompleted?: number;
   rating: number;
   isStatsLoading: boolean;
   onEdit: () => void;
@@ -122,7 +123,7 @@ export function ProfileView({
 
       <Panel>
         <div className="grid grid-cols-3 gap-3">
-          <StatTile value={String(jobsCompleted)} label="Jobs Done" isLoading={isStatsLoading} />
+          <StatTile value={String(jobsCompleted ?? '—')} label="Jobs Done" isLoading={isStatsLoading} />
           <StatTile value={rating ? rating.toFixed(1) : '—'} label="Rating" isLoading={isStatsLoading} />
           {/* No endpoint reports a response rate yet. */}
           <StatTile value="—" label="Response rate" />

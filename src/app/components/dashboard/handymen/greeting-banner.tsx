@@ -1,12 +1,13 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import type { BannerStatus } from '@/lib/handyman-adapters';
+import type { BannerContent } from '@/lib/banner';
 
 interface GreetingBannerProps {
   name?: string;
-  status: BannerStatus;
-  onAction: () => void;
+  /** Omitted while the account status is still loading. */
+  content?: BannerContent;
+  onAction: (href: string) => void;
   isLoading?: boolean;
 }
 
@@ -18,21 +19,6 @@ function greetingFor(date = new Date()): string {
   return 'Good Evening';
 }
 
-const COPY: Record<BannerStatus, { subtitle: string; cta: string }> = {
-  unverified: {
-    subtitle: 'Complete your verification to start receiving service requests',
-    cta: 'Complete Profile',
-  },
-  pending: {
-    subtitle: 'Your documents are with our team — we’ll let you know as soon as they’re reviewed',
-    cta: 'Pending Review',
-  },
-  verified: {
-    subtitle: 'Boost your profile to get discovered faster and attract more customers',
-    cta: 'Complete Profile',
-  },
-};
-
 /**
  * The hero at the top of the handyman dashboard: greeting, a one-line nudge,
  * and the CTA into the verification form.
@@ -40,8 +26,8 @@ const COPY: Record<BannerStatus, { subtitle: string; cta: string }> = {
  * Carries the same /banner-bg.png photo the earlier dashboard banner used,
  * with a dark scrim over it so the white text stays legible in both themes.
  */
-export function GreetingBanner({ name, status, onAction, isLoading }: GreetingBannerProps) {
-  const { subtitle, cta } = COPY[status];
+export function GreetingBanner({ name, content, onAction, isLoading }: GreetingBannerProps) {
+  const { subtitle, reason, cta, href } = (!isLoading && content) || ({} as Partial<BannerContent>);
   const firstName = name?.trim().split(/\s+/)[0];
 
   return (
@@ -66,15 +52,22 @@ export function GreetingBanner({ name, status, onAction, isLoading }: GreetingBa
           <p className="font-ui mt-2 max-w-xl text-xs leading-relaxed text-white/85 sm:text-sm">
             {subtitle}
           </p>
+          {reason && (
+            <p className="font-ui mt-2 max-w-xl text-xs leading-relaxed font-semibold break-words text-white sm:text-sm">
+              Reason: {reason}
+            </p>
+          )}
         </div>
 
-        <Button
-          onClick={onAction}
-          disabled={status === 'pending'}
-          className="h-10 shrink-0 self-start rounded-full bg-[#0B0B0F] px-6 text-sm font-semibold text-white hover:bg-[#0B0B0F]/90 disabled:cursor-not-allowed disabled:opacity-60 lg:self-auto"
-        >
-          {cta}
-        </Button>
+        {cta && (
+          <Button
+            onClick={() => href && onAction(href)}
+            disabled={!href}
+            className="h-10 shrink-0 self-start rounded-full bg-[#0B0B0F] px-6 text-sm font-semibold text-white hover:bg-[#0B0B0F]/90 disabled:cursor-not-allowed disabled:opacity-60 lg:self-auto"
+          >
+            {cta}
+          </Button>
+        )}
       </div>
     </section>
   );
