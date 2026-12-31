@@ -232,7 +232,7 @@ export default function SignUpPage() {
 
       <p className="text-sm text-strong md:mb-6">
         Already have an account?{' '}
-        <Link href="/login" className="text-accent-yellow font-medium hover:underline">
+        <Link href="/login" className="text-brand font-medium underline underline-offset-2">
           Sign in
         </Link>
       </p>

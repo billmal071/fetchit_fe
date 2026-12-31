@@ -44,8 +44,8 @@ export function OrderProgress({ orderId, state, currentSegment }: OrderProgressP
   const reached = state ? REACHED[state] : 0;
 
   return (
-    <nav aria-label="Order progress" className="w-full overflow-x-auto">
-      <ol className="flex min-w-max items-center gap-1">
+    <nav aria-label="Order progress" className="w-full">
+      <ol className="flex flex-wrap items-center gap-1">
         {STEPS.map((step, index) => {
           const done = index < reached;
           const active = currentSegment === step.segment;

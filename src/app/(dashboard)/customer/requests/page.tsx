@@ -46,7 +46,7 @@ function RequestsContent() {
         <div
           role="tablist"
           aria-label="Filter requests by status"
-          className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
+          className="flex flex-wrap gap-2"
         >
           {REQUEST_TABS.map((candidate) => {
             const selected = candidate.id === tab.id;

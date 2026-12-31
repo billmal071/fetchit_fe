@@ -166,7 +166,7 @@ export default function RequestDetailPage() {
                   className="flex flex-col gap-3 rounded-xl border border-hairline bg-surface-subtle p-4 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="font-heading-sans truncate text-sm font-semibold text-strong">
+                    <p className="font-heading-sans wrap-anywhere text-sm font-semibold text-strong">
                       {item.name}
                     </p>
                     <p className="font-ui mt-1 text-[11px] text-body">
@@ -229,11 +229,11 @@ export default function RequestDetailPage() {
                           className="h-4 w-4 accent-[var(--color-brand)]"
                         />
                         <span className="min-w-0">
-                          <span className="font-ui block truncate text-sm text-strong">
+                          <span className="font-ui block wrap-anywhere text-sm text-strong">
                             {service.name}
                           </span>
                           {service.description && (
-                            <span className="font-ui block truncate text-[11px] text-subtle">
+                            <span className="font-ui block wrap-anywhere text-[11px] text-subtle">
                               {service.description}
                             </span>
                           )}
@@ -320,7 +320,7 @@ function Fact({ label, value }: { label: string; value?: string }) {
   return (
     <div className="min-w-0">
       <dt className="font-ui text-[10px] font-medium text-subtle">{label}</dt>
-      <dd className="font-ui mt-1 truncate text-sm font-medium text-strong">
+      <dd className="font-ui mt-1 wrap-anywhere text-sm font-medium text-strong">
         {value || '—'}
       </dd>
     </div>
