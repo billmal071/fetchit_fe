@@ -1,17 +1,29 @@
 'use client';
 
 import { ToggleSwitch } from '@/app/components/shared/toggle-switch';
+import { useMounted } from '@/hooks/use-mounted';
 import { usePushNotifications } from '@/hooks/use-push-notifications';
 
 /**
- * "Browser notifications" settings row. Renders nothing when the browser can't
- * do push or the server has push turned off. Permission is only requested when
- * the user flips the switch.
+ * "Browser notifications" settings row. Says why when the browser can't do push
+ * or the server has push turned off. Permission is only requested when the user
+ * flips the switch.
  */
 export function PushNotificationsToggle() {
   const { status, busy, enable, disable } = usePushNotifications();
+  // Push support is unknown during SSR, so don't claim it is missing until mounted.
+  const mounted = useMounted();
 
-  if (status === 'unsupported' || status === 'disabled-by-server') return null;
+  if (status === 'unsupported' || status === 'disabled-by-server') {
+    if (!mounted) return null;
+    return (
+      <p className="font-label text-subtle py-1 text-[13px] leading-[1.6]">
+        {status === 'unsupported'
+          ? 'This browser doesn’t support notifications.'
+          : 'Browser notifications aren’t available right now.'}
+      </p>
+    );
+  }
 
   const subscribed = status === 'subscribed';
 

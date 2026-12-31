@@ -184,7 +184,7 @@ export function RequestCard({
           {!applicationStatus && tabType === 'new' && (
             <>
               <ActionPill variant="neutral" onClick={onDecline} disabled={isBusy}>
-                Decline
+                Hide
               </ActionPill>
               <ActionPill variant="accept" onClick={onAccept} disabled={isBusy}>
                 Apply
