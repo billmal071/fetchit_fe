@@ -354,7 +354,7 @@ function PersonalDetailsForm() {
                 <div className="space-y-2">
                   <Label htmlFor="location" className="text-sm font-medium text-body">Set Your Location</Label>
                   <div className="relative">
-                    <select id="location" value={formData.location} onChange={e => handleInputChange('location', e.target.value)} required className="w-full pl-4 pr-10 h-10 bg-surface rounded-md border border-input focus:outline-none focus:ring-2 focus:ring-ring text-sm h-10">
+                    <select id="location" value={formData.location} onChange={e => handleInputChange('location', e.target.value)} required className="w-full appearance-none pl-4 pr-10 h-10 bg-surface rounded-md border border-input focus:outline-none focus:ring-2 focus:ring-ring text-sm h-10">
                       <option value="" disabled>Select State</option>
                       <option value="lagos">Lagos State</option>
                       <option value="ogun">Ogun State</option>
@@ -370,12 +370,13 @@ function PersonalDetailsForm() {
                     <Input id="address" value={formData.address} onChange={e => handleInputChange('address', e.target.value)} required />
                     <Home className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-subtle" />
                   </div>
-                  <p className="text-[10px] text-destructive">This is for admin records only*</p>
+                  <p className="text-[10px] text-subtle">This is for admin records only*</p>
                 </div>
               </div>
 
               <div className="flex items-center mt-6">
-                <div className="relative w-24 h-24 rounded-full border-2 border-dashed border-hairline flex items-center justify-center bg-surface-subtle cursor-pointer overflow-hidden group hover:border-brand/60 transition-colors" onClick={handleImageClick}>
+                <div className="relative shrink-0 cursor-pointer" onClick={handleImageClick}>
+                  <div className="w-24 h-24 rounded-full border-2 border-dashed border-hairline flex items-center justify-center bg-surface-subtle overflow-hidden group hover:border-brand/60 transition-colors">
                   {imagePreview ? (
                     <img src={imagePreview} alt="Profile Preview" className="w-full h-full object-cover" />
                   ) : (
@@ -383,6 +384,7 @@ function PersonalDetailsForm() {
                       <User className="w-10 h-10" />
                     </div>
                   )}
+                  </div>
                   <div className="absolute right-0 bottom-0 bg-surface rounded-full p-1 border border-hairline shadow-sm translate-x-1/4 translate-y-1/4">
                     <div className="bg-surface-muted rounded-full p-1"><Camera className="w-4 h-4 text-body" /></div>
                   </div>
@@ -390,7 +392,7 @@ function PersonalDetailsForm() {
                 <input type="file" ref={fileInputRef} onChange={handleImageChange} accept="image/jpeg,image/png,image/webp" className="hidden" />
                 <div className="ml-6">
                   <h3 className="text-sm font-medium text-strong mb-1">Upload profile picture</h3>
-                  <p className="text-xs text-destructive">Use a clear face photo. This helps customers trust you.</p>
+                  <p className="text-xs text-subtle">Use a clear face photo. This helps customers trust you.</p>
                 </div>
               </div>
             </>
@@ -417,7 +419,7 @@ function PersonalDetailsForm() {
                   </div>
                   <input type="file" ref={certInputRef} onChange={handleCertChange} className="hidden" accept="application/pdf,image/jpeg,image/png,image/webp" />
                 </div>
-                <p className="text-[10px] text-destructive">e.g apprenticeship letter, training certificate, past job photo.</p>
+                <p className="text-[10px] text-subtle">e.g apprenticeship letter, training certificate, past job photo.</p>
               </div>
             </div>
           )}
@@ -429,7 +431,7 @@ function PersonalDetailsForm() {
                 <div className="space-y-2">
                   <Label htmlFor="serviceType" className="text-sm font-medium text-body">Select Service</Label>
                   <div className="relative">
-                    <select id="serviceType" value={formData.serviceType} onChange={e => handleInputChange('serviceType', e.target.value)} required className="w-full pl-4 pr-10 h-10 bg-surface rounded-md border border-input focus:outline-none focus:ring-2 focus:ring-ring text-sm text-subtle">
+                    <select id="serviceType" value={formData.serviceType} onChange={e => handleInputChange('serviceType', e.target.value)} required className="w-full appearance-none pl-4 pr-10 h-10 bg-surface rounded-md border border-input focus:outline-none focus:ring-2 focus:ring-ring text-sm text-subtle">
                       <option value="" disabled>
                         {isCategoriesLoading ? 'Loading services…' : 'Select Service type'}
                       </option>
@@ -444,7 +446,7 @@ function PersonalDetailsForm() {
                 <div className="space-y-2">
                   <Label htmlFor="priceSetting" className="text-sm font-medium text-body">Price Setting</Label>
                   <div className="relative">
-                    <select id="priceSetting" value={formData.priceSetting} onChange={e => handleInputChange('priceSetting', e.target.value)} required className="w-full pl-4 pr-10 h-10 bg-surface rounded-md border border-input focus:outline-none focus:ring-2 focus:ring-ring text-sm text-subtle">
+                    <select id="priceSetting" value={formData.priceSetting} onChange={e => handleInputChange('priceSetting', e.target.value)} required className="w-full appearance-none pl-4 pr-10 h-10 bg-surface rounded-md border border-input focus:outline-none focus:ring-2 focus:ring-ring text-sm text-subtle">
                       <option value="" disabled>Select Price Setting</option>
                       <option value="job">Price Per Job</option>
                       <option value="hour">Price Per Hour</option>

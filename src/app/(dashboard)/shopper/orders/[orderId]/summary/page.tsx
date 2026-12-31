@@ -89,7 +89,7 @@ export default function OrderSummaryPage() {
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <p className="font-ui truncate text-sm font-medium text-strong">
+                      <p className="font-ui break-words text-sm font-medium text-strong">
                         {item.substitution?.name ?? item.name}
                       </p>
                       <StateChip

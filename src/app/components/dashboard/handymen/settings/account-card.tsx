@@ -232,7 +232,7 @@ export function AccountCard() {
       <div className="flex w-full items-center gap-4 px-2 py-1">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <p className="font-label text-base leading-[1.4] text-strong">Email</p>
-          <p className="font-label truncate text-[13px] leading-[1.6] text-subtle">
+          <p className="font-label break-words text-[13px] leading-[1.6] text-subtle">
             {user.email}
             {user.emailVerified ? '' : ' · unverified'}
           </p>

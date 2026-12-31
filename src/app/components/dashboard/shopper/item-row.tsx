@@ -81,7 +81,7 @@ export function ItemRow({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p className="font-heading-sans truncate text-sm font-semibold text-strong">
+            <p className="font-heading-sans min-w-0 break-words text-sm font-semibold text-strong">
               {item.name}
             </p>
             <StateChip label={itemStateLabel(item.state)} tone={itemStateTone(item.state)} />

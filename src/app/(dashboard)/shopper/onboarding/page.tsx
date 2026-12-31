@@ -379,7 +379,7 @@ export default function ShopperOnboardingPage() {
           ))}
         </nav>
 
-        <div className="mb-8">
+        <div className="mb-8 max-w-2xl">
           <h1 className="mb-2 text-2xl font-bold text-strong">
             Step {step} - {meta.title}
           </h1>

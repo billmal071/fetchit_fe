@@ -40,11 +40,11 @@ export function RequestRow({
   const { user } = request;
 
   return (
-    <div className="flex w-full items-center justify-between gap-4 rounded-xl border border-hairline bg-surface-subtle px-4 py-3 transition-colors hover:border-brand/30 sm:px-5 sm:py-4">
+    <div className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-xl border border-hairline bg-surface-subtle px-4 py-3 transition-colors hover:border-brand/30 sm:px-5 sm:py-4">
       <button
         type="button"
         onClick={onViewDetails}
-        className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:outline-none"
+        className="flex min-w-[13rem] flex-1 items-center gap-3 text-left focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:outline-none"
       >
         <Avatar
           className={cn(
@@ -56,7 +56,7 @@ export function RequestRow({
           <AvatarFallback>{initialsOf(user.name)}</AvatarFallback>
         </Avatar>
 
-        <p className="font-ui min-w-0 truncate text-sm text-body sm:text-base">
+        <p className="font-ui min-w-0 break-words text-sm text-body sm:text-base">
           <span className="font-heading-sans font-semibold text-strong">{user.name}</span>
           <span aria-hidden className="mx-2 text-subtle">
             •
@@ -65,7 +65,7 @@ export function RequestRow({
         </p>
       </button>
 
-      <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+      <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
         {applicationStatus === 'PENDING' ? (
           <span className="font-ui text-right text-xs font-semibold text-accent-yellow-foreground sm:text-sm">
             Waiting for customer approval

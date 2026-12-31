@@ -58,7 +58,7 @@ export function ApplicationCard({
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <p className="font-heading-sans truncate text-sm font-semibold text-strong sm:text-base">
+            <p className="font-heading-sans break-words text-sm font-semibold text-strong sm:text-base">
               {name}
             </p>
             {isVerified && (
@@ -127,7 +127,7 @@ export function ApplicationCard({
               <button
                 type="button"
                 disabled={isBusy}
-                className="font-ui h-10 rounded-full bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60"
+                className="font-ui min-h-10 rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-hover focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60"
               >
                 Hire {name}
               </button>
