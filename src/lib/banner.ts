@@ -59,7 +59,7 @@ const SHOPPER: Record<ShopperAccountState, BannerContent> = {
     cta: 'Update Application',
     href: SHOPPER_FORM,
   },
-  APPROVED: { subtitle: 'You’re approved. Go online to receive shopping requests' },
+  APPROVED: { subtitle: 'You’re approved. Shopping requests reach you while you’re online' },
   SUSPENDED: { subtitle: 'Your account is suspended. Contact support to resolve this.' },
   DEACTIVATED: { subtitle: 'This account is deactivated.' },
 };

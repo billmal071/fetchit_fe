@@ -14,6 +14,7 @@ import { QueryState } from '@/app/components/dashboard/shopper/query-state';
 import { ErrorState } from '@/app/components/dashboard/shell/error-state';
 import { useSetAvailability, useShopperDashboard, useShopperProfile } from '@/hooks/use-shopper';
 import { shopperBanner } from '@/lib/banner';
+import { isFeatureDisabledError } from '@/lib/feature-flags';
 import { useCurrentUser } from '@/hooks/use-user';
 import {
   accountStateMessage,
@@ -57,12 +58,17 @@ export default function ShopperDashboardPage() {
     });
   };
 
+  // No profile yet is not a failed load: the banner is the way into onboarding.
+  const profileMissing =
+    profileQuery.error?.statusCode === 404 && !isFeatureDisabledError(profileQuery.error);
+  const profileFailed = profileQuery.isError && !profileQuery.data && !profileMissing;
+
   // Claim no status without the profile, and no totals when their call failed.
-  if ((profileQuery.isError && !profileQuery.data) || statsFailed) {
+  if (profileFailed || statsFailed) {
     return (
       <ErrorState
         title="We couldn’t load your dashboard"
-        error={profileQuery.error ?? dashboardQuery.error}
+        error={profileFailed ? profileQuery.error : dashboardQuery.error}
         onRetry={() => {
           profileQuery.refetch();
           dashboardQuery.refetch();

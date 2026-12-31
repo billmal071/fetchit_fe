@@ -114,4 +114,30 @@ describe('handyman profile page with real API shape', () => {
     expect(toast.error).toHaveBeenCalledWith('Please fix the highlighted fields');
     expect(patchBodies).toHaveLength(0);
   });
+
+  it('lets a handyman with no profile yet (404) complete it for the first time', async () => {
+    const user = userEvent.setup();
+    const posted: string[] = [];
+    const apiFetch = global.fetch;
+    global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (init?.method === 'POST') posted.push(url);
+      else if (url.includes('/handyman/profile')) {
+        const body = { success: false, statusCode: 404, message: 'Handyman profile not found' };
+        return { ok: false, status: 404, text: async () => JSON.stringify(body), json: async () => body } as Response;
+      }
+      return apiFetch(input, init);
+    }) as unknown as typeof fetch;
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /edit profile/i }));
+    await user.type(screen.getByLabelText('Professional Bio'), 'Plumber with years of work');
+    await user.type(screen.getByLabelText('Location'), 'Lagos');
+    await user.click(screen.getByText(CATEGORY.name));
+    await user.click(screen.getByRole('button', { name: /complete profile/i }));
+
+    await waitFor(() =>
+      expect(posted).toEqual([expect.stringContaining('/handyman/profile/complete')])
+    );
+  });
 });

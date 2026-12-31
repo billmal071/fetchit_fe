@@ -14,6 +14,9 @@ jest.mock('@/hooks/use-shopper', () => ({
   useExtraServices: () => ({ data: [], isLoading: false }),
   useSubmitOnboarding: () => ({ mutateAsync: jest.fn(), isPending: false }),
 }));
+jest.mock('@tanstack/react-query', () => ({
+  useQueryClient: () => ({ invalidateQueries: jest.fn() }),
+}));
 jest.mock('@/hooks/use-handyman', () => ({
   useServiceCategories: () => ({ data: [], isLoading: false }),
 }));

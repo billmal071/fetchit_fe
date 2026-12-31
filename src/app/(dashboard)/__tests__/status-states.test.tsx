@@ -133,6 +133,27 @@ describe('shopper account states', () => {
   });
 });
 
+describe('shopper with no profile yet', () => {
+  it('keeps the way into onboarding when the profile is a 404', async () => {
+    mockQueries.shopperProfile = failed(404);
+    render(<ShopperDashboardPage />);
+
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Complete Profile' }));
+    expect(mockPush).toHaveBeenCalledWith('/shopper/onboarding');
+  });
+});
+
+describe('approved shopper copy', () => {
+  it('does not tell a shopper who is online to go online', () => {
+    shopper('APPROVED', { isOnline: true });
+    render(<ShopperDashboardPage />);
+
+    expect(screen.getByText('Online — accepting requests')).toBeInTheDocument();
+    expect(screen.queryByText(/Go online/)).not.toBeInTheDocument();
+  });
+});
+
 describe('load failures', () => {
   it('handyman dashboard offers a retry instead of zeros', async () => {
     mockQueries.handymanDashboard = failed(500);

@@ -15,6 +15,7 @@ import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
 import { ProfileView } from '@/app/components/dashboard/handymen/profile-view';
 import { ErrorState } from '@/app/components/dashboard/shell/error-state';
 import { selectDashboard, toNumber } from '@/lib/handyman-adapters';
+import { isFeatureDisabledError } from '@/lib/feature-flags';
 import {
   useCompleteProfile,
   useHandymanDashboard,
@@ -139,7 +140,10 @@ export default function HandymanProfilePage() {
   }
 
   // An empty profile would read as "you have none", and saving it would overwrite one.
-  if (profileQuery.isError && !profile) {
+  // A 404 is that case for real: the editor is how the first one gets created.
+  const profileMissing =
+    profileQuery.error?.statusCode === 404 && !isFeatureDisabledError(profileQuery.error);
+  if (profileQuery.isError && !profile && !profileMissing) {
     return (
       <ErrorState
         title="We couldn’t load your profile"
