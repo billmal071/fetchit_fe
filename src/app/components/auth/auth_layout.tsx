@@ -17,7 +17,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
   const shouldHideLogo = hideLogoPaths.includes(pathname)
 
   return (
-    <div className="relative flex min-h-screen w-full items-center justify-center overflow-hidden p-4 py-8">
+    <div className="relative flex min-h-screen w-full items-center justify-center overflow-hidden px-4 py-16 sm:py-8">
       {/* Rotating background photos + their position dots */}
       <AuthBackgroundCarousel />
 

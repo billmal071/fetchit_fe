@@ -73,8 +73,8 @@ export function SettingsShell() {
             'shadow-[0px_4px_3px_rgba(16,24,40,0.1),0px_10px_7.5px_rgba(16,24,40,0.1)]'
           )}
         >
-          {/* Horizontally scrollable on small screens, stacked from lg up */}
-          <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:gap-4 lg:overflow-x-visible lg:px-0 lg:pb-0">
+          {/* Wraps on small screens, stacked from lg up */}
+          <div className="flex flex-wrap gap-3 lg:flex-col lg:flex-nowrap lg:gap-4">
             {TABS.map((item) => {
               const isActive = item.id === activeTab.id;
               return (
@@ -84,7 +84,7 @@ export function SettingsShell() {
                   onClick={() => setTab(item.id)}
                   aria-current={isActive ? 'page' : undefined}
                   className={cn(
-                    'font-ui shrink-0 rounded-xl border border-transparent px-4 py-3 text-left text-sm font-medium whitespace-nowrap transition-colors sm:py-3.5 lg:w-full lg:shrink lg:text-base lg:whitespace-normal',
+                    'font-ui max-w-full shrink-0 rounded-xl border border-transparent px-4 py-3 text-left text-sm font-medium transition-colors sm:py-3.5 lg:w-full lg:shrink lg:text-base',
                     'focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none',
                     isActive
                       ? 'border-b-4 border-b-[#6639CA] bg-brand/10 text-body lg:border-b lg:border-b-transparent lg:border-r-4 lg:border-r-[#6639CA]'

@@ -83,7 +83,7 @@ export function ProfileHeader({
       </div>
 
       {/* The avatar rides up over the cover's bottom edge. */}
-      <div className="-mt-9 flex items-end gap-3 px-2 sm:-mt-11 sm:gap-4">
+      <div className="@container -mt-9 flex flex-wrap items-start gap-3 px-2 sm:-mt-11 sm:gap-4">
         {isInteractive ? (
           <button
             type="button"
@@ -101,16 +101,17 @@ export function ProfileHeader({
           <div className={avatarClasses}>{avatar}</div>
         )}
 
-        <div className="flex min-w-0 flex-1 items-end justify-between gap-3 pb-1">
-          <div className="flex min-w-0 flex-col gap-1">
+        {/* Drops below the avatar when 9rem does not fit beside it. */}
+        <div className="flex min-w-[min(9rem,100%)] flex-1 flex-wrap items-end justify-between gap-3 pt-10 pb-1 sm:pt-12 @max-[14.25rem]:pt-0">
+          <div className="flex min-w-[min(9rem,100%)] flex-1 flex-col gap-1">
             <div className="flex min-w-0 items-center gap-1.5">
-              <p className="font-heading-sans truncate text-base leading-[1.2] font-bold text-strong sm:text-lg">
+              <p className="font-heading-sans min-w-0 wrap-anywhere text-base leading-[1.2] font-bold text-strong sm:text-lg">
                 {name || 'Handyman Professional'}
               </p>
               {nameBadge}
             </div>
             {subtitle && (
-              <p className="font-ui truncate text-xs leading-[1.2] font-medium text-subtle">
+              <p className="font-ui wrap-anywhere text-xs leading-[1.2] font-medium text-subtle">
                 {subtitle}
               </p>
             )}

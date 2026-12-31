@@ -229,10 +229,10 @@ export function AccountCard() {
         </form>
       )}
 
-      <div className="flex w-full items-center gap-4 px-2 py-1">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-2 py-1">
+        <div className="flex min-w-[min(9rem,100%)] flex-1 flex-col gap-1">
           <p className="font-label text-base leading-[1.4] text-strong">Email</p>
-          <p className="font-label truncate text-[13px] leading-[1.6] text-subtle">
+          <p className="font-label wrap-anywhere text-[13px] leading-[1.6] text-subtle">
             {user.email}
             {user.emailVerified ? '' : ' · unverified'}
           </p>
