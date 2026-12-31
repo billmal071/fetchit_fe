@@ -86,7 +86,7 @@ export function RequestRow({
               disabled={isBusy}
               className="font-ui rounded-lg bg-surface-muted px-4 py-2.5 text-sm font-medium text-strong transition-colors hover:bg-surface-subtle disabled:opacity-50 sm:px-5"
             >
-              Decline
+              Hide
             </button>
             <button
               type="button"

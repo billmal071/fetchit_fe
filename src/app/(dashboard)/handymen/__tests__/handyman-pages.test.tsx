@@ -187,18 +187,19 @@ describe('handyman services page redirect', () => {
   });
 });
 
-describe('hiding a new request', () => {
+describe.each([
+  ['services page (New tab)', ServicesPage],
+  ['dashboard page', DashboardPage],
+])('hiding a new request on the %s', (_label, Page) => {
   it('calls it Hide and says it is only on this page', () => {
-    mockTab = 'new';
     mockHooks.browse = [request('h1', 'OPEN', 'Hidden Hassan')];
-    mockHooks.applications = [];
-    render(<ServicesPage />);
+    render(<Page />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
 
     expect(screen.queryByText('Hidden Hassan')).not.toBeInTheDocument();
     expect(toast.info).toHaveBeenCalledWith('Request hidden', {
-      description: expect.stringContaining('comes back when you reload'),
+      description: 'Only on this page: it comes back when you reload. The customer isn’t told.',
     });
   });
 });

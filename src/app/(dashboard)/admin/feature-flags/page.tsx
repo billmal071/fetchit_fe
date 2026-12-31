@@ -359,7 +359,8 @@ export default function AdminFeatureFlagsPage() {
           onRetry={() => query.refetch()}
           skeletonRows={3}
           skeletonHeight="h-[160px]"
-          isEmpty={query.data?.length === 0}
+          // Not after a failed refresh: the empty state would hide the alert and Retry below.
+          isEmpty={!query.isError && query.data?.length === 0}
           emptyMessage="No feature flags yet"
         >
           {query.isError && query.data && (

@@ -333,4 +333,18 @@ describe('admin feature flags with none defined', () => {
     renderPage();
     expect(await screen.findByText('No feature flags yet')).toBeInTheDocument();
   });
+
+  it('keeps the error and retry visible when a refresh of the empty list fails', async () => {
+    service.list.mockResolvedValue([]);
+    const { client } = renderPage();
+    await screen.findByText('No feature flags yet');
+
+    service.list.mockRejectedValue(new ApiError('Boom', 500));
+    await act(async () => {
+      await client.invalidateQueries();
+    });
+
+    expect(await screen.findByText('Boom')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /try again/i })).toBeEnabled();
+  });
 });
