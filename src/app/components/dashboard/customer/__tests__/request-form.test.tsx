@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RequestForm } from '../request-form';
+import type { CustomerServiceRequest } from '@/types/customer';
 
 // Shape of GET /service-categories as the hosted API returned it on 2026-10-14.
 const CATEGORIES = {
@@ -76,5 +77,33 @@ describe('RequestForm location', () => {
 
     expect(await screen.findByText(/pin the job’s location/i)).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+});
+
+describe('RequestForm editing', () => {
+  const job = (categoryId: string) =>
+    ({
+      id: 'r1',
+      categoryId,
+      category: { id: categoryId, name: 'Plumbing', slug: 'plumbing' },
+      title: 'Fix leaking sink',
+      description: 'The kitchen sink drips constantly under the basin.',
+      location: '12 Admiralty Way, Lekki',
+    }) as unknown as CustomerServiceRequest;
+
+  it.each([
+    ['listed', CATEGORIES.data[1].id],
+    ['no longer listed', 'gone-category'],
+  ])('keeps a %s category selected once the list loads', async (_, categoryId) => {
+    mockFetch({ ok: true, status: 200, body: CATEGORIES });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <RequestForm initial={job(categoryId)} submitLabel="Save" onSubmit={() => {}} />
+      </QueryClientProvider>
+    );
+
+    await screen.findByRole('option', { name: 'AC/HVAC' });
+    expect(screen.getByLabelText('Type of work')).toHaveValue(categoryId);
   });
 });

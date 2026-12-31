@@ -197,7 +197,9 @@ function JobsPageContent() {
 
   const hide = (request: Request, message: string) => {
     setDismissed((prev) => new Set(prev).add(request.id));
-    toast.info(message);
+    toast.info(message, {
+      description: 'Only on this page: it comes back when you reload. The customer isn’t told.',
+    });
     setSelectedRequest(null);
   };
 

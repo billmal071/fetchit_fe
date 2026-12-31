@@ -326,3 +326,11 @@ describe('AdminFeatureFlagsPage', () => {
     await waitFor(() => expect(marketplace.getByText(/last updated/i)).toHaveFocus());
   });
 });
+
+describe('admin feature flags with none defined', () => {
+  it('says so instead of showing a blank page', async () => {
+    service.list.mockResolvedValue([]);
+    renderPage();
+    expect(await screen.findByText('No feature flags yet')).toBeInTheDocument();
+  });
+});

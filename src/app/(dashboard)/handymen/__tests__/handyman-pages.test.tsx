@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { toast } from 'sonner';
 import type { HandymanApplication, ServiceRequest } from '@/types/handyman';
 import { resetAcceptanceNoticeMemory, markAcceptanceNoticeSeen } from '@/lib/handyman-adapters';
 import DashboardPage from '../page';
@@ -183,5 +184,21 @@ describe('handyman services page redirect', () => {
 
     expect(mockSetTab).toHaveBeenCalledTimes(1);
     expect(mockSetTab).toHaveBeenCalledWith('ongoing');
+  });
+});
+
+describe('hiding a new request', () => {
+  it('calls it Hide and says it is only on this page', () => {
+    mockTab = 'new';
+    mockHooks.browse = [request('h1', 'OPEN', 'Hidden Hassan')];
+    mockHooks.applications = [];
+    render(<ServicesPage />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+
+    expect(screen.queryByText('Hidden Hassan')).not.toBeInTheDocument();
+    expect(toast.info).toHaveBeenCalledWith('Request hidden', {
+      description: expect.stringContaining('comes back when you reload'),
+    });
   });
 });
