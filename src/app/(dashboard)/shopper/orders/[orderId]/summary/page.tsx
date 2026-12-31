@@ -116,7 +116,7 @@ export default function OrderSummaryPage() {
               <MoneyBreakdown rows={breakdownRows(financials)} />
               <p className="font-ui text-[11px] text-subtle">
                 Service, delivery, platform and tax components are shown separately, as
-                required. All figures are calculated by the backend.
+                required. All figures are calculated by Fetchit.
               </p>
             </SurfaceCard>
 
@@ -130,8 +130,8 @@ export default function OrderSummaryPage() {
 
           <SurfaceCard title="Ready for handoff">
             <p className="font-ui text-xs text-body">
-              Marking this ready moves the order to handoff. Completion — and the release
-              of your earnings — is decided by the backend.
+              Marking this ready moves the order to handoff. Your earnings are released
+              once the order is completed.
             </p>
             <div className="flex flex-wrap justify-end gap-3">
               <Button

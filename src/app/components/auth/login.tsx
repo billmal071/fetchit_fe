@@ -112,7 +112,7 @@ export default function LoginPage() {
             <Input
               id="email"
               type="email"
-              placeholder="davetalks4@gmail.com"
+              placeholder="you@example.com"
               {...register('email')}
               className={`border-border h-11 pr-10 ${errors.email ? 'border-destructive' : ''}`}
             />
@@ -138,6 +138,7 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
               className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2"
             >
               {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}

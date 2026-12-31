@@ -5,7 +5,6 @@ import { BadgeCheck, MapPin, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ProfileHeader } from '@/app/components/dashboard/handymen/profile-header';
 import { EmptyState } from '@/app/components/dashboard/handymen/empty-state';
-import { ToggleSwitch } from '@/app/components/shared/toggle-switch';
 import type { ServiceCategory } from '@/types/handyman';
 
 /** A bordered sub-panel inside the outer Profile card. */
@@ -61,8 +60,8 @@ interface ProfileViewProps {
 
 /**
  * Read-only handyman profile. Sections whose data has no endpoint yet (works,
- * certifications, response rate, notification preferences) render their empty
- * or disabled state rather than sample content.
+ * certifications, response rate) render their empty state rather than sample
+ * content.
  */
 export function ProfileView({
   name,
@@ -138,21 +137,6 @@ export function ProfileView({
         <p className="font-ui text-subtle py-2 text-sm">No certifications added yet.</p>
       </Panel>
 
-      <Panel title="Notification Preferences">
-        {/* Disabled until the API can store these preferences. */}
-        {[
-          { label: 'Job Requests', description: 'Notify me of new job requests' },
-          { label: 'Job Completed', description: 'Notify me when a job is completed' },
-        ].map((pref) => (
-          <div key={pref.label} className="flex items-center justify-between gap-4 px-1">
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <p className="font-label text-body text-sm font-semibold">{pref.label}</p>
-              <p className="font-label text-subtle text-xs">{pref.description}</p>
-            </div>
-            <ToggleSwitch checked={false} onCheckedChange={() => {}} disabled aria-label={pref.label} />
-          </div>
-        ))}
-      </Panel>
     </div>
   );
 }

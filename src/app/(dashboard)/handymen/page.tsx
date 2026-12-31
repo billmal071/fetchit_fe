@@ -42,9 +42,9 @@ export default function DashboardPage() {
 
   const [selectedRequest, setSelectedRequest] = useState<Request | null>(null);
   /**
-   * "Decline" has no counterpart in the API — a handyman applies to jobs, they
-   * are not offered one they must reject. Until such an endpoint exists a
-   * decline just hides the row for this session.
+   * "Hide" has no counterpart in the API — a handyman applies to jobs, they
+   * are not offered one they must reject. Until such an endpoint exists it
+   * just hides the row for this session.
    */
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
 
@@ -148,7 +148,9 @@ export default function DashboardPage() {
 
   const handleDecline = (request: Request) => {
     setDismissed((prev) => new Set(prev).add(request.id));
-    toast.info('Request hidden');
+    toast.info('Request hidden', {
+      description: 'Only on this page: it comes back when you reload. The customer isn’t told.',
+    });
     setSelectedRequest(null);
   };
 

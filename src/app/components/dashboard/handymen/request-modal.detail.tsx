@@ -92,7 +92,7 @@ export function RequestDetailModal({
                     onClick={onDecline}
                     className="bg-surface-muted border-none hover:bg-surface-muted text-strong px-6"
                   >
-                    Decline
+                    Hide
                   </Button>
                   <Button
                     onClick={onAccept}

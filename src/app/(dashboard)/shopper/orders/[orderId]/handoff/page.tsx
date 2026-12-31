@@ -80,9 +80,8 @@ export default function OrderHandoffPage() {
           {!completed ? (
             <SurfaceCard title="Confirm handoff">
               <p className="font-ui text-xs text-body">
-                Enter the confirmation the customer gives you. The order only completes when
-                the backend&apos;s conditions are satisfied — confirming here does not
-                complete it on its own.
+                Enter the confirmation the customer gives you. Confirming here doesn&apos;t
+                complete the order on its own.
               </p>
 
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
