@@ -34,6 +34,7 @@ import {
   toUiRequests,
   wasAcceptanceNoticeSeen,
 } from '@/lib/handyman-adapters';
+import { isFeatureDisabledError } from '@/lib/feature-flags';
 import type { Request } from '@/types/dashboard';
 import type { ServiceRequest } from '@/types/handyman';
 
@@ -158,7 +159,10 @@ export default function DashboardPage() {
   };
 
   // Without the dashboard the status and totals are unknown, so claim neither.
-  if (isDashboardError && !dashboardData) {
+  // A 404 means no profile yet: the banner is the way into onboarding.
+  const profileMissing =
+    dashboardError?.statusCode === 404 && !isFeatureDisabledError(dashboardError);
+  if (isDashboardError && !dashboardData && !profileMissing) {
     return (
       <ErrorState
         title="We couldn’t load your dashboard"

@@ -167,6 +167,22 @@ describe('load failures', () => {
     expect(mockQueries.handymanDashboard.refetch).toHaveBeenCalled();
   });
 
+  it('handyman dashboard keeps the way into onboarding when it is a 404', async () => {
+    mockQueries.handymanDashboard = failed(404);
+    render(<HandymanDashboardPage />);
+
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Complete Profile' }));
+    expect(mockPush).toHaveBeenCalledWith('/onboarding/personal-details?type=handyman');
+  });
+
+  it('handyman profile claims no job count when the dashboard fails', () => {
+    mockQueries.handymanDashboard = failed(500);
+    render(<HandymanProfilePage />);
+
+    expect(screen.getByText('Jobs Done').previousElementSibling).toHaveTextContent('—');
+  });
+
   it('shopper dashboard claims no status when the profile fails', async () => {
     mockQueries.shopperProfile = failed(500);
     render(<ShopperDashboardPage />);

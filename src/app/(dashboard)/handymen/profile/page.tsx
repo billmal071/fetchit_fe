@@ -177,7 +177,9 @@ export default function HandymanProfilePage() {
             categories={currentCategories
               .map((id) => availableCategories.find((c) => c.id === id))
               .filter((c): c is ServiceCategory => Boolean(c))}
-            jobsCompleted={dashboard.jobsCompleted}
+            jobsCompleted={
+              dashboardQuery.isError && !dashboardQuery.data ? undefined : dashboard.jobsCompleted
+            }
             rating={dashboard.rating}
             isStatsLoading={dashboardQuery.isLoading}
             onEdit={() => setIsEditing(true)}
