@@ -11,7 +11,9 @@ import { ToggleSwitch } from '@/app/components/shared/toggle-switch';
 import { ShopperRequestCard } from '@/app/components/dashboard/shopper/request-card';
 import { ShopperOrderCard } from '@/app/components/dashboard/shopper/order-card';
 import { QueryState } from '@/app/components/dashboard/shopper/query-state';
-import { useSetAvailability, useShopperDashboard } from '@/hooks/use-shopper';
+import { ErrorState } from '@/app/components/dashboard/shell/error-state';
+import { useSetAvailability, useShopperDashboard, useShopperProfile } from '@/hooks/use-shopper';
+import { shopperBanner } from '@/lib/banner';
 import { useCurrentUser } from '@/hooks/use-user';
 import {
   accountStateMessage,
@@ -34,7 +36,13 @@ export default function ShopperDashboardPage() {
     [dashboardQuery.data]
   );
 
-  const approved = canAcceptWork(dashboard.accountState);
+  const profileQuery = useShopperProfile();
+  const accountState = profileQuery.data?.accountState ?? dashboard.accountState;
+  const isOnline = profileQuery.data?.isOnline ?? dashboard.isOnline;
+  const approved = canAcceptWork(accountState);
+  // A 404 means the totals endpoint isn't built, so retrying can't help.
+  const statsMissing = dashboardQuery.isError && !dashboardQuery.data;
+  const statsFailed = statsMissing && dashboardQuery.error?.statusCode !== 404;
   const requests = dashboard.matchingRequests.slice(0, PREVIEW_LIMIT);
 
   const handleAvailabilityChange = (next: boolean) => {
@@ -49,36 +57,42 @@ export default function ShopperDashboardPage() {
     });
   };
 
+  // Claim no status without the profile, and no totals when their call failed.
+  if ((profileQuery.isError && !profileQuery.data) || statsFailed) {
+    return (
+      <ErrorState
+        title="We couldn’t load your dashboard"
+        error={profileQuery.error ?? dashboardQuery.error}
+        onRetry={() => {
+          profileQuery.refetch();
+          dashboardQuery.refetch();
+        }}
+      />
+    );
+  }
+
   return (
     <div className="w-full">
       <div className="flex flex-col gap-5 sm:gap-6">
-        {/* Reuses the handyman banner: verification status maps onto the same
-            three states, so the copy and CTA behave identically. */}
         <GreetingBanner
           name={user?.username}
-          status={
-            approved
-              ? 'verified'
-              : dashboard.accountState === 'VERIFICATION_PENDING'
-                ? 'pending'
-                : 'unverified'
-          }
-          onAction={() => router.push('/shopper/onboarding')}
-          isLoading={!user && dashboardQuery.isLoading}
+          content={shopperBanner(accountState, profileQuery.data?.rejectionReason)}
+          onAction={(href) => router.push(href)}
+          isLoading={profileQuery.isLoading}
         />
 
         <SurfaceCard title="Availability">
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0">
               <p className="font-ui text-sm font-medium text-strong">
-                {dashboard.isOnline ? 'Online — accepting requests' : 'Offline'}
+                {approved && isOnline ? 'Online — accepting requests' : 'Offline'}
               </p>
               <p className="font-ui mt-1 text-xs text-body">
-                {accountStateMessage(dashboard.accountState)}
+                {profileQuery.isLoading ? 'Checking your account…' : accountStateMessage(accountState)}
               </p>
             </div>
             <ToggleSwitch
-              checked={dashboard.isOnline}
+              checked={approved && isOnline}
               onCheckedChange={handleAvailabilityChange}
               aria-label="Toggle availability"
               // Matching is server-owned, so this is disabled until approved.
@@ -88,35 +102,33 @@ export default function ShopperDashboardPage() {
         </SurfaceCard>
 
         <SurfaceCard title="Overview">
-          <StatGrid>
-            <StatCard
-              label="Today's Earnings"
-              value={formatNaira(dashboard.todayEarnings)}
-              isLoading={dashboardQuery.isLoading}
-            />
-            <StatCard
-              label="Pending Earnings"
-              value={formatNaira(dashboard.pendingEarnings)}
-              isLoading={dashboardQuery.isLoading}
-            />
-            <StatCard
-              label="Active Orders"
-              value={String(dashboard.activeOrders)}
-              isLoading={dashboardQuery.isLoading}
-            />
-            <StatCard
-              label="Rating"
-              value={formatRating(dashboard.rating)}
-              isLoading={dashboardQuery.isLoading}
-            />
-          </StatGrid>
-
-          {dashboardQuery.isError && (
-            <p className="font-ui text-xs text-destructive">
-              {dashboardQuery.error?.statusCode === 404
-                ? 'GET /shopper/dashboard isn’t available on the API yet.'
-                : (dashboardQuery.error?.message ?? 'Could not load your stats.')}
+          {statsMissing ? (
+            <p className="font-ui text-xs text-body">
+              Your earnings and order totals aren’t available yet.
             </p>
+          ) : (
+            <StatGrid>
+              <StatCard
+                label="Today's Earnings"
+                value={formatNaira(dashboard.todayEarnings)}
+                isLoading={dashboardQuery.isLoading}
+              />
+              <StatCard
+                label="Pending Earnings"
+                value={formatNaira(dashboard.pendingEarnings)}
+                isLoading={dashboardQuery.isLoading}
+              />
+              <StatCard
+                label="Active Orders"
+                value={String(dashboard.activeOrders)}
+                isLoading={dashboardQuery.isLoading}
+              />
+              <StatCard
+                label="Rating"
+                value={formatRating(dashboard.rating)}
+                isLoading={dashboardQuery.isLoading}
+              />
+            </StatGrid>
           )}
         </SurfaceCard>
 

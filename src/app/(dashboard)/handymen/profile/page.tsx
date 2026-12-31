@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { SurfaceCard } from '@/app/components/dashboard/handymen/surface-card';
 import { ProfileView } from '@/app/components/dashboard/handymen/profile-view';
+import { ErrorState } from '@/app/components/dashboard/shell/error-state';
 import { selectDashboard, toNumber } from '@/lib/handyman-adapters';
 import {
   useCompleteProfile,
@@ -93,9 +94,8 @@ export default function HandymanProfilePage() {
   }, [profile?.id, profile?.updatedAt, isEditing]);
 
   useEffect(() => {
-    if (profileQuery.isError) toast.error('Failed to load your profile');
     if (categoriesQuery.isError) toast.error('Failed to load service categories');
-  }, [profileQuery.isError, categoriesQuery.isError]);
+  }, [categoriesQuery.isError]);
 
   const onSubmit = async (data: ProfileFormValues) => {
     // /profile/complete is the one-time transition out of UNVERIFIED; once the
@@ -135,6 +135,17 @@ export default function HandymanProfilePage() {
       <div className="flex min-h-[50vh] items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-brand" />
       </div>
+    );
+  }
+
+  // An empty profile would read as "you have none", and saving it would overwrite one.
+  if (profileQuery.isError && !profile) {
+    return (
+      <ErrorState
+        title="We couldn’t load your profile"
+        error={profileQuery.error}
+        onRetry={() => profileQuery.refetch()}
+      />
     );
   }
 
