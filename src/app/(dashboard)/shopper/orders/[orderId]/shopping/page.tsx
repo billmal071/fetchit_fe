@@ -158,8 +158,8 @@ export default function OrderShoppingPage() {
 
           <SurfaceCard title="Finish shopping">
             <p className="font-ui text-xs text-body">
-              Upload your receipts before submitting the purchase summary. The backend
-              decides whether the order is ready to settle.
+              Upload your receipts before submitting the purchase summary. We check the
+              order before it can be settled.
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <Button

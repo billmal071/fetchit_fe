@@ -64,6 +64,12 @@ export function RequestForm({ initial, submitLabel, isSubmitting, onSubmit, onCa
   const categoriesQuery = useServiceCategories();
   const categoriesLoading = categoriesQuery.isLoading;
   const categories = (categoriesQuery.data ?? []).filter((category) => category.isActive !== false);
+  // The select takes its value when it mounts, so the job's own category needs an
+  // option before (or without) the list: still loading, failed, or since retired.
+  const ownCategory =
+    initial && !categories.some((category) => category.id === initial.categoryId)
+      ? { id: initial.categoryId, name: initial.category?.name ?? 'Current category' }
+      : null;
   const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(
     initial?.latitude != null && initial?.longitude != null
       ? { latitude: initial.latitude, longitude: initial.longitude }
@@ -157,7 +163,7 @@ export function RequestForm({ initial, submitLabel, isSubmitting, onSubmit, onCa
                 ? 'No services available'
                 : 'Select a category'}
           </option>
-          {categories.map((category) => (
+          {(ownCategory ? [ownCategory, ...categories] : categories).map((category) => (
             <option key={category.id} value={category.id}>
               {category.name}
             </option>
