@@ -34,6 +34,12 @@ const RATE_FIELD: Record<string, { label: string; helper?: string }> = {
 };
 const DEFAULT_RATE_FIELD = { label: 'Rate (₦)', helper: undefined };
 
+/** What the API needs on file, not rejected, before it accepts a submission. */
+const REQUIRED_DOCUMENTS: Array<{ type: DocumentType; label: string; step: number }> = [
+  { type: 'SELFIE', label: 'profile picture', step: 1 },
+  { type: 'GOVERNMENT_ID', label: 'government ID', step: 2 },
+];
+
 const INITIAL_FORM = {
   fullName: '',
   phone: '',
@@ -69,9 +75,10 @@ function PersonalDetailsForm() {
   const [certFile, setCertFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const certInputRef = useRef<HTMLInputElement>(null);
-  // Document types the API already accepted in this session, so a retry after a
-  // later step failed does not upload the same file a second time.
-  const uploadedTypesRef = useRef<Set<DocumentType>>(new Set());
+  // Files the API already accepted in this session, so a retry after a later
+  // step failed does not upload them a second time. Tracked per file, not per
+  // type: a replacement picked while an upload is in flight still has to go up.
+  const uploadedFilesRef = useRef(new WeakSet<File>());
 
   // categoryIds on /profile/complete are UUIDs, so the service picker has to
   // come from /service-categories rather than hardcoded slugs.
@@ -87,7 +94,7 @@ function PersonalDetailsForm() {
   // A different user starts with nothing uploaded (refs are touched in effects only).
   const draftUserId = userQuery.data?.id;
   useEffect(() => {
-    uploadedTypesRef.current = new Set();
+    uploadedFilesRef.current = new WeakSet();
   }, [draftUserId]);
   const { ready: isLoaded, clear: clearDraft } = useOnboardingDraft({
     base: DRAFT_KEY_BASE,
@@ -248,22 +255,46 @@ function PersonalDetailsForm() {
       const pending: Array<{ type: DocumentType; file: File }> = [];
       if (selfieFile) pending.push({ type: 'SELFIE', file: selfieFile });
       if (certFile) pending.push({ type: 'GOVERNMENT_ID', file: certFile });
+      const toUpload = pending.filter(({ file }) => !uploadedFilesRef.current.has(file));
 
-      for (const document of pending) {
-        if (uploadedTypesRef.current.has(document.type)) continue;
-        await handymanService.uploadDocument(document);
-        uploadedTypesRef.current.add(document.type);
-      }
+      // A verified handyman is only editing their profile: the API refuses
+      // document changes once verified, so nothing is uploaded or submitted.
+      if (current?.verificationStatus === 'VERIFIED') {
+        if (toUpload.length > 0) {
+          const unused = REQUIRED_DOCUMENTS.filter(({ type }) =>
+            toUpload.some((d) => d.type === type)
+          )
+            .map(({ label }) => label)
+            .join(' and ');
+          toast.success('Profile saved', {
+            description: `Your new ${unused} ${toUpload.length > 1 ? 'were' : 'was'} not uploaded: documents can't be changed once your account is verified.`,
+          });
+        } else {
+          toast.success('Profile saved');
+        }
+      } else {
+        for (const document of toUpload) {
+          await handymanService.uploadDocument(document);
+          uploadedFilesRef.current.add(document.file);
+        }
 
-      // The backend refuses to submit with no documents on file, so only
-      // submit for review once at least one has been uploaded.
-      if (pending.length > 0) {
+        // Anyone else is submitted once the files on record — these or earlier
+        // ones — cover what the API requires.
+        const onFile = await handymanService.getDocuments();
+        const missing = REQUIRED_DOCUMENTS.filter(
+          ({ type }) => !onFile.some((d) => d.type === type && d.status !== 'REJECTED')
+        );
+        if (missing.length > 0) {
+          const files = missing.map(({ label, step }) => `${label} (step ${step})`).join(' and ');
+          toast.error('Not submitted for verification yet', {
+            description: `Your profile is saved. Attach your ${files}, then submit again.`,
+          });
+          setCurrentStep(missing[0].step);
+          window.scrollTo(0, 0);
+          return;
+        }
         await handymanService.submitDocuments();
         toast.success('Submitted for verification');
-      } else {
-        toast.success('Profile saved', {
-          description: 'Upload your ID and selfie from Settings to get verified.',
-        });
       }
 
       clearDraft();
@@ -414,7 +445,7 @@ function PersonalDetailsForm() {
               </div>
 
               <div className="space-y-2">
-                <Label className="text-sm font-medium text-body">Upload Certificate or Proof of Work</Label>
+                <Label className="text-sm font-medium text-body">Upload Government ID</Label>
                 <div className="relative w-full">
                   <div onClick={() => certInputRef.current?.click()} className="flex items-center justify-center w-full h-10 px-4 transition bg-surface border border-hairline border-dashed rounded-md appearance-none cursor-pointer hover:border-brand/60 focus:outline-none">
                     <span className="flex items-center space-x-2">
@@ -426,7 +457,7 @@ function PersonalDetailsForm() {
                   </div>
                   <input type="file" ref={certInputRef} onChange={handleCertChange} className="hidden" accept="application/pdf,image/jpeg,image/png,image/webp" />
                 </div>
-                <p className="text-[10px] text-body">e.g apprenticeship letter, training certificate, past job photo.</p>
+                <p className="text-[10px] text-body">Required for verification, e.g. NIN slip, passport, driver&apos;s licence or voter&apos;s card.</p>
               </div>
             </div>
           )}
