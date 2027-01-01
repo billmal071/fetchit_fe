@@ -257,19 +257,31 @@ function PersonalDetailsForm() {
       const pending: Array<{ type: DocumentType; file: File }> = [];
       if (selfieFile) pending.push({ type: 'SELFIE', file: selfieFile });
       if (certFile) pending.push({ type: 'GOVERNMENT_ID', file: certFile });
+      const toUpload = pending.filter(({ type }) => !uploadedTypesRef.current.has(type));
 
-      for (const document of pending) {
-        if (uploadedTypesRef.current.has(document.type)) continue;
-        await handymanService.uploadDocument(document);
-        uploadedTypesRef.current.add(document.type);
-      }
-
-      // A verified handyman is only editing their profile. Anyone else is
-      // submitted once the files on record — these or earlier ones — cover
-      // what the API requires.
+      // A verified handyman is only editing their profile: the API refuses
+      // document changes once verified, so nothing is uploaded or submitted.
       if (current?.verificationStatus === 'VERIFIED') {
-        toast.success('Profile saved');
+        if (toUpload.length > 0) {
+          const unused = REQUIRED_DOCUMENTS.filter(({ type }) =>
+            toUpload.some((d) => d.type === type)
+          )
+            .map(({ label }) => label)
+            .join(' and ');
+          toast.success('Profile saved', {
+            description: `Your new ${unused} ${toUpload.length > 1 ? 'were' : 'was'} not uploaded: documents can't be changed once your account is verified.`,
+          });
+        } else {
+          toast.success('Profile saved');
+        }
       } else {
+        for (const document of toUpload) {
+          await handymanService.uploadDocument(document);
+          uploadedTypesRef.current.add(document.type);
+        }
+
+        // Anyone else is submitted once the files on record — these or earlier
+        // ones — cover what the API requires.
         const onFile = await handymanService.getDocuments();
         const missing = REQUIRED_DOCUMENTS.filter(
           ({ type }) => !onFile.some((d) => d.type === type && d.status !== 'REJECTED')

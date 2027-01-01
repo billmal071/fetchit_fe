@@ -31,7 +31,7 @@ const DRAFT_KEY = 'handyman_onboarding_draft:u1';
 
 const doc = (type: string, status: string) => ({ id: `${type}-${status}`, type, status }) as never;
 
-async function submitWithoutNewFiles() {
+async function renderAtStepThree() {
   localStorage.setItem(
     DRAFT_KEY,
     JSON.stringify({
@@ -51,9 +51,21 @@ async function submitWithoutNewFiles() {
       <PersonalDetailsPage />
     </QueryClientProvider>
   );
-  const submit = await screen.findByRole('button', { name: 'Submit' });
-  fireEvent.submit(submit.closest('form') as HTMLFormElement);
+  await screen.findByRole('button', { name: 'Submit' });
 }
+
+const submitForm = () =>
+  fireEvent.submit(document.querySelector('form') as HTMLFormElement);
+
+async function submitWithoutNewFiles() {
+  await renderAtStepThree();
+  submitForm();
+}
+
+const pickFile = (name: string) =>
+  fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, {
+    target: { files: [new File(['x'], name, { type: 'image/png' })] },
+  });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -103,6 +115,28 @@ it('saves a verified profile without resubmitting anything', async () => {
 
   await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Profile saved'));
   expect(service.submitDocuments).not.toHaveBeenCalled();
+});
+
+it('uploads nothing for a verified profile, and says the picked files were not used', async () => {
+  service.getProfile.mockResolvedValue({ verificationStatus: 'VERIFIED' } as never);
+  await renderAtStepThree();
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  pickFile('id.png');
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  pickFile('face.png');
+  submitForm();
+  submitForm();
+  submitForm();
+
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenCalledWith('Profile saved', {
+      description: expect.stringMatching(/profile picture and government ID were not uploaded/),
+    })
+  );
+  expect(service.updateProfile).toHaveBeenCalledTimes(1);
+  expect(service.uploadDocument).not.toHaveBeenCalled();
+  expect(service.submitDocuments).not.toHaveBeenCalled();
+  expect(toast.error).not.toHaveBeenCalled();
 });
 
 it('labels the second-step upload as the government ID it is sent as', async () => {
