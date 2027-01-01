@@ -75,9 +75,10 @@ function PersonalDetailsForm() {
   const [certFile, setCertFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const certInputRef = useRef<HTMLInputElement>(null);
-  // Document types the API already accepted in this session, so a retry after a
-  // later step failed does not upload the same file a second time.
-  const uploadedTypesRef = useRef<Set<DocumentType>>(new Set());
+  // Files the API already accepted in this session, so a retry after a later
+  // step failed does not upload them a second time. Tracked per file, not per
+  // type: a replacement picked while an upload is in flight still has to go up.
+  const uploadedFilesRef = useRef(new WeakSet<File>());
 
   // categoryIds on /profile/complete are UUIDs, so the service picker has to
   // come from /service-categories rather than hardcoded slugs.
@@ -93,7 +94,7 @@ function PersonalDetailsForm() {
   // A different user starts with nothing uploaded (refs are touched in effects only).
   const draftUserId = userQuery.data?.id;
   useEffect(() => {
-    uploadedTypesRef.current = new Set();
+    uploadedFilesRef.current = new WeakSet();
   }, [draftUserId]);
   const { ready: isLoaded, clear: clearDraft } = useOnboardingDraft({
     base: DRAFT_KEY_BASE,
@@ -138,8 +139,6 @@ function PersonalDetailsForm() {
         return;
       }
       setSelfieFile(file);
-      // A new pick must be uploaded even if an earlier one already was.
-      uploadedTypesRef.current.delete('SELFIE');
       const reader = new FileReader();
       reader.onloadend = () => {
         setImagePreview(reader.result as string);
@@ -163,7 +162,6 @@ function PersonalDetailsForm() {
     }
 
     setCertFile(file);
-    uploadedTypesRef.current.delete('GOVERNMENT_ID');
     setCertFileName(file.name);
   };
 
@@ -257,7 +255,7 @@ function PersonalDetailsForm() {
       const pending: Array<{ type: DocumentType; file: File }> = [];
       if (selfieFile) pending.push({ type: 'SELFIE', file: selfieFile });
       if (certFile) pending.push({ type: 'GOVERNMENT_ID', file: certFile });
-      const toUpload = pending.filter(({ type }) => !uploadedTypesRef.current.has(type));
+      const toUpload = pending.filter(({ file }) => !uploadedFilesRef.current.has(file));
 
       // A verified handyman is only editing their profile: the API refuses
       // document changes once verified, so nothing is uploaded or submitted.
@@ -277,7 +275,7 @@ function PersonalDetailsForm() {
       } else {
         for (const document of toUpload) {
           await handymanService.uploadDocument(document);
-          uploadedTypesRef.current.add(document.type);
+          uploadedFilesRef.current.add(document.file);
         }
 
         // Anyone else is submitted once the files on record — these or earlier

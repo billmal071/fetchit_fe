@@ -139,6 +139,39 @@ it('uploads nothing for a verified profile, and says the picked files were not u
   expect(toast.error).not.toHaveBeenCalled();
 });
 
+it('uploads a replacement picked while the earlier file was still uploading', async () => {
+  let finishUpload: () => void = () => {};
+  service.uploadDocument.mockReturnValueOnce(
+    new Promise<never>((resolve) => {
+      finishUpload = resolve as () => void;
+    })
+  );
+  service.getDocuments.mockRejectedValueOnce(new Error('offline'));
+  service.getDocuments.mockResolvedValue([
+    doc('SELFIE', 'APPROVED'),
+    doc('GOVERNMENT_ID', 'PENDING'),
+  ]);
+  await renderAtStepThree();
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  pickFile('first.png');
+  submitForm();
+  submitForm();
+  await waitFor(() => expect(service.uploadDocument).toHaveBeenCalledTimes(1));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  pickFile('second.png');
+  finishUpload();
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith('offline'));
+  submitForm();
+  submitForm();
+
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Submitted for verification'));
+  expect(service.uploadDocument.mock.calls.map(([d]) => d.file.name)).toEqual([
+    'first.png',
+    'second.png',
+  ]);
+});
+
 it('labels the second-step upload as the government ID it is sent as', async () => {
   await submitWithoutNewFiles();
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
