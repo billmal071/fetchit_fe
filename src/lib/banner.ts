@@ -37,7 +37,7 @@ const HANDYMAN: Record<VerificationStatus, BannerContent> = {
   },
   REJECTED: {
     subtitle:
-      'Your verification was rejected. To resubmit, check your details, attach your profile picture and proof of work again, then submit.',
+      'Your verification was rejected. To resubmit, check your details, replace any rejected profile picture or government ID, then submit.',
     cta: 'Resubmit Verification',
     href: HANDYMAN_FORM,
   },

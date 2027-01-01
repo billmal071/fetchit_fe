@@ -34,6 +34,12 @@ const RATE_FIELD: Record<string, { label: string; helper?: string }> = {
 };
 const DEFAULT_RATE_FIELD = { label: 'Rate (₦)', helper: undefined };
 
+/** What the API needs on file, not rejected, before it accepts a submission. */
+const REQUIRED_DOCUMENTS: Array<{ type: DocumentType; label: string; step: number }> = [
+  { type: 'SELFIE', label: 'profile picture', step: 1 },
+  { type: 'GOVERNMENT_ID', label: 'government ID', step: 2 },
+];
+
 const INITIAL_FORM = {
   fullName: '',
   phone: '',
@@ -132,6 +138,8 @@ function PersonalDetailsForm() {
         return;
       }
       setSelfieFile(file);
+      // A new pick must be uploaded even if an earlier one already was.
+      uploadedTypesRef.current.delete('SELFIE');
       const reader = new FileReader();
       reader.onloadend = () => {
         setImagePreview(reader.result as string);
@@ -155,6 +163,7 @@ function PersonalDetailsForm() {
     }
 
     setCertFile(file);
+    uploadedTypesRef.current.delete('GOVERNMENT_ID');
     setCertFileName(file.name);
   };
 
@@ -255,15 +264,27 @@ function PersonalDetailsForm() {
         uploadedTypesRef.current.add(document.type);
       }
 
-      // The backend refuses to submit with no documents on file, so only
-      // submit for review once at least one has been uploaded.
-      if (pending.length > 0) {
+      // A verified handyman is only editing their profile. Anyone else is
+      // submitted once the files on record — these or earlier ones — cover
+      // what the API requires.
+      if (current?.verificationStatus === 'VERIFIED') {
+        toast.success('Profile saved');
+      } else {
+        const onFile = await handymanService.getDocuments();
+        const missing = REQUIRED_DOCUMENTS.filter(
+          ({ type }) => !onFile.some((d) => d.type === type && d.status !== 'REJECTED')
+        );
+        if (missing.length > 0) {
+          const files = missing.map(({ label, step }) => `${label} (step ${step})`).join(' and ');
+          toast.error('Not submitted for verification yet', {
+            description: `Your profile is saved. Attach your ${files}, then submit again.`,
+          });
+          setCurrentStep(missing[0].step);
+          window.scrollTo(0, 0);
+          return;
+        }
         await handymanService.submitDocuments();
         toast.success('Submitted for verification');
-      } else {
-        toast.success('Profile saved', {
-          description: 'Upload your ID and selfie from Settings to get verified.',
-        });
       }
 
       clearDraft();
@@ -414,7 +435,7 @@ function PersonalDetailsForm() {
               </div>
 
               <div className="space-y-2">
-                <Label className="text-sm font-medium text-body">Upload Certificate or Proof of Work</Label>
+                <Label className="text-sm font-medium text-body">Upload Government ID</Label>
                 <div className="relative w-full">
                   <div onClick={() => certInputRef.current?.click()} className="flex items-center justify-center w-full h-10 px-4 transition bg-surface border border-hairline border-dashed rounded-md appearance-none cursor-pointer hover:border-brand/60 focus:outline-none">
                     <span className="flex items-center space-x-2">
@@ -426,7 +447,7 @@ function PersonalDetailsForm() {
                   </div>
                   <input type="file" ref={certInputRef} onChange={handleCertChange} className="hidden" accept="application/pdf,image/jpeg,image/png,image/webp" />
                 </div>
-                <p className="text-[10px] text-body">e.g apprenticeship letter, training certificate, past job photo.</p>
+                <p className="text-[10px] text-body">Required for verification, e.g. NIN slip, passport, driver&apos;s licence or voter&apos;s card.</p>
               </div>
             </div>
           )}
